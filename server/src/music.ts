@@ -429,6 +429,39 @@ export function resumeRoom(userId: string): MusicRoomView {
 }
 
 /**
+ * 全厅跳转到指定进度（拖动进度条）。
+ *
+ * 与暂停/切歌同级：**任何在厅里的成员都能操作**，这是听歌厅的社交契约。
+ * 服务端只改权威时间基准，客户端收到新 startedAt 后各自 seek：
+ *  - 播放中：started_at = now - position（positionMs 立刻等于目标）
+ *  - 暂停中：paused_position_ms = position（暂停位置是固定值）
+ *
+ * 不校验曲目总时长：服务端没有可靠的时长来源（文件/在线曲目格式各异），
+ * 客户端会用自己 <audio> 的 duration 夹一次。这里只挡明显荒谬的值。
+ */
+export function seekRoom(userId: string, positionMs: number): MusicRoomView {
+  requireMember(userId)
+  const db = getDb()
+  const state = db.prepare('SELECT started_at, paused_at FROM music_state WHERE id = 1').get() as
+    | { started_at: number; paused_at: number | null }
+    | undefined
+  if (!state) throw new HttpError(400, '现在没有在放的歌')
+
+  // 上限 24 小时：防止一个坏客户端把基准拨到很久以前，让全厅的
+  // positionMs 变成一个荒谬的数。真正的时长由客户端自己夹。
+  const target = Math.max(0, Math.min(Math.floor(positionMs), 24 * 60 * 60 * 1000))
+
+  if (state.paused_at !== null) {
+    db.prepare('UPDATE music_state SET paused_position_ms = ? WHERE id = 1').run(target)
+  } else {
+    db.prepare('UPDATE music_state SET started_at = ?, paused_position_ms = 0 WHERE id = 1').run(
+      now() - target,
+    )
+  }
+  return musicRoomView(userId)
+}
+
+/**
  * 这首歌是不是"厅里的歌"（在队列里或正在播）。
  *
  * 用作 /api/music/stream 的鉴权：排进听歌房 = 主动把它分享给全厅，

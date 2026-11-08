@@ -959,6 +959,10 @@ export const api = {
     pause: () => request<MusicRoomView>('/api/music/pause', { json: {} }),
     resume: () => request<MusicRoomView>('/api/music/resume', { json: {} }),
 
+    /** 拖动进度条：全厅一起跳到 positionMs（毫秒）。 */
+    seek: (positionMs: number) =>
+      request<MusicRoomView>('/api/music/seek', { json: { positionMs } }),
+
     /** 加入/离开厅：打开窗口不等于在厅里，得显式加入。 */
     join: () => request<MusicRoomView>('/api/music/join', { json: {} }),
     leave: () => request<MusicRoomView>('/api/music/leave', { json: {} }),

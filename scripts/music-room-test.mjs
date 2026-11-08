@@ -354,6 +354,66 @@ assert(
 )
 
 
+console.log('\n【拖动进度条（全厅 seek）】')
+
+{
+  // 确保有歌在播、且处于播放态
+  view = (await alice('/api/music/room')).body
+  if (!view.nowPlaying) {
+    await alice('/api/music/queue', 'POST', { nodeId: songA })
+    view = (await alice('/api/music/room')).body
+  }
+  if (view.nowPlaying?.paused) await alice('/api/music/resume', 'POST', {})
+
+  // 播放中 seek：位置落在目标附近，并且继续往前走
+  const seekTarget = 5_000
+  res = await alice('/api/music/seek', 'POST', { positionMs: seekTarget })
+  eq(res.status, 200, '成员可以拖动进度（厅级操作）')
+  eq(res.body.inRoom, true, 'seek 后操作者仍在厅里')
+  assert(
+    Math.abs(res.body.nowPlaying.positionMs - seekTarget) < 800,
+    '播放中 seek 后进度落在目标附近',
+    `目标 ${seekTarget}ms，实际 ${res.body.nowPlaying.positionMs}ms`,
+  )
+  await new Promise((r) => setTimeout(r, 600))
+  const advanced = (await alice('/api/music/room')).body.nowPlaying
+  assert(advanced.positionMs > seekTarget, 'seek 后继续正常推进', `${advanced.positionMs}ms`)
+
+  // 暂停中 seek：位置精确冻结
+  await alice('/api/music/pause', 'POST', {})
+  res = await bob('/api/music/seek', 'POST', { positionMs: 12_000 })
+  eq(res.status, 200, '暂停中任何成员也能拖动')
+  eq(res.body.nowPlaying.positionMs, 12_000, '暂停时进度精确落在目标')
+  await new Promise((r) => setTimeout(r, 500))
+  eq(
+    (await alice('/api/music/room')).body.nowPlaying.positionMs,
+    12_000,
+    '暂停 seek 后位置仍然冻结',
+  )
+
+  // 继续后从新位置接上
+  const resumedSeek = await alice('/api/music/resume', 'POST', {})
+  assert(
+    Math.abs(resumedSeek.body.nowPlaying.positionMs - 12_000) < 1500,
+    '从 seek 后的位置继续播放',
+    `${resumedSeek.body.nowPlaying.positionMs}ms`,
+  )
+
+  // 非法值
+  res = await alice('/api/music/seek', 'POST', { positionMs: -1 })
+  eq(res.status, 400, '负进度被拒（400）')
+  res = await alice('/api/music/seek', 'POST', { positionMs: 'abc' })
+  eq(res.status, 400, '非数字进度被拒（400）')
+
+  // 非成员不能操作
+  const outsider = await makeMember(`musicout${SUFFIX}`, '厅外人')
+  res = await outsider('/api/music/seek', 'POST', { positionMs: 1_000 })
+  eq(res.status, 403, '不在厅里的人不能拖动进度（403）')
+
+  // 复位，别影响后面的用例
+  await alice('/api/music/seek', 'POST', { positionMs: 0 })
+}
+
 console.log('\n【私人空间的歌：排进厅后别人也能听】')
 
 // 用户真实场景：歌在自己私人目录 → 只有自己能 preview，别人 403，

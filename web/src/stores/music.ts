@@ -207,6 +207,20 @@ export const useMusic = defineStore('music', {
       }
     },
 
+    /** 拖动进度条：全厅一起跳到 positionMs（毫秒）。 */
+    async seek(positionMs: number): Promise<void> {
+      // 和 load 共用请求序号：seek 期间可能有一次更早发出的 load 还在路上，
+      // 旧响应后到会把进度条拉回跳转前的位置。只应用最新一次的结果。
+      const seq = ++this.loadSeq
+      try {
+        const view = await api.music.seek(positionMs)
+        if (seq === this.loadSeq) this.room = view
+        this.error = null
+      } catch (err) {
+        this.error = messageOf(err, '跳转失败')
+      }
+    },
+
     async skip(): Promise<void> {
       try {
         this.room = await api.music.skip()

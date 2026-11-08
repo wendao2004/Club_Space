@@ -142,12 +142,30 @@ onBeforeUnmount(() => {
   if (inRoom.value) void music.leave()
 })
 
-/** 界面上的"已播"进度（秒）。每 500ms 现算，不能放进 computed。 */
+/** 界面上的"已播"进度（秒）。每 250ms 现算，不能放进 computed。 */
 const displayProgress = ref(0)
+/** 当前曲目总时长（秒）。0 = metadata 还没到 / 流没有时长（直播）。 */
+const durationSec = ref(0)
+/** 拖拽进度条中：显示预览位置，并暂停自动校正（否则会和手抢）。 */
+const dragging = ref(false)
+const dragSec = ref(0)
+/** 进度条 DOM，用来把点击/拖拽的横坐标换算成时间。 */
+const progressTrack = ref<HTMLElement | null>(null)
 /** 上一次 tick 的墙钟/单调钟，用来发现系统休眠。 */
 let lastWall = 0
 let lastPerf = 0
 let clockRetryTimer: number | null = null
+
+/** 进度条上显示的位置：拖拽时跟手，否则跟服务端同步的进度。 */
+const progressSec = computed(() => (dragging.value ? dragSec.value : displayProgress.value))
+const progressPct = computed(() => {
+  if (durationSec.value <= 0) return 0
+  return Math.min(100, Math.max(0, (progressSec.value / durationSec.value) * 100))
+})
+const durationLabel = computed(() =>
+  durationSec.value > 0 ? formatTime(durationSec.value) : '--:--',
+)
+const canSeek = computed(() => inRoom.value && durationSec.value > 0)
 
 const progressTimer = window.setInterval(() => {
   const np = nowPlaying.value
@@ -166,6 +184,7 @@ const progressTimer = window.setInterval(() => {
 
   if (!np) {
     displayProgress.value = 0
+    durationSec.value = 0
     return
   }
 
@@ -174,19 +193,25 @@ const progressTimer = window.setInterval(() => {
   // 上的"已播 0:37"会一路冻结到下一次 SSE 事件。
   displayProgress.value = Math.max(0, player.targetMs(np) / 1000)
 
+  // 拖拽进度条时不和手抢：pointerup 会提交 seek，之后自动恢复校正
+  if (dragging.value) return
+
   // 没有服务端时钟就不出声：宁可显示"正在对时"，也不要带着错误基准播
   if (!isCalibrated()) return
 
-  // 500ms 一次：偏差 40ms 内不动、400ms 内用速率微调、再大才 seek
+  // 250ms 一次：偏差 40ms 内不动、400ms 内用速率微调、再大才 seek
   player.enforce(np)
   blocked.value = player.blocked
   syncOffsetMs.value = Math.abs(player.lastOffsetMs)
-}, 500)
+}, 250)
 
 function formatTime(sec: number): string {
-  const s = Math.floor(sec)
-  const m = Math.floor(s / 60)
-  return `${m}:${String(s % 60).padStart(2, '0')}`
+  const s = Math.max(0, Math.floor(sec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  // 在线曲目可能有超过一小时的有声书/合集，别显示成 "75:00"
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
 }
 
 /**
@@ -247,12 +272,18 @@ watch(
       player.detach()
       playingNodeId.value = null
       playingToken.value = null
+      durationSec.value = 0
+      dragging.value = false
       return
     }
     if (np.nodeId !== playingNodeId.value) {
       // :key 换曲会销毁旧元素。Vue 不会替我们 pause 它 —— 先松开，
       // 否则旧元素脱离 DOM 后继续播放，就是"两个声部叠在一起"。
       player.detach()
+      // 新元素还没 loadedmetadata：先清掉上一首的时长，避免进度条
+      // 短暂按上一首的总长算百分比
+      durationSec.value = 0
+      dragging.value = false
       playingToken.value = np.playedToken
       playingNodeId.value = np.nodeId
       return
@@ -276,12 +307,96 @@ watch(inRoom, (inside) => {
   playingToken.value = null
 })
 
+function updateDuration(el: HTMLAudioElement): void {
+  // 直播/未知时长的流会返回 Infinity 或 NaN —— 进度条退化成不可拖的刻度
+  durationSec.value = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0
+}
+
 function onLoadedMetadata(): void {
   const np = nowPlaying.value
   const el = audioEl.value
   if (!np || !el) return
   player.attach(el)
+  updateDuration(el)
   player.enforce(np)
+}
+
+/** 在线流/可变码率下，duration 可能在 metadata 之后才变成确定值。 */
+function onDurationChange(): void {
+  const el = audioEl.value
+  if (el) updateDuration(el)
+}
+
+// ---------------------------------------------------------------- 进度条拖拽
+
+function secFromPointer(event: PointerEvent): number {
+  const track = progressTrack.value
+  if (!track || durationSec.value <= 0) return 0
+  const rect = track.getBoundingClientRect()
+  if (rect.width <= 0) return 0
+  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+  return ratio * durationSec.value
+}
+
+function onSeekDown(event: PointerEvent): void {
+  if (!canSeek.value) return
+  event.preventDefault()
+  dragging.value = true
+  dragSec.value = secFromPointer(event)
+  ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+}
+
+function onSeekMove(event: PointerEvent): void {
+  if (!dragging.value) return
+  dragSec.value = secFromPointer(event)
+}
+
+function onSeekUp(event: PointerEvent): void {
+  if (!dragging.value) return
+  dragSec.value = secFromPointer(event)
+  void commitSeek(dragSec.value)
+}
+
+function onSeekCancel(): void {
+  dragging.value = false
+}
+
+/**
+ * 提交跳转：本地先跳过去，再让服务端把全厅带过去。
+ *
+ * 本地先跳是为了手感（等一个 SSE 来回会明显延迟）；服务端返回的
+ * startedAt 会让所有客户端（包括这一台）最终对齐到同一位置。
+ */
+async function commitSeek(sec: number): Promise<void> {
+  const np = nowPlaying.value
+  const el = audioEl.value
+  if (!np) {
+    dragging.value = false
+    return
+  }
+  const target = Math.max(0, Math.min(sec, durationSec.value || sec))
+  if (el && Number.isFinite(el.duration) && el.duration > 0) {
+    el.currentTime = Math.min(target, el.duration)
+  }
+  try {
+    await music.seek(Math.round(target * 1000))
+  } finally {
+    dragging.value = false
+  }
+}
+
+/** 键盘操作：←/→ 5 秒，Shift+ 加速到 30 秒，Home/End 跳到首尾。 */
+function onSeekKey(event: KeyboardEvent): void {
+  if (!canSeek.value) return
+  const step = event.shiftKey ? 30 : 5
+  let next = displayProgress.value
+  if (event.key === 'ArrowLeft') next -= step
+  else if (event.key === 'ArrowRight') next += step
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = durationSec.value
+  else return
+  event.preventDefault()
+  void commitSeek(Math.max(0, Math.min(next, durationSec.value)))
 }
 
 async function onEnded(): Promise<void> {
@@ -818,10 +933,33 @@ watch(
             <Icon name="check" :size="12" />同步 ±{{ syncOffsetMs }}ms
           </span>
         </div>
-        <div class="now-progress">
-          <div class="now-progress-bar" :style="{ width: '100%' }">
-            <!-- 进度条没有总时长就不算百分比，纯视觉刻度即可 -->
+        <div class="now-progress-row">
+          <span class="now-time">{{ formatTime(progressSec) }}</span>
+          <div
+            ref="progressTrack"
+            class="now-progress"
+            :class="{
+              'now-progress--dragging': dragging,
+              'now-progress--disabled': !canSeek,
+            }"
+            role="slider"
+            :tabindex="canSeek ? 0 : -1"
+            aria-label="播放进度"
+            :aria-valuemin="0"
+            :aria-valuemax="Math.round(durationSec)"
+            :aria-valuenow="Math.round(progressSec)"
+            :aria-valuetext="`${formatTime(progressSec)} / ${durationLabel}`"
+            :aria-disabled="!canSeek"
+            @pointerdown="onSeekDown"
+            @pointermove="onSeekMove"
+            @pointerup="onSeekUp"
+            @pointercancel="onSeekCancel"
+            @keydown="onSeekKey"
+          >
+            <div class="now-progress-fill" :style="{ width: `${progressPct}%` }" />
+            <div class="now-progress-thumb" :style="{ left: `${progressPct}%` }" />
           </div>
+          <span class="now-time now-time--total">{{ durationLabel }}</span>
         </div>
         <audio
           ref="audioEl"
@@ -829,6 +967,7 @@ watch(
           :src="playingNodeId ? trackUrl(playingNodeId) : undefined"
           preload="auto"
           @loadedmetadata="onLoadedMetadata"
+          @durationchange="onDurationChange"
           @ended="onEnded"
           @error="onAudioError"
           @playing="audioError = null"
@@ -1270,18 +1409,91 @@ watch(
   color: var(--text-tertiary);
 }
 
-.now-progress {
+.now-progress-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-top: var(--space-2);
+}
+
+.now-time {
+  flex: none;
+  min-width: 34px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.now-time--total {
+  text-align: right;
+}
+
+/* 视觉条只有 4px，但命中区域给到 16px —— 否则鼠标很难点中 */
+.now-progress {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.now-progress::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
   height: 4px;
   border-radius: 2px;
   background: var(--surface-2);
-  overflow: hidden;
 }
 
-.now-progress-bar {
-  height: 100%;
+.now-progress-fill {
+  position: absolute;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
   background: var(--accent);
-  opacity: 0.6;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.now-progress-thumb {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-1);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.now-progress:hover .now-progress-thumb,
+.now-progress:focus-visible .now-progress-thumb,
+.now-progress--dragging .now-progress-thumb {
+  opacity: 1;
+}
+
+.now-progress:focus-visible::before {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.now-progress--dragging {
+  cursor: grabbing;
+}
+
+.now-progress--disabled {
+  cursor: default;
+}
+
+.now-progress--disabled .now-progress-thumb {
+  display: none;
 }
 
 .now-idle {

@@ -19,13 +19,14 @@ import {
   reportEnded,
   requireMember,
   resumeRoom,
+  seekRoom,
   skipTrack,
   touchMember,
 } from '../music.ts'
 import { broadcast } from '../realtime.ts'
 import { roleAtLeast } from '../auth.ts'
 import { getDb } from '../db.ts'
-import { canRead, getNode } from '../files.ts'
+import { HttpError, canRead, getNode } from '../files.ts'
 import { requireUser } from './auth-guard.ts'
 
 /** 变化广播：payload 只带原因，客户端重拉整个房间（数据量是几十条）。 */
@@ -55,6 +56,27 @@ export function registerMusicRoutes(app: FastifyInstance): void {
     requireMember(user.id)
     const view = resumeRoom(user.id)
     broadcast({ type: 'music', data: {} })
+    return view
+  })
+
+  /**
+   * 拖动进度条：全厅一起跳到 positionMs。
+   *
+   * 权限与暂停/切歌一致（requireMember 在 seekRoom 里校验）。广播后
+   * 各客户端重新拉房间，用新的 startedAt 校正自己的播放位置。
+   */
+  app.post('/api/music/seek', async (req) => {
+    const user = requireUser(req)
+    const body = req.body as { positionMs?: unknown }
+    if (
+      typeof body.positionMs !== 'number' ||
+      !Number.isFinite(body.positionMs) ||
+      body.positionMs < 0
+    ) {
+      throw new HttpError(400, '进度不合法')
+    }
+    const view = seekRoom(user.id, body.positionMs)
+    broadcast({ type: 'music', data: { reason: 'seek' } })
     return view
   })
 
