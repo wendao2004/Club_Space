@@ -987,6 +987,62 @@ function migrate(database: DatabaseSync): void {
         }
       }
     },
+    // ---- v23: 灶边（社团菜谱本）----
+    //
+    // 为什么把菜谱入库而不是照搬原型里写死的 window.APP_DATA：
+    // 换台电脑就没了，也没法多人一起补。收藏同理，跟着账号走。
+    //
+    // 全部 IF NOT EXISTS：db-migrate-test 会把 schema_version 倒回旧版本
+    // 再跑一遍迁移，这一条必须在"已经是 v23 的库"上安静地什么都不做。
+    (d) => {
+      d.exec(`
+        CREATE TABLE IF NOT EXISTS recipes (
+          id         TEXT PRIMARY KEY,
+          title      TEXT NOT NULL,
+          cat        TEXT NOT NULL DEFAULT '家常',
+          ings       TEXT NOT NULL DEFAULT '[]',   -- [{n, src}] JSON
+          steps      TEXT NOT NULL DEFAULT '[]',   -- ["切块", "下锅"] JSON
+          nut        TEXT NOT NULL DEFAULT '{}',   -- {蛋白质:"9.2 g"} JSON；空对象 = 没收录
+          cal        REAL,                         -- 每 100g 热量；NULL = 没收录，不是 0
+          weight     REAL,                         -- 原方总重（g/ml）；NULL = 没写
+          bulk       INTEGER NOT NULL DEFAULT 0,   -- 门店批量份，默认展示半份
+          note       TEXT NOT NULL DEFAULT '',
+          owner_id   TEXT NOT NULL REFERENCES users(id),
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_recipes_updated ON recipes(updated_at DESC);
+        CREATE INDEX IF NOT EXISTS ix_recipes_cat ON recipes(cat);
+        CREATE INDEX IF NOT EXISTS ix_recipes_owner ON recipes(owner_id);
+
+        CREATE TABLE IF NOT EXISTS recipe_favorites (
+          user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          recipe_id  TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+          created_at INTEGER NOT NULL,
+          PRIMARY KEY (user_id, recipe_id)
+        );
+        CREATE INDEX IF NOT EXISTS ix_recipe_favorites_recipe ON recipe_favorites(recipe_id);
+      `)
+    },
+
+    // ---- v24: 内置菜谱（老乡鸡《菜品溯源报告》/ CookLikeHOC）----
+    (d) => {
+      // 幂等：db-migrate-test 会把版本倒回 20 再跑一遍，ALTER 必须可重入。
+      const cols = d.prepare("PRAGMA table_info('recipes')").all() as Array<{ name: string }>
+      const has = new Set(cols.map((c) => c.name))
+      if (!has.has('builtin')) {
+        d.exec(`ALTER TABLE recipes ADD COLUMN builtin INTEGER NOT NULL DEFAULT 0;`)
+      }
+      if (!has.has('source_key')) {
+        d.exec(`ALTER TABLE recipes ADD COLUMN source_key TEXT;`)
+      }
+      // 部分唯一索引：内置菜谱按 source_key 幂等；自定义菜谱 source_key 为 NULL，
+      // 不受唯一约束（SQLite 的部分索引 + 多 NULL 正好满足）。
+      d.exec(
+        `CREATE UNIQUE INDEX IF NOT EXISTS ix_recipes_source
+           ON recipes(source_key) WHERE source_key IS NOT NULL;`,
+      )
+    },
   ]
 
   // 版本号必须在**拿到写锁之后**重读，锁外那一次只是"要不要进锁"的快速判断。

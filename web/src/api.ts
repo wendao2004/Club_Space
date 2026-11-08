@@ -670,8 +670,10 @@ export const api = {
 
     room: (id: string) => request<{ room: WerewolfRoom }>(`/api/games/werewolf/rooms/${id}`),
 
-    create: (title: string, playerCount = 9) =>
-      request<{ room: WerewolfRoom }>('/api/games/werewolf/rooms', { json: { title, playerCount } }),
+    create: (title: string, playerCount = 9, botCount = 0) =>
+      request<{ room: WerewolfRoom }>('/api/games/werewolf/rooms', {
+        json: { title, playerCount, botCount },
+      }),
 
     join: (id: string) =>
       request<{ room: WerewolfRoom }>(`/api/games/werewolf/rooms/${id}/join`, { json: {} }),
@@ -705,6 +707,16 @@ export const api = {
 
     shoot: (id: string, target: number | null) =>
       request<{ room: WerewolfRoom }>(`/api/games/werewolf/rooms/${id}/shoot`, { json: { target } }),
+
+    /** 房主加电脑补位。count 默认 1；非房主 403 / 非 waiting 409 / 座位不够 409。 */
+    addBot: (id: string, count = 1) =>
+      request<{ room: WerewolfRoom }>(`/api/games/werewolf/rooms/${id}/bots`, { json: { count } }),
+
+    /** 房主移除某个座位上的电脑。该座位不是 bot 时 400。 */
+    removeBot: (id: string, seat: number) =>
+      request<{ room: WerewolfRoom }>(`/api/games/werewolf/rooms/${id}/bots/${seat}`, {
+        method: 'DELETE',
+      }),
   },
 
   // ---------------------------------------------------------------- 游戏
@@ -1003,6 +1015,32 @@ export const api = {
       request<{ board: WhiteboardMeta }>(`/api/whiteboards/${id}`, { method: 'PUT', json: { data } }),
 
     remove: (id: string) => request<{ ok: true }>(`/api/whiteboards/${id}`, { method: 'DELETE' }),
+  },
+
+  // ---------------------------------------------------------------- 灶边（菜谱）
+
+  recipes: {
+    list: (options: { q?: string; cat?: string; favOnly?: boolean; limit?: number } = {}) => {
+      const q = new URLSearchParams()
+      if (options.q) q.set('q', options.q)
+      if (options.cat) q.set('cat', options.cat)
+      if (options.favOnly) q.set('fav', '1')
+      if (options.limit) q.set('limit', String(options.limit))
+      const qs = q.toString()
+      return request<{ recipes: Recipe[]; categories: RecipeCategory[] }>(`/api/recipes${qs ? `?${qs}` : ''}`)
+    },
+
+    get: (id: string) => request<{ recipe: Recipe }>(`/api/recipes/${id}`),
+
+    create: (input: RecipeInput) => request<{ recipe: Recipe }>('/api/recipes', { json: input }),
+
+    update: (id: string, input: RecipeInput) =>
+      request<{ recipe: Recipe }>(`/api/recipes/${id}`, { method: 'PUT', json: input }),
+
+    remove: (id: string) => request<{ ok: true }>(`/api/recipes/${id}`, { method: 'DELETE' }),
+
+    setFavorite: (id: string, fav: boolean) =>
+      request<{ recipe: Recipe }>(`/api/recipes/${id}/favorite`, { json: { fav } }),
   },
 }
 
@@ -1339,6 +1377,8 @@ export interface WerewolfSeat {
   online: boolean
   alive: boolean
   isMe: boolean
+  /** 电脑补位座位：userId 形如 `bot:...`，name 为「电脑N」，online 恒为 true。 */
+  isBot: boolean
 }
 
 export interface WerewolfLogEntry {
@@ -2003,6 +2043,62 @@ export interface Poll {
   canManage: boolean
   /** 我的票（选项下标）。 */
   myVotes: number[]
+}
+
+// ---------------------------------------------------------------- 灶边（菜谱）
+
+export interface RecipeIngredient {
+  /** 配料名，如"番茄"。 */
+  n: string
+  /** 来源 / 摊位 / 牌子，可为空。 */
+  src: string
+}
+
+export interface Recipe {
+  id: string
+  title: string
+  cat: string
+  ings: RecipeIngredient[]
+  steps: string[]
+  /** 营养键值对，如 { 蛋白质: '9.2 g' }。没录就是空对象。 */
+  nut: Record<string, string>
+  /** 每 100g 热量（Kcal）。没录就是 null —— 不是 0。 */
+  cal: number | null
+  /** 原方总重（g 或 ml）。没录就是 null。 */
+  weight: number | null
+  /** 门店批量份：默认展示半份。 */
+  bulk: boolean
+  note: string
+  ownerId: string
+  ownerName: string
+  /** 是不是我加的（决定能不能改）。 */
+  mine: boolean
+  /** 我收藏了没有。 */
+  fav: boolean
+  favCount: number
+  hasNut: boolean
+  hasSteps: boolean
+  /** 内置菜谱（老乡鸡《菜品溯源报告》/ CookLikeHOC）；作者列不代表真实作者。 */
+  builtin: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export interface RecipeCategory {
+  name: string
+  count: number
+}
+
+export interface RecipeInput {
+  title: string
+  cat?: string
+  ings?: RecipeIngredient[]
+  steps?: string[]
+  nut?: Record<string, string>
+  cal?: number | null
+  weight?: number | null
+  bulk?: boolean
+  note?: string
 }
 
 export interface DdzRoom {

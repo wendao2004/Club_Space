@@ -37,6 +37,7 @@ const KNOWN_EVENTS = [
   'poll',
   'music',
   'whiteboard',
+  'recipe',
 ] as const
 
 export type RealtimeEventName = (typeof KNOWN_EVENTS)[number]

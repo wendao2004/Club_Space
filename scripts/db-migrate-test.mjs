@@ -142,6 +142,14 @@ async function main() {
       '留言板表已建（v14 的内容真的执行了）',
       tables.join(', '),
     )
+
+    // v24：内置菜谱的列
+    const recipeCols = db.prepare("PRAGMA table_info('recipes')").all().map((c) => c.name)
+    assert(
+      recipeCols.includes('builtin') && recipeCols.includes('source_key'),
+      '灶边内置菜谱的列已加（v24 的内容真的执行了）',
+      recipeCols.join(', '),
+    )
   } finally {
     db.close()
   }

@@ -41,6 +41,17 @@ export interface AppDef {
    * 但什么都不说，用户只会觉得应用坏了。只给结构上真的排不开的应用配这个字段。
    */
   mobileHint?: string
+  /**
+   * 独立页面的地址（相对当前页面）。
+   *
+   * 给了这个字段的应用**不在窗口里跑**：点图标直接开一个新标签页。
+   * 只有需要指针锁 / 全屏的页面配它 —— 塞进 iframe 会被浏览器的权限策略
+   * 拦掉（指针锁需要 iframe 显式 allow，全屏还要再来一次用户手势），
+   * 而那条链路上的失败在游戏里表现为"鼠标动不了"，很难查。
+   *
+   * component 仍要写：手机壳与深链接（`?app=id`）会把它渲染成一张落地卡片。
+   */
+  external?: string
   component: () => Promise<{ default: Component }>
 }
 
@@ -150,6 +161,22 @@ export const APPS: AppDef[] = [
     minSize: { w: 640, h: 500 },
     mobileHint: '请在电脑上使用：牌桌是"1fr + 290px"两栏，手机上主体只剩一条缝',
     component: () => import('@/apps/WerewolfApp.vue'),
+  },
+  {
+    id: 'deadkill',
+    name: '死寂',
+    icon: 'crosshair',
+    description: '硬核撤离射击：摸三条线索、烧掉血巢、带着赏金走进撤离点',
+    tint: '#8a3b2a',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    external: './dead-kill/',
+    defaultSize: { w: 560, h: 420 },
+    minSize: { w: 420, h: 320 },
+    resizable: false,
+    mobileHint: '请在电脑上使用：需要键盘鼠标与指针锁，手机上动不了',
+    component: () => import('@/apps/DeadKillApp.vue'),
   },
   {
     id: 'draw',
@@ -288,6 +315,19 @@ export const APPS: AppDef[] = [
     component: () => import('@/apps/AboutApp.vue'),
   },
   {
+    id: 'recipe',
+    name: '灶边',
+    icon: 'pot',
+    description: '社团菜谱本：大家把拿手菜添进来，收藏跟账号走',
+    tint: '#b7442d',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 880, h: 660 },
+    minSize: { w: 560, h: 420 },
+    component: () => import('@/apps/RecipeApp.vue'),
+  },
+  {
     // 在线表格编辑器：由文件管理器按需拉起（双击 .xlsx / 右键「编辑」）。
     //
     // 和预览窗口一样不进桌面、不进开始菜单 —— 它不是"一个应用"，
@@ -330,6 +370,19 @@ export const APPS: AppDef[] = [
 
 export function findApp(id: string): AppDef | undefined {
   return APPS.find((app) => app.id === id)
+}
+
+/**
+ * 打开"独立页面"类应用。返回 true 表示这次点击已被消费，调用方不要再开窗口。
+ *
+ * 用 `'_blank'` 且手动清 `opener`，**不加 `noopener` 特性**：带它时
+ * `window.open` 恒返回 null，等于放弃了"是否被弹窗拦截"的判断。
+ */
+export function openExternal(app: AppDef): boolean {
+  if (!app.external) return false
+  const opened = window.open(app.external, '_blank')
+  if (opened) opened.opener = null
+  return true
 }
 
 /** 预解析组件，供外壳按 appId 渲染。 */
