@@ -192,14 +192,21 @@ export const useWerewolf = defineStore('werewolf', {
 
     // ------------------------------------------------------------ 房间
 
-    async create(title: string, playerCount = 9): Promise<boolean> {
+    async create(title: string, playerCount = 9, botCount = 0): Promise<boolean> {
       return this.guard(async () => {
-        const res = await api.werewolf.create(title, playerCount)
+        const res = await api.werewolf.create(title, playerCount, botCount)
         // 建完直接把自己放进去，省一步"再点一次加入"
         await api.werewolf.join(res.room.id)
         await this.loadRooms()
         await this.openRoom(res.room.id, { silent: true })
-        useUi().notify('success', '房间已创建', `等人坐满 ${playerCount} 个位子就会自动开局`)
+        const bots = res.room.players.filter((s) => s.isBot).length
+        useUi().notify(
+          'success',
+          '房间已创建',
+          bots > 0
+            ? `已补 ${bots} 个电脑，等人坐满 ${playerCount} 个位子就会自动开局`
+            : `等人坐满 ${playerCount} 个位子就会自动开局`,
+        )
         return true
       }, '创建房间失败')
     },
@@ -225,6 +232,28 @@ export const useWerewolf = defineStore('werewolf', {
       } catch (err) {
         useUi().notify('error', '离开失败', messageOf(err, '未知错误'))
       }
+    },
+
+    /** 房主加电脑补位（默认加一个）。失败按 403/409 给出能看懂的文案。 */
+    async addBot(id: string): Promise<boolean> {
+      return this.guard(async () => {
+        const res = await api.werewolf.addBot(id, 1)
+        this.room = res.room
+        await this.loadRooms()
+        return true
+      }, '加电脑失败')
+    },
+
+    /** 房主移除某个座位上的电脑。 */
+    async removeBot(id: string, seat: number): Promise<boolean> {
+      const room = this.room
+      if (!room) return false
+      return this.guard(async () => {
+        const res = await api.werewolf.removeBot(id, seat)
+        this.room = res.room
+        await this.loadRooms()
+        return true
+      }, '移除电脑失败')
     },
 
     // ------------------------------------------------------------ 行动

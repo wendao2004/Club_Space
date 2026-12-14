@@ -354,6 +354,110 @@ export const APPS: AppDef[] = [
     component: () => import('@/apps/DocEditorApp.vue'),
   },
   {
+    // 数据表：移植自 HeyPuter/everything 的 records（MIT）。本体是独立构建的
+    // 静态产物，按 /records/ 托管，组件只负责把它放进一个同源 iframe。
+    // 不配 `external`：它不需要指针锁或全屏，在窗口里用才是桌面应用的样子。
+    id: 'records',
+    name: '数据表',
+    icon: 'db',
+    description: '关联数据表：同一份数据用表格 / 看板 / 日历 / 表单看',
+    tint: '#6b4fbb',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 1120, h: 700 },
+    minSize: { w: 620, h: 420 },
+    component: () => import('@/apps/RecordsApp.vue'),
+  },
+  {
+    // 文档：移植自 HeyPuter/everything 的 documents（MIT）。完整排版能力的
+    // .docx 文字处理器，独立构建、按 /documents/ 托管，组件只负责放进 iframe。
+    // 与上面「文档编辑」并存：那个是双击 .docx 的快速编辑，这个是完整排版
+    // （分页、样式、表格、页眉页脚、目录），两者定位不同，不互相替代。
+    id: 'documents',
+    name: '文档',
+    icon: 'text',
+    description: '完整排版的 .docx 文字处理器：分页、样式、表格、页眉页脚',
+    tint: '#375f91',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 1180, h: 760 },
+    minSize: { w: 720, h: 480 },
+    component: () => import('@/apps/DocumentsApp.vue'),
+  },
+  {
+    // 以下四个都是移植应用（AGPL-3.0-only，见各自 apps/<name>/LICENSE）。
+    // 它们是独立构建的静态产物，按 /<name>/ 托管，组件只负责放进同源 iframe。
+    id: 'notes',
+    name: '笔记',
+    icon: 'file',
+    description: '自由排版的电子笔记本：分区、标签、手写、表格与搜索',
+    tint: '#b8860b',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 1120, h: 720 },
+    minSize: { w: 640, h: 440 },
+    component: () => import('@/apps/NotesApp.vue'),
+  },
+  {
+    id: 'presentation',
+    name: '演示',
+    icon: 'slide',
+    description: '真实 .pptx 的演示文稿：幻灯片、动画、图表、母版',
+    tint: '#c2410c',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 1200, h: 780 },
+    minSize: { w: 720, h: 480 },
+    component: () => import('@/apps/PresentationApp.vue'),
+  },
+  {
+    // 与上面原有的「白板」（服务端场景 + SSE 实时同步）并存：
+    // 那个是多人同步的轻量白板，这个是无限画布的单机重工具。
+    id: 'whiteboard-ported',
+    name: '白板（画布）',
+    icon: 'layout',
+    description: '无限画布：便签、连接线、表格、PDF 导入、导出 SVG/PPTX/PDF',
+    tint: '#0e7490',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '工具',
+    defaultSize: { w: 1240, h: 800 },
+    minSize: { w: 720, h: 480 },
+    component: () => import('@/apps/WhiteboardPortedApp.vue'),
+  },
+  {
+    id: 'pdf',
+    name: 'PDF',
+    icon: 'pdf',
+    description: '阅读、批注、填表单、签名与离线 OCR，支持真实 .pdf',
+    tint: '#bf3f3f',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 1240, h: 800 },
+    minSize: { w: 720, h: 480 },
+    component: () => import('@/apps/PdfApp.vue'),
+  },
+  {
+    // 与上面原有的「表格」（服务端存储 + 多人协作）并存：那个是轻量在线表格，
+    // 这个是完整的 .xlsx 工作簿编辑器（公式、透视表、切片器、图表）。
+    id: 'spreadsheet-ported',
+    name: '表格（工作簿）',
+    icon: 'grid',
+    description: '完整 .xlsx 工作簿：公式、格式、数据透视、切片器、图表',
+    tint: '#356d49',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 1280, h: 820 },
+    minSize: { w: 720, h: 480 },
+    component: () => import('@/apps/SpreadsheetApp.vue'),
+  },
+  {
     // 文件预览窗口：由文件管理器按需拉起（双击文件 / 右键「预览」）。
     // 刻意不进桌面、不进开始菜单 —— 它不是"应用"，是文件的一个视图，
     // 所以也不该出现在桌面图标和开始菜单的自动化断言里。

@@ -47,6 +47,7 @@ import {
   verifyChain,
   warmAuditChain,
 } from './audit.ts'
+import { bridgeGame } from './game-bridge.ts'
 import {
   addMembers,
   conversationMembers,
@@ -125,6 +126,8 @@ import { registerMusicOnlineRoutes } from './routes/music-online.ts'
 import { isRoomTrack } from './music.ts'
 import { registerTypingRoutes } from './routes/typing.ts'
 import { registerWhiteboardRoutes } from './routes/whiteboard.ts'
+import { registerRecipeRoutes } from './routes/recipe.ts'
+import { registerPortedAppStorage } from './routes/ported-apps.ts'
 import { pushDrawRoom, pushDrawStroke, registerDrawRoutes } from './routes/draw.ts'
 import {
   bidLandlord,
@@ -139,6 +142,7 @@ import {
 } from './games/doudizhu-rooms.ts'
 import { processDrawTimeouts, sweepDrawWatchers } from './games/draw-rooms.ts'
 import {
+  addWerewolfBots,
   cleanupStaleWerewolfRooms,
   createWerewolfRoom,
   getWerewolfView,
@@ -146,6 +150,7 @@ import {
   leaveWerewolfRoom,
   listWerewolfRooms,
   processWerewolfTimeouts,
+  removeWerewolfBot,
   werewolfCheck,
   werewolfChat,
   werewolfKill,
@@ -219,6 +224,7 @@ import {
   MAX_EDIT_BYTES,
   MAX_UPLOAD_BYTES,
   PORT,
+  PORTED_APPS,
   SITE_NAME,
   WEB_DIST,
 } from './config.ts'
@@ -3782,12 +3788,16 @@ app.post('/api/games/werewolf/rooms', async (req) => {
       title: z.string().max(40).default(''),
       // 自定义人数：6~12，默认 9（老棋盘）。越界直接 400。
       playerCount: z.number().int().min(6).max(12).default(9),
+      // 开局补几个电脑玩家。房主自己占一个座位，所以上限是 9-1 那种形态，
+      // 真实上限在房间层按 playerCount-1 再判一次（那里才知道人数）。
+      botCount: z.number().int().min(0).max(11).default(0),
     })
     .parse(req.body ?? {})
   const room = createWerewolfRoom({
     title: body.title || `${user.display_name} 的狼人杀`,
     creatorId: user.id,
     playerCount: body.playerCount,
+    botCount: body.botCount,
   })
   pushWerewolfRoom(room.id, 'game-werewolf')
   // 大厅信号：别人也能看到新房间冒出来，不用手动刷新（载荷里没有房间详情）
@@ -3857,6 +3867,51 @@ app.post('/api/games/werewolf/rooms/:id/leave', async (req) => {
     })
   }
   return { room: view }
+})
+
+// 房主补电脑玩家：狼人杀要 6 个人才开得起来，小部署里等齐真人基本不可能。
+// 补够座位房间层会直接开局，所以这一路推下去可能已经带着身份了。
+app.post('/api/games/werewolf/rooms/:id/bots', async (req) => {
+  const user = requireUser(req)
+  const { id } = req.params as { id: string }
+  const body = z
+    .object({
+      // 一次补几个，默认 1；具体够不够得下由房间层按剩余座位判（409）。
+      count: z.number().int().min(1).max(11).default(1),
+    })
+    .parse(req.body ?? {})
+  const room = addWerewolfBots(id, user.id, body.count, onlineUserIds())
+  pushWerewolfRoom(id, 'game-werewolf')
+  broadcast({ type: 'game-werewolf-lobby', data: { roomId: id } })
+  audit({
+    actorId: user.id,
+    actorIp: actorIp(req),
+    category: 'system',
+    action: 'werewolf-add-bot',
+    target: id,
+    payload: { count: body.count },
+  })
+  return { room }
+})
+
+// 房主踢掉一个电脑玩家，把座位还给真人。
+app.delete('/api/games/werewolf/rooms/:id/bots/:seat', async (req) => {
+  const user = requireUser(req)
+  const { id, seat: seatRaw } = req.params as { id: string; seat: string }
+  const seat = Number(seatRaw)
+  if (!Number.isInteger(seat) || seat < 0 || seat > 11) throw new HttpError(400, '座位号不合法')
+  const room = removeWerewolfBot(id, user.id, seat, onlineUserIds())
+  pushWerewolfRoom(id, 'game-werewolf')
+  broadcast({ type: 'game-werewolf-lobby', data: { roomId: id } })
+  audit({
+    actorId: user.id,
+    actorIp: actorIp(req),
+    category: 'system',
+    action: 'werewolf-remove-bot',
+    target: id,
+    payload: { seat },
+  })
+  return { room }
 })
 
 /**
@@ -3967,6 +4022,9 @@ registerMusicRoutes(app)
 registerMusicOnlineRoutes(app)
 registerTypingRoutes(app)
 registerWhiteboardRoutes(app)
+registerRecipeRoutes(app)
+// 移植应用（数据表/文档/笔记/…）的存储：页面是独立静态产物，这里只提供文件接口。
+registerPortedAppStorage(app)
 
 // ---------------------------------------------------------------- 待办
 
@@ -4017,9 +4075,52 @@ if (existsSync(WEB_DIST)) {
     if (req.url.startsWith('/api/')) {
       return reply.code(404).send({ error: '接口不存在' })
     }
+    // 移植应用的产物没构建时**不能**回落到宿主 index.html：它们是在 iframe 里
+    // 打开的，回落等于在窗口里再套一个桌面，看起来像"应用坏了"。这里给 404，
+    // 前端据此显示"尚未构建"的说明卡。
+    if (PORTED_APPS.some((a) => req.url.startsWith(`/${a.name}/`))) {
+      return reply.code(404).send({ error: '应用尚未构建' })
+    }
     return reply.sendFile('index.html')
   })
 }
+
+// ---------------------------------------------------------------- 移植应用静态托管
+
+/**
+ * 把移植来的应用（数据表、文字处理器）挂到各自的 /<name>/ 下。
+ *
+ * 与 dead-kill 同一套做法：独立构建的静态产物 + 前缀托管。差别在于它们不需要
+ * websocket，也没有自己的后端 —— 存储走上面注册的 /api/<name>/*。
+ *
+ * 三点必须注意：
+ *  - **必须带尾斜杠访问**。产物里资源路径是 './assets/...'，少了斜杠浏览器
+ *    会算到上一级去，整页白屏，所以先给一个重定向；
+ *  - 每多一个实例，`decorateReply` 必须 false，否则启动时抛
+ *    FST_ERR_DEC_ALREADY_PRESENT（reply 上只能装一次 sendFile）；
+ *  - 产物不存在时静默跳过。开发机上没跑过对应 build 是常态，不该因此让整个
+ *    服务起不来（前端那边会显示"尚未构建"的提示卡片）。
+ */
+for (const { name, dist } of PORTED_APPS) {
+  if (!existsSync(dist)) continue
+  app.get(`/${name}`, async (_req, reply) => reply.redirect(`/${name}/`))
+  await app.register(fastifyStatic, {
+    root: dist,
+    prefix: `/${name}/`,
+    decorateReply: false,
+  })
+}
+
+// ---------------------------------------------------------------- 小游戏 dead_kill
+
+/**
+ * 把 dead_kill 射击游戏挂到 /dead-kill/ 下：静态产物、/dead-kill/ws/game、
+ * 以及复用 cookie 会话的鉴权（详见 game-bridge.ts）。
+ *
+ * 必须在宿主自己的 setNotFoundHandler / 静态服务之后注册 —— 前缀更具体，
+ * 顺序上放后面才不会让 SPA 回退把 /dead-kill/ 的请求截走。
+ */
+await app.register(bridgeGame)
 
 // ---------------------------------------------------------------- 启动
 

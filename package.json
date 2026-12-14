@@ -28,7 +28,10 @@
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"pnpm -F @wl/server dev\" \"pnpm -F @wl/web dev\"",
-    "build": "pnpm -F @wl/web build",
+    "build": "pnpm -F @wl/web build && pnpm build:apps",
+    "build:apps": "pnpm --filter \"./apps/*\" build",
+    "build:records": "pnpm -F @wl/records build",
+    "build:documents": "pnpm -F @wl/documents build",
     "start": "pnpm -F @wl/server start",
     "typecheck": "pnpm -F @wl/server typecheck && pnpm -F @wl/web typecheck",
     "test": "node scripts/run-all-tests.mjs",
@@ -36,6 +39,7 @@
   },
   "devDependencies": {
     "concurrently": "^9.2.1",
+    "esbuild": "^0.28.2",
     "exceljs": "^4.4.0",
     "fflate": "^0.8.3",
     "typescript": "5.9.3"

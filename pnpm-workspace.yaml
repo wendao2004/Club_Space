@@ -1,3 +1,6 @@
 packages:
   - 'server'
   - 'web'
+  # 移植来的独立静态应用（如 records）。它们是**独立构建**的产物，不进 web
+  # 的依赖图，产物直接输出到 server/public/apps/<name>/，由后端按前缀托管。
+  - 'apps/*'

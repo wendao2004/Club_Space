@@ -23,6 +23,16 @@ COPY .npmrc ./
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY server/package.json ./server/
 COPY web/package.json ./web/
+# 移植来的独立应用（apps/*）。它们不进 web 的依赖图，各自要装自己的
+# vite / lucide / zip.js / pdfjs 等。逐个拷 package.json 而不是 `COPY apps`：
+# 这样改源码不会让依赖层缓存失效。
+COPY apps/records/package.json ./apps/records/
+COPY apps/documents/package.json ./apps/documents/
+COPY apps/notes/package.json ./apps/notes/
+COPY apps/presentation/package.json ./apps/presentation/
+COPY apps/pdf/package.json ./apps/pdf/
+COPY apps/spreadsheet/package.json ./apps/spreadsheet/
+COPY apps/whiteboard/package.json ./apps/whiteboard/
 
 # ⚠️ 这两行不能省。
 #
@@ -46,8 +56,13 @@ RUN corepack enable && corepack install \
 COPY tsconfig.base.json ./
 COPY web ./web
 COPY server ./server
+COPY apps ./apps
 
 RUN pnpm -F @wl/web build
+
+# 移植应用：各自的 vite 配置把产物直接写进 server/public/apps/<name>/，
+# 与 dead-kill 的约定一致 —— 运行时只需要 server 这一棵树。
+RUN pnpm build:apps
 
 # ---------- 阶段 2：运行时 ----------
 #
@@ -75,6 +90,9 @@ RUN corepack enable && corepack install \
 COPY server ./server
 # 前端构建产物：由后端静态服务
 COPY --from=build /app/web/dist ./web/dist
+# 数据表的构建产物：从构建阶段取（`COPY server ./server` 拿的是构建上下文里的
+# server，不含 build 阶段写进去的产物，漏了这一行运行时就是 404）。
+COPY --from=build /app/server/public/apps ./server/public/apps
 
 # 不以 root 运行。数据目录由 compose 挂进来，权限在部署时对齐。
 #

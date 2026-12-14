@@ -57,14 +57,44 @@ const ROLE_HINTS: Record<string, string> = {
 
 const newTitle = ref('')
 const newPlayerCount = ref(9)
+/** 建房间时补几个电脑。上限是「人数 - 1」：总得给真人留一个位子。 */
+const newBotCount = ref(0)
 const creating = ref(false)
+
+const botLimit = computed(() => Math.max(0, newPlayerCount.value - 1))
+
+/** 人数调小后原来的电脑数可能越界，拉回合法区间，否则服务端会 400。 */
+watch(newPlayerCount, () => {
+  if (newBotCount.value > botLimit.value) newBotCount.value = botLimit.value
+})
 
 async function createRoom(): Promise<void> {
   if (creating.value) return
   creating.value = true
-  const ok = await ww.create(newTitle.value.trim() || '狼人杀', newPlayerCount.value)
+  const ok = await ww.create(
+    newTitle.value.trim() || '狼人杀',
+    newPlayerCount.value,
+    newBotCount.value,
+  )
   creating.value = false
-  if (ok) newTitle.value = ''
+  if (ok) {
+    newTitle.value = ''
+    newBotCount.value = 0
+  }
+}
+
+/** 房主加一个电脑。 */
+function addBot(): void {
+  const room = ww.room
+  if (!room) return
+  void ww.addBot(room.id)
+}
+
+/** 房主移除某个座位上的电脑。 */
+function removeBot(seat: number): void {
+  const room = ww.room
+  if (!room) return
+  void ww.removeBot(room.id, seat)
 }
 
 // ---------------------------------------------------------------- 交互
@@ -342,9 +372,17 @@ function chatTime(at: number): string {
           <select v-model.number="newPlayerCount" class="wl-input ww__count" title="人数">
             <option v-for="n in PLAYER_OPTIONS" :key="n" :value="n">{{ n }} 人</option>
           </select>
+          <select
+            v-model.number="newBotCount"
+            class="wl-input ww__count ww__bots"
+            title="电脑数量（电脑会自动补齐空位）"
+          >
+            <option v-for="n in botLimit + 1" :key="n" :value="n - 1">{{ n - 1 }} 电脑</option>
+          </select>
           <button class="wl-btn wl-btn--primary" :disabled="creating" @click="createRoom">新建房间</button>
         </div>
       </header>
+      <p class="ww__create-hint">电脑会自动补齐空位，人齐了照样自动开局。</p>
 
       <div v-if="ww.loading && ww.rooms.length === 0" class="wl-empty">正在加载…</div>
       <div v-else-if="ww.rooms.length === 0" class="wl-empty">
@@ -426,25 +464,55 @@ function chatTime(at: number): string {
           还差 {{ Math.max(0, ww.room.playerCount - ww.room.players.length) }} 个人就能开局（本局
           {{ ww.room.playerCount }} 人）
         </span>
-        <span class="ww__banner-hint">房主离开会解散房间</span>
+        <span class="ww__banner-side">
+          <!-- 只有房主能加电脑：服务端对非房主返回 403，这里连按钮都不给 -->
+          <button
+            v-if="isHost && ww.room.players.length < ww.room.playerCount"
+            class="wl-btn wl-btn--ghost ww__addbot"
+            :disabled="ww.submitting"
+            @click="addBot"
+          >
+            + 加一个电脑
+          </button>
+          <span class="ww__banner-hint">房主离开会解散房间</span>
+        </span>
       </div>
 
       <div class="ww__body">
         <!-- ---------------------------------------------- 座位 -->
         <section class="board">
           <div class="seats">
-            <button
+            <!--
+              座位用 div + role="button" 而不是 <button>：等待阶段 canAct 恒为 false，
+              若这里是 <button :disabled>，浏览器不会把 click 派发到它的子树，
+              嵌在里面的「移除」（房主要用它删电脑）就永远点不动。
+            -->
+            <div
               v-for="p in ww.room.players"
               :key="p.seat"
               class="seat"
               :class="seatClass(p)"
-              :disabled="!ww.room.canAct || !ww.room.legalTargets.includes(p.seat)"
+              role="button"
+              :tabindex="ww.room.canAct && ww.room.legalTargets.includes(p.seat) ? 0 : -1"
+              :aria-disabled="!ww.room.canAct || !ww.room.legalTargets.includes(p.seat)"
               @click="clickSeat(p.seat)"
+              @keydown.enter="clickSeat(p.seat)"
             >
               <span class="seat__no">{{ p.seat + 1 }}</span>
               <span class="seat__name">{{ p.name ?? '空位' }}</span>
               <span v-if="!p.alive" class="seat__dead">出局</span>
-              <span v-else-if="!p.online" class="seat__off">离线</span>
+              <!-- 电脑的 online 服务端恒为 true；这里再用 isBot 兜一层，绝不给电脑挂"离线" -->
+              <span v-else-if="!p.online && !p.isBot" class="seat__off">离线</span>
+              <span v-if="p.isBot" class="seat__bot">电脑</span>
+              <button
+                v-if="p.isBot && isHost && ww.room.phase === 'waiting'"
+                type="button"
+                class="seat__kick"
+                title="移除这个电脑"
+                @click.stop="removeBot(p.seat)"
+              >
+                移除
+              </button>
               <span v-if="ww.room.mySeat === p.seat" class="seat__me">我</span>
               <span v-if="(ww.room.teammates ?? []).includes(p.seat)" class="seat__pack">狼队友</span>
               <span
@@ -454,7 +522,7 @@ function chatTime(at: number): string {
               >
                 {{ votersOf(p.seat).join('、') }} 投
               </span>
-            </button>
+            </div>
           </div>
 
           <!-- 公开日志 -->
@@ -807,6 +875,7 @@ function chatTime(at: number): string {
 }
 .seat__dead,
 .seat__off,
+.seat__bot,
 .seat__me,
 .seat__pack,
 .seat__votes {
@@ -820,6 +889,20 @@ function chatTime(at: number): string {
 }
 .seat__off {
   color: var(--fg-dim);
+}
+.seat__bot {
+  background: color-mix(in srgb, var(--accent, #4a8cff) 14%, transparent);
+  color: var(--fg-dim);
+}
+.seat__kick {
+  font-size: 10.5px;
+  color: var(--fg-dim);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.seat__kick:hover {
+  color: var(--danger, #d9534f);
 }
 .seat__me {
   background: color-mix(in srgb, var(--accent, #4a8cff) 20%, transparent);
@@ -946,6 +1029,16 @@ function chatTime(at: number): string {
 /* ---------------------------------------------------------------- 房内发言 */
 .ww__count {
   width: 92px;
+}
+/* 建房间条的「电脑」选择器与提示行 */
+.ww__bots {
+  width: 96px;
+}
+.ww__create-hint {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--fg-dim);
+  text-align: right;
 }
 .card--chat {
   display: flex;
@@ -1345,6 +1438,12 @@ function chatTime(at: number): string {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+.ww__banner-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 .ww__banner-hint {
   font-size: 11px;

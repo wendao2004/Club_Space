@@ -104,7 +104,17 @@
 		X-Frame-Options SAMEORIGIN
 		Referrer-Policy same-origin
 		# 明确允许的内容源：本站 + blob（预览）+ data（内联小图）
-		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+		#
+		# script-src 里的 'wasm-unsafe-eval' 是给 /dead-kill/ 那个游戏要的：
+		# 它的物理引擎 Rapier 把一份 WebAssembly 模块内联在 JS 包里，运行时
+		# WebAssembly.instantiate() 编译。只有 'self' 时 Chrome 直接拒绝：
+		# "Compiling or instantiating WebAssembly module violates the following
+		# Content Security policy directive because 'unsafe-eval' is not an
+		# allowed source of script"，表现是主界面能开、点「出击」后秒退回菜单。
+		#
+		# 这一项只放开 wasm 编译，**不含** 'unsafe-eval'（字符串 eval / new Function
+		# 依然被禁）。别为了省一个词换成 'unsafe-eval'，那是完全不同量级的放开。
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
 }

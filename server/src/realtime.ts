@@ -128,6 +128,12 @@ export type RealtimeEvent =
    * 事件的客户端自行决定自动载入还是提示新版本（本地有未保存改动时）。
    */
   | { type: 'whiteboard'; data: unknown }
+  /**
+   * 菜谱本有变化（新增/修改/删除/收藏）。不推整条菜谱，只推"哪条变了"，
+   * 客户端重拉列表 —— 菜谱是多字段结构（配料数组 + 步骤数组 + 营养表），
+   * 推整条就得处理"别人改到一半的内容要不要覆盖我"这种合并问题。
+   */
+  | { type: 'recipe'; data: unknown }
 
 interface Connection {
   id: string

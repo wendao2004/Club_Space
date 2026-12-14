@@ -1,0 +1,27 @@
+{
+  "name": "@wl/whiteboard",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Whiteboard：无限画布白板（便签、连接线、表格、PDF 导入、导出 SVG/PPTX/PDF）。移植自 HeyPuter/everything 的 src/whiteboard，云端存储改为 Club_Space 自己的 /api/whiteboard。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/caveat": "^5.3.0",
+    "@fontsource/dm-sans": "^5.3.0",
+    "@fontsource/eb-garamond": "^5.3.0",
+    "@fontsource/noto-sans": "^5.3.0",
+    "@fontsource/roboto-mono": "^5.3.0",
+    "lucide": "^0.577.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.3.289",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "vite": "^7.3.1"
+  }
+}

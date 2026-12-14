@@ -99,6 +99,8 @@ const OFFLINE_TESTS = [
   // 与结算原因的中文映射。真跑动画需要浏览器，那部分只能靠 ui-smoke-test / 肉眼。
   { name: 'doudizhu-ux-test', label: '斗地主反馈效果（动画触发源与文案）' },
   { name: 'werewolf-test', label: '狼人杀（身份/阶段/隐藏信息）' },
+  // 电脑玩家：人数不够时补位。重点是"狼不刀队友"和"好人 bot 不看别人身份"。
+  { name: 'werewolf-bot-test', label: '狼人杀电脑玩家（决策与房间补位）' },
   // 你画我猜的规则引擎：计分/提示公式、阶段机，以及**视角裁剪**（词漏了游戏就死了）
   { name: 'draw-test', label: '你画我猜（计分提示公式/阶段机/视角裁剪）' },
   { name: 'totp-test', label: 'TOTP（RFC 6238 标准向量）' },
@@ -120,6 +122,11 @@ const OFFLINE_TESTS = [
   // = 'game' 默认值，六个调用点里五个没传，整局的夜晚/投票广播全发到了象棋和
   // 斗地主的事件名上 —— 服务端 274 条规则断言全绿，玩家却一晚上什么都没看到。
   { name: 'realtime-contract-test', label: '推送事件名契约（无监听/拼错/默认值）' },
+  // 灶边的份量换算与计时识别：两条正则撑起"半份"和"计时器"两个功能，
+  // 写错不会崩、只会安静地算错盐量和分钟数。它 import 的就是
+  // web/src/lib/recipe-kitchen.ts 本体。重点是那条硬规则：
+  // 只换 g/ml，温度与时长一律不动 —— 半份的鱼也要蒸满 8 分钟。
+  { name: 'recipe-kitchen-test', label: '灶边份量换算与计时识别（只动 g/ml）' },
 ]
 
 /** 需要服务端 + 干净数据库的测试。 */
@@ -191,6 +198,13 @@ const ONLINE_TESTS = [
     passDataDir: true,
   },
   { name: 'board-test', label: '留言板（发帖/处理标记/撤回/权限边界）' },
+  // 数据表（移植自 HeyPuter/everything 的 records）：测的是新写的存储层，
+  // 不是上游应用本身 —— 权限边界、路径穿越、用户间隔离。
+  { name: 'records-test', label: '数据表存储（读写/路径穿越/用户隔离）' },
+  // 文档应用多要的三件事：列目录、避重名、改名不覆盖。
+  { name: 'documents-test', label: '文档存储（列目录/避重名/改名/隔离）' },
+  // 七个移植应用一起过一遍：页面能开、无外网依赖、存储能写能读。
+  { name: 'ported-apps-test', label: '移植应用冒烟（页面/外网依赖/存储往返）' },
   { name: 'poll-test', label: '投票（一人一票/改票/关闭与截止/权限边界）' },
   { name: 'music-room-test', label: '听歌房（排播权限/切歌状态机/删除不断声）' },
   // 外网不通时它自己会降级成 skip（上游不可用不是本服务故障），所以允许常驻在这一套里
@@ -205,6 +219,9 @@ const ONLINE_TESTS = [
   },
   { name: 'typing-test', label: '打字练习（个人进度/错题本/数据隔离）' },
   { name: 'whiteboard-test', label: '白板（全员可读/作者可写/场景校验）' },
+  // 灶边：成员共建的菜谱本。三条命脉 —— 只能改自己的（管理员兜底）、
+  // 收藏跟账号走（换台电脑还在）、缺营养必须是 null 而不是 0。
+  { name: 'recipe-test', label: '灶边菜谱（共建权限/收藏跟账号/缺数据不补零）' },
   {
     name: 'file-range-test',
     label: '文件 Range 请求（视频拖进度条/断点续传）',

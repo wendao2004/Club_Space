@@ -67,6 +67,16 @@ import {
   type WerewolfState,
   type WitchChoice,
 } from './werewolf.ts'
+import { isBotUserId, newBotUserId, runBotTurns } from './werewolf-bot.ts'
+
+/**
+ * 一次请求里最多驱动几轮 bot。
+ *
+ * runBotTurns 内部已经把"当前能动的 bot"跑完了，外面这一层循环是为了处理
+ * "bot 动完 → 阶段推进 → 又轮到另一个 bot"这种连锁。上限只是防呆，正常一局
+ * 远远用不到。
+ */
+const BOT_DRIVE_ROUNDS = 50
 
 // ============================================================================
 // 视图类型（发给客户端的形状）
@@ -79,6 +89,8 @@ export interface WerewolfSeatView {
   online: boolean
   alive: boolean
   isMe: boolean
+  /** 是不是电脑玩家（bot 座位恒在线，名字固定为「电脑N」）。 */
+  isBot: boolean
 }
 
 export interface WerewolfView {
@@ -203,14 +215,22 @@ export function buildWerewolfView(
   const myRole: Role | null = myIndex === null ? null : (state.roles[myIndex] ?? null)
   const isWolf = myRole === 'wolf'
 
-  const playerViews: WerewolfSeatView[] = seats.map((s) => ({
-    seat: s.seat,
-    userId: s.userId,
-    name: s.name,
-    online: s.userId ? onlineIds.has(s.userId) : false,
-    alive: state.alive[s.seat] === true,
-    isMe: s.userId === viewerId,
-  }))
+  const playerViews: WerewolfSeatView[] = seats.map((s) => {
+    const isBot = s.userId !== null && isBotUserId(s.userId)
+    return {
+      seat: s.seat,
+      userId: s.userId,
+      // bot 没有 users 行，查不到名字会退化成 null —— 前端据此显示"空位"，
+      // 于是整排电脑玩家看着像没人坐。名字必须在这里兜住。
+      name: isBot ? `电脑${s.seat + 1}` : s.name,
+      // bot 永远"在线"：它不靠 WebSocket 连接，但界面上"离线"的座位是不可操作的，
+      // 显示成离线等于告诉玩家这局废了。
+      online: isBot ? true : s.userId ? onlineIds.has(s.userId) : false,
+      alive: state.alive[s.seat] === true,
+      isMe: s.userId === viewerId,
+      isBot,
+    }
+  })
 
   const actions = myIndex === null ? null : legalActions(state, myIndex)
 
@@ -428,23 +448,40 @@ export function createWerewolfRoom(input: {
   creatorId: string
   /** 目标人数 6~12；不传或非法则退回默认 9 人。 */
   playerCount?: number
+  /** 开局就补几个电脑玩家；房主自己一定占一个座位，所以上限是 playerCount - 1。 */
+  botCount?: number
 }): WerewolfView {
   const title = input.title.trim() || '一局狼人杀'
   if (title.length > 40) throw new HttpError(400, '房间名过长')
 
   const playerCount = isValidPlayerCount(input.playerCount ?? 0) ? input.playerCount! : DEFAULT_PLAYER_COUNT
 
+  const botCount = input.botCount ?? 0
+  if (!Number.isInteger(botCount) || botCount < 0 || botCount > playerCount - 1) {
+    throw new HttpError(400, `电脑玩家数量必须在 0~${playerCount - 1} 之间`)
+  }
+
   const id = newId('room')
   const ts = now()
   const state = createWaitingState([input.creatorId], playerCount)
+
+  // 房主先坐下，电脑补在后面的座位；不压人的时候行为和以前完全一致。
+  for (let i = 0; i < botCount; i += 1) {
+    state.players.push(newBotUserId(id))
+    state.alive.push(true)
+  }
+  // 房主 + 电脑刚好凑满就直接开局，不用再等真人。
+  if (state.players.length === state.playerCount) startGame(state, ts)
 
   getDb()
     .prepare(
       `INSERT INTO game_rooms
          (id, kind, title, status, created_by, red_player, board, turn, moves, state, created_at, updated_at)
-       VALUES (?, 'werewolf', ?, 'waiting', ?, NULL, '', 'red', '[]', ?, ?, ?)`,
+       VALUES (?, 'werewolf', ?, ?, ?, NULL, '', 'red', '[]', ?, ?, ?)`,
     )
-    .run(id, title, input.creatorId, JSON.stringify(state), ts, ts)
+    // status 必须跟着 phase 走：电脑补满直接开局时房间已经是 playing，
+    // 写成 waiting 会让 processWerewolfTimeouts 永远扫不到这一局（全 bot 局就此卡死）。
+    .run(id, title, state.phase === 'waiting' ? 'waiting' : 'playing', input.creatorId, JSON.stringify(state), ts, ts)
 
   return toWerewolfView(readRow(id)!, input.creatorId, new Set())
 }
@@ -475,6 +512,82 @@ export function joinWerewolfRoom(roomId: string, userId: string, onlineIds: Set<
 
     persist(roomId, state)
     return toWerewolfView(readRow(roomId)!, userId, onlineIds)
+  })
+}
+
+/** 只有建房的人能增删电脑玩家 —— 别人往房里塞机器人等于替他决定阵容。 */
+function requireWerewolfHost(row: RawRow, requesterId: string): void {
+  if (row.created_by !== requesterId) throw new HttpError(403, '只有房主可以增减电脑玩家')
+}
+
+function ensureWerewolfWaiting(state: WerewolfState, action: string): void {
+  if (state.phase !== 'waiting') throw new HttpError(409, `对局已经开始了，不能再${action}`)
+}
+
+/**
+ * 房主补电脑玩家。
+ *
+ * 存在的理由：狼人杀要 6 个人才开得起来，等齐 6 个真人同时在线在小型部署里
+ * 几乎不可能，模块就等于废的。补够座位就立刻开局，不用再点一次开始。
+ */
+export function addWerewolfBots(
+  roomId: string,
+  requesterId: string,
+  count: number,
+  onlineIds: Set<string>,
+): WerewolfView {
+  return transaction(() => {
+    const row = readRow(roomId)
+    if (!row) throw new HttpError(404, '房间不存在')
+    requireWerewolfHost(row, requesterId)
+
+    const state = parseState(row.state)
+    ensureWerewolfWaiting(state, '加电脑玩家')
+
+    const free = state.playerCount - state.players.length
+    if (free <= 0) throw new HttpError(409, `${state.playerCount} 个座位都满了`)
+    if (count > free) throw new HttpError(409, `只剩 ${free} 个座位，加不下 ${count} 个电脑玩家`)
+
+    for (let i = 0; i < count; i += 1) {
+      state.players.push(newBotUserId(roomId))
+      state.alive.push(true)
+    }
+    // 补完正好坐满 → 直接发牌进第一夜。
+    if (state.players.length === state.playerCount) startGame(state, now())
+
+    persist(roomId, state)
+    return toWerewolfView(readRow(roomId)!, requesterId, onlineIds)
+  })
+}
+
+/**
+ * 房主踢掉一个电脑玩家，空出座位留给真人。
+ *
+ * waiting 阶段还没发身份（roles 为空），所以座位整体前移是安全的。
+ */
+export function removeWerewolfBot(
+  roomId: string,
+  requesterId: string,
+  seat: number,
+  onlineIds: Set<string>,
+): WerewolfView {
+  return transaction(() => {
+    const row = readRow(roomId)
+    if (!row) throw new HttpError(404, '房间不存在')
+    requireWerewolfHost(row, requesterId)
+
+    const state = parseState(row.state)
+    ensureWerewolfWaiting(state, '踢电脑玩家')
+
+    const userId = state.players[seat]
+    if (userId === undefined || !isBotUserId(userId)) throw new HttpError(400, '该座位不是电脑玩家')
+
+    state.players.splice(seat, 1)
+    state.alive.splice(seat, 1)
+    if (state.players.length === state.playerCount) startGame(state, now())
+
+    persist(roomId, state)
+    return toWerewolfView(readRow(roomId)!, requesterId, onlineIds)
   })
 }
 
@@ -590,6 +703,14 @@ function act(
       throw err
     }
     advance(state, nowMs)
+    // 真人这一手落完之后紧接着把电脑玩家该做的都做掉：否则人类操作完还要
+    // 干等 5 秒 tick，界面看起来就是"卡住了"。循环到既没有阶段变化也没有
+    // bot 动作为止 —— bot 行动可能把阶段推进到下一个人也能行动的阶段。
+    for (let round = 0; round < BOT_DRIVE_ROUNDS; round += 1) {
+      const acted = runBotTurns(state, nowMs)
+      if (acted === 0) break
+      advance(state, nowMs)
+    }
     persist(roomId, state)
 
     return toWerewolfView(readRow(roomId)!, userId, onlineIds)
@@ -692,8 +813,19 @@ export function advanceWerewolfRoom(roomId: string, nowMs = now()): boolean {
       `${s.phase}:${s.day}:${s.night.step}:${s.pending ? s.pending.seat : '-'}`
     const before = sig(state)
     advance(state, nowMs)
+    // 状态机停在"某个 bot 该行动"的位置上时，由电脑自己把局面推下去。
+    // 必须循环：bot 一次行动常常刚好让下一个 bot（甚至同一个 bot 的下一个
+    // 阶段）也能动，只跑一遍会让全机器人局永远卡在第一夜。
+    let applied = 0
+    for (let round = 0; round < BOT_DRIVE_ROUNDS; round += 1) {
+      const acted = runBotTurns(state, nowMs)
+      if (acted === 0) break
+      applied += acted
+      advance(state, nowMs)
+    }
     const after = sig(state)
-    if (before === after) return false
+    // 阶段没变但 bot 动过（比如电脑投了票）也算变化 —— 票型是要推给真人的。
+    if (before === after && applied === 0) return false
 
     persist(roomId, state)
     return true

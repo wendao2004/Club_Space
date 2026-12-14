@@ -1333,6 +1333,234 @@ async function main() {
       )
     }
 
+    // ---- 狼人杀：电脑补位 ----
+    //
+    // 背景：狼人杀要 6 个真人同时在线才开得起来，小站里几乎凑不齐，所以加了"电脑玩家"补位。
+    // 这一节验的是这条线**真的通了**，不是"页面上多了个下拉"：建房时选的电脑真的坐进座位、
+    // 座位徽标是「电脑」而不是「离线」、房主能加也能删电脑、非房主看不到这些操作。
+    // 全程用真账号 + 真房间（服务端住在 scripts/ui-smoke-test 之外的那个进程里）。
+    console.log('\n【狼人杀：电脑补位】')
+
+    // 轮询一段界面表达式，直到 done(数据) 为真或超时；返回最后一次拿到的数据。
+    const wwPoll = async (expression, done, timeoutMs = 9000) => {
+      const deadline = Date.now() + timeoutMs
+      let last = null
+      while (Date.now() < deadline) {
+        try {
+          last = JSON.parse(await evaluate(expression))
+          if (done(last)) return last
+        } catch (err) {
+          last = { error: String(err).slice(0, 120) }
+        }
+        await sleep(200)
+      }
+      return last
+    }
+
+    const BOT_ROOM_TITLE = `电脑补位-${SUFFIX}`
+    const GUEST_ROOM_TITLE = `电脑补位-访客-${SUFFIX}`
+
+    // ① 建房入口：电脑数量选择器 --
+    const picker = JSON.parse(
+      await evaluate(`JSON.stringify({
+        hasPicker: !!document.querySelector('.ww select.ww__bots'),
+        defaultValue: document.querySelector('.ww select.ww__bots')?.value ?? null,
+        botOptions: [...document.querySelectorAll('.ww select.ww__bots option')].map(o => o.textContent.trim()),
+        hint: document.querySelector('.ww__create-hint')?.textContent?.trim() ?? ''
+      })`),
+    )
+    assert(picker.hasPicker, '建房时有「电脑」数量选择器')
+    assert(picker.defaultValue === '0', '电脑数量默认是 0（默认不补电脑）', `默认值 ${picker.defaultValue}`)
+    assert(
+      picker.botOptions.length === 9,
+      '9 人局时电脑数量可选 0~8（上限是人数-1，总得留一个真人位）',
+      `${picker.botOptions.length} 个选项：${picker.botOptions[0]} … ${picker.botOptions[picker.botOptions.length - 1]}` ,
+    )
+    assert(/补齐/.test(picker.hint), '入口处说明了电脑会自动补齐空位', picker.hint)
+
+    // 人数改成 6，电脑的上限要跟着缩到 5
+    const shrink = JSON.parse(
+      await evaluate(`(() => {
+        const el = document.querySelector('.ww select.ww__count:not(.ww__bots)')
+        if (!el) return JSON.stringify({ error: '找不到人数下拉' })
+        el.value = '6'
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+        return JSON.stringify({ ok: true })
+      })()`),
+    )
+    await sleep(200)
+    const afterShrink = JSON.parse(
+      await evaluate(`JSON.stringify({
+        playerValue: document.querySelector('.ww select.ww__count:not(.ww__bots)')?.value ?? null,
+        botOptionCount: document.querySelectorAll('.ww select.ww__bots option').length
+      })`),
+    )
+    assert(
+      !shrink.error && afterShrink.playerValue === '6' && afterShrink.botOptionCount === 6,
+      '人数改成 6 后，电脑数量跟着缩到 0~5（选不出「6 个电脑 + 房主」这种超额配置）',
+      `人数 ${afterShrink.playerValue} / 电脑选项 ${afterShrink.botOptionCount} 个`,
+    )
+
+    // ② 真的建一个 6 人局 + 1 个电脑的房间
+    await evaluate(`(() => {
+      const input = document.querySelector('.ww__create input.wl-input')
+      input.value = ${JSON.stringify(BOT_ROOM_TITLE)}
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      const bots = document.querySelector('.ww select.ww__bots')
+      bots.value = '1'
+      bots.dispatchEvent(new Event('change', { bubbles: true }))
+      return JSON.stringify({ ok: true })
+    })()`)
+    const createClicked = JSON.parse(
+      await evaluate(`(() => {
+        const btn = [...document.querySelectorAll('.ww button')].find(b => b.textContent.includes('新建房间'))
+        if (!btn) return JSON.stringify({ error: '找不到「新建房间」按钮' })
+        btn.click()
+        return JSON.stringify({ ok: true })
+      })()`),
+    )
+    const hostView = await wwPoll(
+      `JSON.stringify({
+        title: document.querySelector('.ww__title')?.textContent?.trim() ?? '',
+        seats: document.querySelectorAll('.ww .seat').length,
+        bots: document.querySelectorAll('.ww .seat__bot').length,
+        botNames: [...document.querySelectorAll('.ww .seat')].filter(s => s.querySelector('.seat__bot')).map(s => s.querySelector('.seat__name')?.textContent?.trim() ?? ''),
+        offline: document.querySelectorAll('.ww .seat__off').length,
+        botOffline: [...document.querySelectorAll('.ww .seat')].filter(s => s.querySelector('.seat__bot') && s.querySelector('.seat__off')).length,
+        addBot: document.querySelectorAll('.ww .ww__addbot').length,
+        kicks: document.querySelectorAll('.ww .seat__kick').length
+      })`,
+      (d) => d.seats >= 2,
+      12000,
+    )
+    assert(!createClicked.error && hostView?.seats === 2, '建房时选的电脑真的坐进了房间', `座位 ${hostView?.seats} 个（房主 + 1 电脑）`)
+    assert(hostView?.title === BOT_ROOM_TITLE, '房间用的是填的名字', hostView?.title ?? '')
+    assert(hostView?.bots === 1, '电脑座位上有「电脑」徽标', `徽标 ${hostView?.bots} 个`)
+    assert(hostView?.botNames?.[0] === '电脑2', '电脑的名字是「电脑N」（房主在 1 号，电脑坐 2 号）', hostView?.botNames?.[0] ?? '')
+    assert(
+      hostView?.botOffline === 0,
+      '电脑座位不会显示「离线」',
+      `电脑座位上的「离线」徽标 ${hostView?.botOffline} 个`,
+    )
+    assert(hostView?.addBot === 1, '房主在等待界面能看到「+ 加一个电脑」', `按钮 ${hostView?.addBot} 个`)
+    assert(hostView?.kicks === 1, '房主能在电脑座位旁看到「移除」', `「移除」${hostView?.kicks} 个`)
+
+    // ③ 加一个电脑、再删一个电脑（等待阶段就要能点，不需要先开局）
+    await evaluate(`document.querySelector('.ww .ww__addbot')?.click(); 'ok'`)
+    const added = await wwPoll(
+      `JSON.stringify({ seats: document.querySelectorAll('.ww .seat').length, bots: document.querySelectorAll('.ww .seat__bot').length })`,
+      (d) => d.bots === 2,
+      10000,
+    )
+    assert(added?.bots === 2 && added?.seats === 3, '点「+ 加一个电脑」真的多出一个电脑座位', `座位 ${added?.seats} / 电脑 ${added?.bots}`)
+
+    await evaluate(`document.querySelector('.ww .seat__kick')?.click(); 'ok'`)
+    const removed = await wwPoll(
+      `JSON.stringify({ seats: document.querySelectorAll('.ww .seat').length, bots: document.querySelectorAll('.ww .seat__bot').length })`,
+      (d) => d.bots === 1,
+      10000,
+    )
+    assert(
+      removed?.bots === 1 && removed?.seats === 2,
+      '点「移除」真的撤掉了那个电脑（等待阶段就能点）',
+      `座位 ${removed?.seats} / 电脑 ${removed?.bots}`,
+    )
+
+    // 回大厅（这个按钮只清本地视图；「离开」会弹 confirm，headless 下别点）
+    await evaluate(
+      `[...document.querySelectorAll('.ww button')].find(b => b.textContent.trim() === '返回大厅')?.click(); 'ok'`,
+    )
+    const hostBackLobby = await wwPoll(
+      `JSON.stringify({ create: !!document.querySelector('.ww__create'), seats: document.querySelectorAll('.ww .seat').length })`,
+      (d) => d.create,
+      8000,
+    )
+    assert(hostBackLobby?.create && hostBackLobby?.seats === 0, '「返回大厅」能退回大厅（不再显示座位）', `create=${hostBackLobby?.create} seats=${hostBackLobby?.seats}`)
+
+    // 收尾：房主用接口退房（等待阶段房主退房会把房间解散）
+    const myRooms = await apiAs(sessionCookie, '/api/games/werewolf/rooms')
+    const hostRoom = (myRooms.body?.rooms ?? []).find((r) => r.title === BOT_ROOM_TITLE)
+    if (hostRoom) {
+      const leftRes = await apiAs(sessionCookie, `/api/games/werewolf/rooms/${hostRoom.id}/leave`, {
+        method: 'POST',
+        json: {},
+      })
+      assert(leftRes.status === 200, '房主用接口退房收尾成功', `状态 ${leftRes.status}`)
+    } else {
+      bad('房主用接口退房收尾成功', '大厅接口里找不到刚建的房间')
+    }
+
+    // ④ 换个账号当房主：非房主看不到「加电脑」和「移除」
+    if (peerCookie) {
+      const guestCreate = await apiAs(peerCookie, '/api/games/werewolf/rooms', {
+        method: 'POST',
+        json: { title: GUEST_ROOM_TITLE, playerCount: 6, botCount: 1 },
+      })
+      const guestRoom = guestCreate.body?.room
+      const guestBots = (guestRoom?.players ?? []).filter((p) => p.isBot).length
+      assert(
+        guestCreate.status === 200 && guestBots === 1 && guestRoom?.playerCount === 6,
+        '另一个账号能建 6 人局 + 1 个电脑的房间（接口层）',
+        `状态 ${guestCreate.status} / 电脑 ${guestBots} 个`,
+      )
+
+      const lobby = await wwPoll(
+        `JSON.stringify({ titles: [...document.querySelectorAll('.ww .room__title')].map(e => e.textContent.trim()) })`,
+        (d) => Array.isArray(d.titles) && d.titles.includes(GUEST_ROOM_TITLE),
+        12000,
+      )
+      const hasCard = Array.isArray(lobby?.titles) && lobby.titles.includes(GUEST_ROOM_TITLE)
+      assert(hasCard, '别人新建的房间会实时出现在大厅（不用手动刷新）', (lobby?.titles ?? []).join('、').slice(0, 80))
+
+      if (guestRoom && hasCard) {
+        const joinClicked = await evaluate(`(() => {
+          const card = [...document.querySelectorAll('.ww .room')].find(c => c.querySelector('.room__title')?.textContent?.trim() === ${JSON.stringify(GUEST_ROOM_TITLE)})
+          if (!card) return 'no-card'
+          const btn = [...card.querySelectorAll('button')].find(b => b.textContent.includes('加入'))
+          if (!btn) return 'no-button'
+          btn.click()
+          return 'ok'
+        })()`)
+        const guestView = await wwPoll(
+          `JSON.stringify({
+            seats: document.querySelectorAll('.ww .seat').length,
+            bots: document.querySelectorAll('.ww .seat__bot').length,
+            botOffline: [...document.querySelectorAll('.ww .seat')].filter(s => s.querySelector('.seat__bot') && s.querySelector('.seat__off')).length,
+            addBot: document.querySelectorAll('.ww .ww__addbot').length,
+            kicks: document.querySelectorAll('.ww .seat__kick').length
+          })`,
+          (d) => d.seats >= 3,
+          12000,
+        )
+        assert(joinClicked === 'ok' && guestView?.seats === 3, '能加入别人开的房间（房里 3 个座位）', `${joinClicked} / 座位 ${guestView?.seats}`)
+        assert(guestView?.bots === 1, '非房主也看得到电脑座位的「电脑」徽标（这是公开信息）', `徽标 ${guestView?.bots} 个`)
+        // 注意：这里只能卡**电脑座位**。房主（另一个账号）是 API 造的，没有真实的
+        // WebSocket 连接，所以他的人类座位本来就该显示「离线」——那是正确行为，不是 bug。
+        assert(
+          guestView?.botOffline === 0,
+          '非房主视角的电脑座位同样不显示「离线」',
+          `电脑座位上的「离线」徽标 ${guestView?.botOffline} 个`,
+        )
+        assert(guestView?.addBot === 0, '非房主看不到「+ 加一个电脑」', `按钮 ${guestView?.addBot} 个`)
+        assert(guestView?.kicks === 0, '非房主看不到「移除」', `「移除」${guestView?.kicks} 个`)
+
+        // 收尾：两个账号都退房，界面回大厅，别把状态带给后面的断言
+        await apiAs(sessionCookie, `/api/games/werewolf/rooms/${guestRoom.id}/leave`, { method: 'POST', json: {} })
+        await apiAs(peerCookie, `/api/games/werewolf/rooms/${guestRoom.id}/leave`, { method: 'POST', json: {} })
+        await evaluate(
+          `[...document.querySelectorAll('.ww button')].find(b => b.textContent.trim() === '返回大厅')?.click(); 'ok'`,
+        )
+        const settled = await wwPoll(
+          `JSON.stringify({ create: !!document.querySelector('.ww__create'), seats: document.querySelectorAll('.ww .seat').length })`,
+          (d) => d.create && d.seats === 0,
+          8000,
+        )
+        assert(settled?.create && settled?.seats === 0, '收尾：回到狼人杀大厅，没有残留座位', `create=${settled?.create} seats=${settled?.seats}`)
+      }
+    } else {
+      bad('非房主看不到「加电脑」/「移除」', '没有第二个账号的会话（邀请码或注册失败）')
+    }
+
     // ---- 记账：按活动看账 ----
     //
     // 这一节验的是**接线**：记账模块新加了"活动"这条业务线（迁移 v8 + 一堆接口 +
@@ -4314,7 +4542,7 @@ async function main() {
     // ---- 关于本平台：平台能做什么 / 已知限制 ----
     //
     // 用户上一轮说"我没有看到任何的功能实现"。功能全都在，但说明书里
-    // 22 个应用一个都没提 —— 只能靠开始菜单里那 22 条 description 自己拼。
+    // 23 个应用一个都没提 —— 只能靠开始菜单里那 23 条 description 自己拼。
     // 这两节是补上的答案：能力清单必须逐条覆盖 registry 里的每个应用，
     // 已知限制必须和 README 一样是 11 条，不能比 README 少说。
     console.log('\n【关于本平台 · 能力清单与限制】')
@@ -4351,15 +4579,15 @@ async function main() {
     )
     assert(aboutShape.hasCapabilities === true, '关于本平台里有「这个平台能做什么」这一节')
     assert(
-      aboutShape.capItems >= 22,
-      '能力清单逐条覆盖了 22 个应用（一条一行）',
+      aboutShape.capItems >= 24,
+      '能力清单逐条覆盖了 24 个应用（一条一行）',
       `${aboutShape.capItems} 条：${(aboutShape.capNames ?? []).join('、')}`,
     )
     // 名字必须和 registry 对得上，不能是手抄走形的另一套说法
     const registryNames = [
-      '聊天', '文件', '工具集', '记账', '财物', '象棋', '斗地主', '狼人杀', '你画我猜',
+      '聊天', '文件', '工具集', '记账', '财物', '象棋', '斗地主', '狼人杀', '死寂', '你画我猜',
       '留言板', '投票', '听歌房', '打字背单词', '白板', '任务', '设置', '管理', '运维',
-      '关于本平台', '表格编辑', '文档编辑', '预览',
+      '关于本平台', '灶边', '表格编辑', '文档编辑', '预览',
     ]
     const missingNames = registryNames.filter((n) => !(aboutShape.capNames ?? []).includes(n))
     assert(missingNames.length === 0, '清单里的应用名与注册表一致', `缺：${missingNames.join('、')}`)

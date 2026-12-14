@@ -47,6 +47,12 @@ deploy/.home/
 # 构建产物
 web/dist/
 server/dist/
+# 移植应用（apps/*）与 dead-kill 的静态产物：由 `pnpm build:apps` / Docker 构建阶段
+# 重新生成，体积是 145MB 量级（pdf 70MB、documents 26MB、dead-kill 21MB …），
+# 进 git 只会让每次 clone 变慢。开发机上没构建过时，后端对这些前缀返回 404，
+# 前端显示「尚未构建」的说明卡，不会白屏。
+server/public/apps/
+server/public/dead-kill/
 
 .DS_Store
 Thumbs.db

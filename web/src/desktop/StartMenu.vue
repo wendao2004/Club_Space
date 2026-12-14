@@ -8,7 +8,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
-import { APPS, type AppDef } from '@/apps/registry'
+import { APPS, openExternal, type AppDef } from '@/apps/registry'
 import { useAuth } from '@/stores/auth'
 import { badgeText, useTodos } from '@/stores/todos'
 import { useUi } from '@/stores/ui'
@@ -80,6 +80,11 @@ const grouped = computed(() => {
 })
 
 function launch(app: AppDef): void {
+  // 独立页面类应用（external）开新标签页；点完先把开始菜单收起来
+  if (openExternal(app)) {
+    emit('close')
+    return
+  }
   windows.open({
     appId: app.id,
     title: app.name,

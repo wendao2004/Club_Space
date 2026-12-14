@@ -1,0 +1,26 @@
+{
+  "name": "@wl/pdf",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "PDF：阅读、批注、填写表单、签名、OCR。移植自 HeyPuter/everything 的 src/pdf（AGPL-3.0-only），云端存储改为 Club_Space 自己的 /api/pdf。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@xmldom/xmldom": "0.9.12",
+    "lucide": "1.45.0",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.3.289",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.4"
+  }
+}

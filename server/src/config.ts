@@ -42,6 +42,26 @@ export const HOST = process.env.WL_HOST ?? '127.0.0.1'
 /** 生产环境下前端静态资源目录（web/dist）。 */
 export const WEB_DIST = join(PROJECT_ROOT, 'web', 'dist')
 
+/**
+ * 数据表（records）的构建产物。
+ *
+ * 和 dead-kill 一样放在 server/public 下而不是各自包的 dist：这样 Docker 只
+ * 需要拷 server 这一棵，构建产物跟着服务端走，不依赖前端包是否存在。
+ * 由 apps/records 的 vite 配置直接输出到这里。
+ */
+export const RECORDS_DIST = join(SERVER_DIR, 'public', 'apps', 'records')
+
+/** 移植应用的静态产物目录，按 URL 前缀索引。 */
+export const PORTED_APPS: ReadonlyArray<{ name: string; dist: string }> = [
+  { name: 'records', dist: join(SERVER_DIR, 'public', 'apps', 'records') },
+  { name: 'documents', dist: join(SERVER_DIR, 'public', 'apps', 'documents') },
+  { name: 'notes', dist: join(SERVER_DIR, 'public', 'apps', 'notes') },
+  { name: 'presentation', dist: join(SERVER_DIR, 'public', 'apps', 'presentation') },
+  { name: 'pdf', dist: join(SERVER_DIR, 'public', 'apps', 'pdf') },
+  { name: 'spreadsheet', dist: join(SERVER_DIR, 'public', 'apps', 'spreadsheet') },
+  { name: 'whiteboard', dist: join(SERVER_DIR, 'public', 'apps', 'whiteboard') },
+]
+
 export const IS_PROD = process.env.NODE_ENV === 'production'
 
 /**

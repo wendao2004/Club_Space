@@ -209,6 +209,9 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `music-online-test` | 186 | 哔哩哔哩在线曲库：搜索（剥 `<em>` 标签、`"4:30"` 转毫秒）、**SSRF 白名单**（12 种敌意 id 全 400）、服务端代理拉流（200/206 + content-range）、连续两次 Range 只打一次上游、**首页一条 cookie 都不下发时仍能搜出结果**、断网降级 |
 | `typing-test` | 3425 | 打字练习：词库逐词校验（1280 词：无重复/纯字母/有释义/音标）、个人进度 upsert、错题本累加与清理、数据隔离 |
 | `whiteboard-test` | 21 | 白板：全员可读/作者可写、场景 JSON 形状校验（缺 elements/非 JSON/超 2MB 都拒） |
+| `records-test` | 40 | 数据表存储层：未登录一律 401、路径穿越（编码 `../`/反斜杠/绝对路径/空字节）、两个用户互不可见、目录幂等删除 |
+| `documents-test` | 46 | 文档存储层：目录不存在与空目录要能区分、撞名自动换名而不覆盖旧稿、改名不覆盖、子目录列出、产物不引用外网 |
+| `ported-apps-test` | 71 | 七个移植应用一起冒烟：页面能取到（产物已构建、前缀挂对）、页面无任何外网依赖、`/api/<app>/blob` 写读列删往返、垫片的 `data-app` 与路径一致 |
 | `file-range-test` | 42 | HTTP Range：206/416/后缀段/**逐字节比对**（拖进度条拿到的就是那一段）、多段与语法错误退回整份、下载续传、带 Range 不放宽鉴权 |
 | `totp-test` | 36 | **RFC 6238 附录 B 的 6 条标准向量**全部匹配 |
 | `totp-ratelimit-test` | 13 | 两步登录限流按 IP / 按账号分桶，两个桶不互相污染 |
@@ -335,7 +338,8 @@ Club_Space/
 ├── server/                 # 后端（Node 24 + Fastify，直接跑 .ts）
 │   └── src/
 │       ├── index.ts        # HTTP 入口：中间件、定时器、静态资源，以及尚未搬走的路由
-│       ├── routes/         # 已从 index.ts 抽出的路由模块（auth-guard / board / draw）
+│       ├── routes/         # 已从 index.ts 抽出的路由模块（auth-guard / board / draw / app-storage）
+│       │                   #   app-storage.ts 是移植应用（数据表、文档）共用的文件接口
 │       ├── board.ts        # 留言板数据层
 │       ├── db.ts           # node:sqlite + schema 迁移（v1 文件 v2 聊天 v3 记账 v4 游戏 v5 两步验证）
 │       ├── auth.ts         # scrypt / 会话 / 邀请码 / RBAC
@@ -370,7 +374,17 @@ Club_Space/
 │       ├── mobile/         # 移动端外壳（独立界面）
 │       ├── views/          # 登录页 / 安全上下文提示条
 │       └── styles/         # 设计令牌与基础样式
-├── scripts/                # 测试（43 个套件、5886 条断言，`pnpm test` 全跑）
+├── apps/                   # 移植来的独立应用（不进 web 的依赖图，各自 vite 构建）
+│   ├── records/            # 数据表：关联数据表（MIT）
+│   ├── documents/          # 文档：完整排版的 .docx 文字处理器（MIT）
+│   ├── notes/              # 笔记：分区/标签/手写/表格/搜索（AGPL-3.0-only）
+│   ├── presentation/       # 演示：真实 .pptx（AGPL-3.0-only）
+│   ├── pdf/                # PDF：批注/表单/签名/离线 OCR（AGPL-3.0-only）
+│   ├── spreadsheet/        # 表格：完整 .xlsx 工作簿（AGPL-3.0-only）
+│   ├── whiteboard/         # 白板：无限画布（AGPL-3.0-only）
+│   ├── PORTING.md          # 七个应用的共用移植架构：先读这一页
+│   └── THIRD-PARTY-NOTICES.md  # 许可边界：哪些目录是 AGPL
+├── scripts/                # 测试（45 个套件、5971 条断言，`pnpm test` 全跑）
 ├── deploy/                 # 部署：compose / Caddyfile / 证书 / 引导页 / 备份 / 转换镜像
 └── docs/                   # 需求、部署、开发纪实、迭代记录（索引见 docs/README.md）
 ```
@@ -383,7 +397,8 @@ Club_Space/
 
 1. **三国杀** —— 需求里提到但没做。武将技能本质是一套复杂规则引擎（触发时机 + 事件总线），
    工作量大致等于象棋 + 斗地主 + 狼人杀之和，也最容易做成半成品。
-2. **在线表格** —— 需求里提到"在线编辑表格"，目前没做（CSV 只能预览，不能编辑）。
+2. **在线表格的多人协作** —— 单机编辑已经能用了（桌面上的「表格（工作簿）」，完整 .xlsx），
+   但两个人同时改同一份还不行：上游的协作层绑在 Puter 的 worker 平台上，要自己实现 Yjs 服务端 + 鉴权。
 3. **视频转码/压缩** —— 接口和占位都在，服务端实现没做：会明确报"没有实现"，不假装可用。
    （8GB 内存与"在线剪辑"不可兼得，已确认降级为服务端 ffmpeg 任务。）
 4. **Word/Excel/PPT → PDF** —— 代码路径完整，依赖单独部署的 Gotenberg（`deploy/convert/`），

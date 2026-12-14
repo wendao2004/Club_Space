@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
-import { APPS, type AppDef } from '@/apps/registry'
+import { APPS, openExternal, type AppDef } from '@/apps/registry'
 import { shouldYieldKeyboard } from '@/desktop/keyboard'
 import { useAuth } from '@/stores/auth'
 import { useChat } from '@/stores/chat'
@@ -56,6 +56,7 @@ function badgeTitle(app: AppDef): string {
 }
 
 function launch(app: AppDef, force = false): void {
+  if (openExternal(app)) return
   windows.open({
     appId: app.id,
     title: app.name,

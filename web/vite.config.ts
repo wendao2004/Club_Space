@@ -17,6 +17,17 @@ export default defineConfig({
         target: process.env.WL_API_TARGET ?? 'http://127.0.0.1:3000',
         changeOrigin: false,
       },
+      // 移植应用是独立构建的静态产物，由后端按 /<name>/ 前缀托管。
+      // 开发时也走代理而不是直连 3000：iframe 里的会话 cookie 必须是同源的，
+      // 跨源时 SameSite=Lax 不发送，应用会一直停在"尚未登录"。
+      ...Object.fromEntries(
+        ['/records', '/documents', '/notes', '/presentation', '/pdf', '/spreadsheet', '/whiteboard'].map(
+          (prefix) => [
+            prefix,
+            { target: process.env.WL_API_TARGET ?? 'http://127.0.0.1:3000', changeOrigin: false },
+          ],
+        ),
+      ),
     },
   },
   build: {
