@@ -141,6 +141,9 @@
       同步脚本且在 main.js 之前。
     -->
     <script src="/club/puter-club.js" data-app="calendar"></script>
+    <!-- 宿主提供的界面汉化层：字典先于引擎加载（都是 defer，按文档顺序执行）。 -->
+    <script src="/club/zh-cn-calendar.js" defer></script>
+    <script src="/club/zh-cn.js" data-app="calendar" defer></script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

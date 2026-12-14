@@ -17,10 +17,23 @@
  * 用法：先启动后端，然后  node scripts/ported-apps-test.mjs
  */
 
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/** 仓库根：字典文件是否构建进前端产物，要看 web/dist/club/。 */
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
 const BASE = process.env.WL_TEST_BASE ?? 'http://127.0.0.1:3000'
 const SUFFIX = String(process.pid).slice(-5)
 
 /** 与 server/src/config.ts 的 PORTED_APPS 保持一致。 */
+// 这些应用用宿主的运行期汉化层（表格用上游自带的官方简中，不在其中）。
+const ZH_APPS = new Set([
+  'notes', 'calendar', 'contacts', 'wiki', 'tasks', 'meetings', 'survey',
+  'signatures', 'pdf', 'presentation', 'documents', 'whiteboard',
+])
+
 const APPS = [
   { name: 'records', label: '数据表' },
   { name: 'documents', label: '文档' },
@@ -139,6 +152,14 @@ for (const app of APPS) {
   if (shimTag) {
     const declared = shimTag.match(/data-app="([^"]*)"/)?.[1]
     assert(declared === app.name, '垫片的 data-app 与路径一致', declared ?? '(缺失)')
+  }
+
+  // 汉化层：十二个用汉化层的应用（除表格用官方简中之外的全部）都要
+  // 挂上自己的字典文件，且字典文件真的存在于前端产物里 ——
+  // 少了字典标签页面就是英文，少了文件则是 404 + 控制台报错。
+  if (ZH_APPS.has(app.name)) {
+    assert(html.includes(`/club/zh-cn-${app.name}.js`), '入口挂了应用自己的汉化字典')
+    assert(existsSync(join(ROOT, 'web', 'dist', 'club', `zh-cn-${app.name}.js`)), '字典文件已构建进前端产物')
   }
 
   // 存储：写一个文件再读回来。用应用名当目录，避免和真实数据撞。

@@ -177,30 +177,41 @@ diff -ru --exclude=node_modules /tmp/up/src/<app>/src apps/<app>/src
 代价与边界：应用内的"删除"会**真的删掉**文件区里那个 node（否则两边各说各话）；
 个人空间里的文件别人读写一律 403；`..`、绝对路径、空段在 `safeRel` 就拒掉。
 
-### 7.2 `/club/zh-cn.js`：运行期汉化
+### 7.2 运行期汉化：引擎 + 每应用字典（全量机翻）
 
-上游除 spreadsheet 外都没有 i18n（英文写死在代码里，documents ≈3100 条、
-pdf ≈1170 条、演示 ≈1600 条、白板 ≈5900 条、笔记 ≈290 条）。所以汉化做成
-**宿主侧一份运行期替换器**：
+上游除 spreadsheet 外都没有 i18n（英文写死在代码里）。汉化做成宿主侧的
+**运行期替换器**，两个文件一组：
 
 ```html
-<script src="/club/zh-cn.js" data-app="documents" defer></script>
+<script src="/club/zh-cn-<app>.js" defer></script>   <!-- 该应用的词表 → window.__ZH_DICT__ -->
+<script src="/club/zh-cn.js" data-app="<app>" defer></script>   <!-- 引擎 -->
 ```
 
-- 表格**不用**它：上游自带官方简中（`src/locales/zh-Hans`），宿主只在地址上
-  加 `?lang=zh-Hans`，质量最高。
-- 只翻译**完全匹配**词表的文本；不匹配就保持英文（上游改文案时最多漏一条）。
-- 三条红线：跳过 `contenteditable` / `input` / `canvas` / `svg` / `role=grid|
-  textbox` / `td` / `th`；只改可见文本与 `title`/`placeholder`/`aria-label`
-  这类说明性属性，从不改 `value`；不碰 `script`/`style`/`pre`/`code`。
-- 词表按"核心界面优先"组织：菜单、工具栏、按钮、对话框、空状态。想扩就加行。
+- **引擎**（`web/public/club/zh-cn.js`，16K）：通用词 COMMON、只读说明词表
+  READONLY、插值 PATTERNS、MutationObserver 引擎。所有应用共用。
+- **字典**（`web/public/club/zh-cn-<app>.js`）：该应用自己的词表。**按应用拆分**
+  是刻意的 —— 全量词表有约 2.6 万条（documents 6 千、whiteboard 6.7 千），
+  打包成单文件 1.6MB，每个应用都要加载别人的词条；拆开后最重的白板也只有
+  404K，三个协作应用不到 100K。
 
-## 八、原应用去哪了
+词表来源分两档，字典文件里用分隔注释标明：
 
-`sheet-editor`（表格编辑）与 `doc-editor`（文档编辑）的**入口已移除**：
-`.xlsx` / `.docx` / `.pdf` 双击一律走移植应用。两个组件与 `lib/xlsx`、
-`lib/docx` 仍在仓库里 —— 文件管理器「新建表格/新建文档」还要用它们生成空白
-文件，要回退也不用翻 git。
+1. **手工校对**：引擎的 COMMON 与早期补的核心界面词条（约 340 条）；
+2. **全量机翻**：从源码提取界面文案（prose 形状过滤：拒 SVG 路径、字体名、
+   CSS 值、HTTP 状态、代码碎片），经 translate.googleapis.com 批量翻译
+   （25981 条，占位符校验、无 CJK 丢弃），未逐条人工校对。
+
+引擎只翻**完全匹配**的文本节点，所以机翻错翻的代价只是"某条文案读着别扭"，
+不会破坏逻辑；上游改文案时命中不到就显示英文，同样不会坏。
+
+三条红线不变：跳过 `contenteditable` / `input` / `canvas` / `svg` /
+`role=grid|textbox` / `td` / `th`（那是用户数据，曾把表格里的 "Page 3"
+翻成"第 3 页"的教训）；只改可见文本与 `title`/`placeholder`/`aria-label`
+这类说明性属性；从不改 `value`。
+
+表格**不用**这套：上游自带官方简中（`src/locales/zh-Hans`），宿主只在地址上
+加 `?lang=zh-Hans`，质量比任何翻译都高。
+
 
 ### 7.3 三条打开入口共用一张表（`web/src/lib/open-with.ts`）
 
