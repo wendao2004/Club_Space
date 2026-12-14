@@ -6,7 +6,10 @@ dist/
 !.env.example
 
 # 运行时数据（SQLite 库、上传的文件）绝不入库
-data/
+# 只锚定仓库根上的 data/：写成 data/ 会把 apps/*/src/data/ 这类**源码目录**
+# 一起忽略掉，那些文件于是从没进过 git —— 本地能构建、镜像构建（只拿 git 里的
+# 文件）却缺模块直接失败。
+/data/
 storage/
 *.sqlite
 *.sqlite-wal
