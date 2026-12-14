@@ -245,8 +245,15 @@ const ONLINE_TESTS = [
     name: 'video-seek-test',
     label: '视频预览（真浏览器里播放与拖进度条）',
     // 它用真 Chrome 录一段视频再上传、播放、seek —— 必须排在 ui-smoke 之外单独起浏览器
+    needsWebBuild: true,
   },
   { name: 'ui-smoke-test', label: '真实浏览器渲染与交互' },
+  {
+    name: 'open-file-test',
+    label: '文件打开链路（双击 / 打开方式 / 拖进窗口）',
+    // 真浏览器测试：跑之前要重建 web/dist（见 needsWebBuild）
+    needsWebBuild: true,
+  },
 ]
 
 // ---------------------------------------------------------------- 参数
@@ -292,7 +299,10 @@ function validateOnly() {
 }
 
 function wanted(test) {
-  if (skipUi && test.name === 'ui-smoke-test') return false
+  // --skip-ui 跳过所有"起真浏览器"的套件（它们慢，且依赖本机装了 Chrome/Edge）
+  if (skipUi && (test.name === 'ui-smoke-test' || test.name === 'open-file-test' || test.name === 'video-seek-test')) {
+    return false
+  }
   if (only && !only.includes(test.name)) return false
   return true
 }
@@ -383,14 +393,23 @@ async function startServer(extraEnv = {}) {
  */
 function buildWeb() {
   const started = Date.now()
-  const result = spawnSync('pnpm', ['-F', '@wl/web', 'build'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    shell: true,
-  })
-  if (result.status !== 0) {
-    console.error('\n\x1b[31m前端构建失败：\x1b[0m\n' + (result.stdout ?? '') + (result.stderr ?? ''))
-    process.exit(1)
+  // 直接调 vite，而不是 `pnpm -F @wl/web build`：pnpm 在 Windows 上会拉起
+  // wmic.exe（查进程树用），部分安全策略会把整个 wmic 拉黑 —— 那会让测试
+  // 运行器还没开跑就死在构建上。两条子命令与 package.json 的 build 脚本一致。
+  const steps = [
+    ['node', ['node_modules/vite/bin/vite.js', 'build']],
+    ['node', ['scripts/copy-excalidraw-assets.mjs']],
+  ]
+  for (const [cmd, args] of steps) {
+    const result = spawnSync(cmd, args, {
+      cwd: join(ROOT, 'web'),
+      encoding: 'utf8',
+      shell: process.platform === 'win32',
+    })
+    if (result.status !== 0) {
+      console.error('\n\x1b[31m前端构建失败：\x1b[0m\n' + (result.stdout ?? '') + (result.stderr ?? ''))
+      process.exit(1)
+    }
   }
   console.log(`\x1b[90m（已重建前端产物，${Date.now() - started}ms）\x1b[0m`)
 }
@@ -502,7 +521,7 @@ async function main() {
   const online = ONLINE_TESTS.filter(wanted)
   if (online.length > 0) {
     // UI 测试跑的是 web/dist 而不是源码，先保证它是最新的（见 buildWeb 的注释）
-    if (online.some((t) => t.name === 'ui-smoke-test')) buildWeb()
+    if (online.some((t) => t.needsWebBuild || t.name === 'ui-smoke-test')) buildWeb()
     console.log('\x1b[1m端到端（每项使用全新的数据库）\x1b[0m')
     for (const test of online) {
       let attempt = 0

@@ -126,6 +126,24 @@
   let launchHandler = null;
   let launchDelivered = false;
 
+  /**
+   * 把投递结果告诉宿主（那个 iframe 的父窗口）。
+   *
+   * 为什么需要回话：宿主不知道应用到底收没收到文件。看起来一模一样的两种
+   * 情况 —— "应用不支持这个格式，静默留在首页" 和 "文件被打开了" —— 在窗口里
+   * 都只是"应用界面"，用户只会说"没打开"。有了这条消息，宿主能在没送达时
+   * 给出明确提示（换个应用打开），而不是让人对着首页发愣。
+   */
+  function reportLaunch(ok, detail) {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'wl-launch', app: APP, ok, ...detail }, location.origin);
+      }
+    } catch {
+      // 跨源（不该发生：宿主是同源 iframe）就算了，回话只是锦上添花
+    }
+  }
+
   async function deliverLaunch() {
     if (launchDelivered || !launchHandler || !LAUNCH_PATHS.length) return;
     launchDelivered = true;
@@ -140,12 +158,21 @@
       }
     }
     if (items.length) launchHandler(items);
+    reportLaunch(items.length > 0, { count: items.length });
   }
 
   function subscribeLaunch(handler) {
     if (typeof handler !== 'function') return;
     launchHandler = handler;
     setTimeout(deliverLaunch, 0);
+  }
+
+  // 带 `?file=` 却始终没人注册回调 = 这个应用不认这份文件（上游没实现投递，
+  // 或者启动路径上根本没走到注册那一行）。8 秒足够覆盖最慢的启动。
+  if (LAUNCH_PATHS.length) {
+    setTimeout(() => {
+      if (!launchDelivered) reportLaunch(false, { reason: launchHandler ? 'stat-failed' : 'no-handler' });
+    }, 8000);
   }
 
   /* ---------------------------------------------------------------- 会话 */

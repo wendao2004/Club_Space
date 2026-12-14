@@ -354,8 +354,8 @@ export const APPS: AppDef[] = [
   {
     // 文档：移植自 HeyPuter/everything 的 documents（MIT）。完整排版能力的
     // .docx 文字处理器，独立构建、按 /documents/ 托管，组件只负责放进 iframe。
-    // 与上面「文档编辑」并存：那个是双击 .docx 的快速编辑，这个是完整排版
-    // （分页、样式、表格、页眉页脚、目录），两者定位不同，不互相替代。
+    // 它就是 .docx 的默认打开方式：文件管理器双击 / 右键「打开方式」都路由到
+    // 这里（见 lib/open-with.ts），原来的轻量 doc-editor 入口已移除。
     id: 'documents',
     name: '文档',
     icon: 'notebook-text',
@@ -425,8 +425,8 @@ export const APPS: AppDef[] = [
     component: () => import('@/apps/PdfApp.vue'),
   },
   {
-    // 与上面原有的「表格」（服务端存储 + 多人协作）并存：那个是轻量在线表格，
-    // 这个是完整的 .xlsx 工作簿编辑器（公式、透视表、切片器、图表）。
+    // 完整的 .xlsx 工作簿编辑器（公式、透视表、切片器、图表）。它就是 .xlsx
+    // 的默认打开方式（见 lib/open-with.ts），原来的轻量 sheet-editor 已下线。
     id: 'spreadsheet-ported',
     name: '表格（工作簿）',
     icon: 'grid',

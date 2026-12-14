@@ -16,7 +16,7 @@
  * 同源 iframe 还必须能识别"产物没构建"：后端对未构建的 `/<name>/` 返回 404
  * （见 index.ts 的 setNotFoundHandler），这里据此给出说明，而不是留一个白窗口。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
 
 const props = defineProps<{
@@ -35,9 +35,22 @@ const props = defineProps<{
   file?: string
   /** 附加查询参数（例如表格的 `lang=zh-Hans`）。 */
   query?: Record<string, string>
+  /**
+   * 正在打开的那个文件（文件区里的节点）。只用于"只读打开"时提供下载原件的
+   * 出口 —— 应用把文件判成只读时，用户唯一的正经下一步就是下载后用本地软件改。
+   */
+  download?: { id: string; name: string } | null
 }>()
 
 const state = ref<'probing' | 'ready' | 'missing'>('probing')
+
+/** 应用界面里已经发生、需要用户知道的事（只读打开 / 文件没被接收）。 */
+type Notice =
+  | { kind: 'readonly'; features: string[] }
+  | { kind: 'unhandled' }
+const notice = ref<Notice | null>(null)
+
+const frameRef = ref<HTMLIFrameElement | null>(null)
 
 /** 真正塞进 iframe 的地址：`?file=` 与附加参数都在这里拼。 */
 const frameSrc = computed(() => {
@@ -49,6 +62,57 @@ const frameSrc = computed(() => {
   const qs = params.toString()
   return qs ? `${props.src}?${qs}` : props.src
 })
+
+/**
+ * 读应用自己的界面，判断它把文件开成了什么状态。
+ *
+ * 为什么宿主需要看一眼：.docx 里出现编辑器还不能无损保存的内容（文本框、
+ * 图表、修订记录……）时，上游**故意**只读打开 —— 宁可不能改，也不能保存一次
+ * 就把那些内容毁掉。这是对的，但界面上只有一行英文小字，用户看到的是
+ * "打开了，但什么都改不了"。这条横幅把这个事实翻成中文说清楚，并给出下载出口。
+ *
+ * 判定只看两处稳定的语义结构（不是抓 class 名拼字符串）：上游的只读提示里
+ * 一定有一句 "read-only"，以及 `details.preview-features` 那个可折叠列表。
+ */
+function scanReadOnly(): void {
+  const doc = frameRef.value?.contentDocument
+  if (!doc) return
+  if (notice.value?.kind === 'readonly') return
+  const details = doc.querySelector('details.preview-features')
+  const sentence = [...doc.querySelectorAll('p')].some((n) => /read-only/i.test(n.textContent ?? ''))
+  if (!details && !sentence) return
+  const features = [...doc.querySelectorAll('details.preview-features li')]
+    .map((li) => (li.textContent ?? '').trim())
+    .filter(Boolean)
+  notice.value = { kind: 'readonly', features }
+}
+
+let scanTimer = 0
+
+/** 打开后盯着看一阵：文档解析是异步的，界面出来不等于提示已经渲染。 */
+function watchReadOnly(): void {
+  stopWatching()
+  let rounds = 0
+  scanTimer = window.setInterval(() => {
+    scanReadOnly()
+    if (notice.value?.kind === 'readonly' || ++rounds > 24) stopWatching()
+  }, 800)
+}
+
+function stopWatching(): void {
+  if (scanTimer) window.clearInterval(scanTimer)
+  scanTimer = 0
+}
+
+/** 垫片会告诉我们文件有没有真的被应用接收（见 puter-club.js 的 reportLaunch）。 */
+function onMessage(event: MessageEvent): void {
+  if (event.source !== frameRef.value?.contentWindow) return
+  const data = event.data as { type?: string; ok?: boolean } | null
+  if (!data || data.type !== 'wl-launch') return
+  if (data.ok === false) notice.value = { kind: 'unhandled' }
+}
+
+window.addEventListener('message', onMessage)
 
 async function probe(): Promise<void> {
   state.value = 'probing'
@@ -62,19 +126,74 @@ async function probe(): Promise<void> {
   }
 }
 
-onMounted(probe)
+/** 换文件就重新判断一次：上一份的只读结论不能带到下一份上。 */
+watch(
+  () => props.file,
+  () => {
+    notice.value = null
+    stopWatching()
+  },
+)
+
+onBeforeUnmount(() => {
+  window.removeEventListener('message', onMessage)
+  stopWatching()
+})
+
+probe()
 watch(() => props.src, probe)
 </script>
 
 <template>
   <div class="ported">
+    <!--
+      只读 / 没接收的横幅。放在 iframe 上面而不是盖住它：用户要能一边看提示
+      一边看文件内容，而不是先关掉提示才能继续。
+    -->
+    <div v-if="notice" class="ported__notice" :class="`ported__notice--${notice.kind}`">
+      <Icon :name="notice.kind === 'readonly' ? 'eye' : 'alert'" :size="16" />
+      <div class="ported__notice-body">
+        <strong v-if="notice.kind === 'readonly'">只读打开</strong>
+        <strong v-else>这个应用没有接收这份文件</strong>
+
+        <template v-if="notice.kind === 'readonly'">
+          <span>
+            文件里有 {{ notice.features.length }} 处内容这个编辑器暂时还不能无损保存，所以只读打开 ——
+            原文件不会被改动。要修改请下载后用本地软件。
+          </span>
+          <details v-if="notice.features.length">
+            <summary>具体是哪些</summary>
+            <ul>
+              <li v-for="f in notice.features" :key="f">{{ f }}</li>
+            </ul>
+          </details>
+        </template>
+        <span v-else>
+          它可能不支持这种格式。回文件管理器右键「打开方式」换一个应用，或者直接把文件拖到目标应用窗口上。
+        </span>
+      </div>
+
+      <a
+        v-if="notice.kind === 'readonly' && download"
+        class="wl-btn ported__notice-btn"
+        :href="`/api/files/${download.id}/download`"
+        :download="download.name"
+      >
+        下载原件
+      </a>
+      <button class="wl-btn ported__notice-btn" @click="notice = null">知道了</button>
+    </div>
+
     <iframe
       v-if="state === 'ready'"
+      ref="frameRef"
       class="ported__frame"
       :src="frameSrc"
       :title="title"
       allow="clipboard-read; clipboard-write"
+      @load="watchReadOnly"
     />
+
 
     <div v-else-if="state === 'missing'" class="ported__hint">
       <span class="ported__icon"><Icon :name="icon" :size="28" /></span>
@@ -95,13 +214,73 @@ watch(() => props.src, probe)
 
 <style scoped>
 .ported {
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
   background: var(--surface-1);
   color: var(--text);
 }
 
+/* ---------------------------------------------------------------- 状态横幅 */
+
+.ported__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ported__notice--readonly {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+}
+
+.ported__notice--unhandled {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-2));
+}
+
+.ported__notice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.ported__notice-body strong {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ported__notice-body details summary {
+  cursor: pointer;
+  color: var(--text-tertiary);
+}
+
+.ported__notice-body ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  max-height: 96px;
+  overflow: auto;
+}
+
+.ported__notice-btn {
+  flex: none;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .ported__frame {
   display: block;
+  flex: 1;
+  min-height: 0;
   width: 100%;
   height: 100%;
   border: 0;

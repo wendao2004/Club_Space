@@ -19,11 +19,14 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { TASKBAR_HEIGHT, useWindows, type SnapZone, type WindowInstance } from '@/stores/windows'
+import { useFileDrag } from '@/stores/fileDrag'
 import { useUi, type ContextMenuItem } from '@/stores/ui'
+import { extensionOf, findBuiltinApp } from '@/lib/open-with'
 
 const props = defineProps<{ win: WindowInstance }>()
 const windows = useWindows()
 const ui = useUi()
+const fileDrag = useFileDrag()
 
 const rootRef = ref<HTMLElement | null>(null)
 
@@ -262,6 +265,82 @@ function titleContextMenu(event: MouseEvent): void {
   ui.openContextMenu(event.clientX, event.clientY, items)
 }
 
+// ---------------------------------------------------------------- 拖文件进来打开
+
+/**
+ * 这一次拖拽能不能落在这个窗口上。
+ *
+ * 只接管**移植应用**的窗口（它们都认 `@node/<文件id>/<名字>` 这条路径），
+ * 文件管理器自己的窗口必须排除 —— 它内部还要靠拖拽把文件挪进文件夹，
+ * 盖一层遮罩会直接把那个功能弄坏。
+ *
+ * 为什么要盖遮罩：窗口内容是一个 iframe，指针一进 iframe，drag 事件就被
+ * 那个文档吃掉，父窗口既收不到 dragover 也收不到 drop。遮罩把指针留在父文档里。
+ */
+const dropApp = computed(() => {
+  if (!fileDrag.active || props.win.appId === 'files') return null
+  return findBuiltinApp(props.win.appId)
+})
+
+const dropAllows = computed(() => {
+  const app = dropApp.value
+  const first = fileDrag.first
+  return !!app && !!first && app.accepts.includes(extensionOf(first.name))
+})
+
+function onFileDragOver(event: DragEvent): void {
+  if (!dropApp.value) return
+  // preventDefault 是**允许放置**的唯一开关：不调它，浏览器认为这里不接受，
+  // drop 永远不会来。
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = dropAllows.value ? 'copy' : 'none'
+}
+
+function onFileDrop(event: DragEvent): void {
+  const app = dropApp.value
+  if (!app) return
+  event.preventDefault()
+  event.stopPropagation()
+
+  // 先取出再清空：clear() 之后 store 里就没有这个文件了。
+  const file = fileDrag.first
+  fileDrag.clear()
+  if (!file) return
+
+  if (!app.accepts.includes(extensionOf(file.name))) {
+    ui.notify(
+      'warning',
+      `「${app.name}」打不开这个文件`,
+      `${file.name} 不在它的支持范围（${app.accepts.map((e) => `.${e}`).join(' / ')}）。`,
+    )
+    return
+  }
+
+  windows.focus(props.win.id)
+  const path = `@node/${file.id}/${file.name}`
+
+  // 窗口里已经有别的文件：为了不把那边没保存的改动冲掉，另开一个窗口。
+  // 空窗口（刚从桌面点开的应用）则就地换文件 —— 这正是"把文件拖进去"的预期。
+  const current = String((props.win.args?.file as string | undefined) ?? '')
+  if (current && current !== path) {
+    windows.open({
+      appId: app.appId,
+      title: file.name,
+      args: { file: path },
+      w: app.size.w,
+      h: app.size.h,
+      minW: app.size.minW,
+      minH: app.size.minH,
+      force: true,
+    })
+    return
+  }
+
+  props.win.args = { file: path }
+  props.win.title = file.name
+}
+
 onBeforeUnmount(() => {
   // 组件卸载时若仍在交互，清掉瞬时状态，避免残留
   interacting.value = false
@@ -283,6 +362,30 @@ onBeforeUnmount(() => {
   >
     <!-- 拖动时盖住内容的透明遮罩：防止指针进入 iframe 后拖动中断 -->
     <div v-if="interacting" class="window__shield" />
+
+    <!--
+      文件拖到窗口上时的投放区。
+      必须盖住 iframe（否则 drag/drop 事件被应用自己的文档吃掉），并且只在
+      拖着文件时才出现 —— 平时它完全不存在，不参与任何命中测试。
+    -->
+    <div
+      v-if="dropApp"
+      class="window__drop"
+      :class="dropAllows ? 'window__drop--ok' : 'window__drop--no'"
+      @dragover="onFileDragOver"
+      @dragenter.prevent
+      @drop="onFileDrop"
+    >
+      <div class="window__drop-card">
+        <Icon :name="dropAllows ? 'download' : 'alert'" :size="18" />
+        <strong v-if="dropAllows">放开，用「{{ dropApp.name }}」打开</strong>
+        <strong v-else>「{{ dropApp.name }}」打不开这个文件</strong>
+        <span>{{ fileDrag.first?.name }}</span>
+        <span v-if="!dropAllows" class="window__drop-hint">
+          它只接受 {{ dropApp.accepts.map((e) => `.${e}`).join(' / ') }}
+        </span>
+      </div>
+    </div>
 
     <header class="window__titlebar" @pointerdown="startDrag" @dblclick="windows.toggleMaximize(win.id)" @contextmenu="titleContextMenu">
       <span class="window__icon">
@@ -404,6 +507,72 @@ onBeforeUnmount(() => {
   z-index: 5;
   /* 必须能被命中，才能拦住指针；透明但可交互 */
   background: transparent;
+}
+
+/* ---------------------------------------------------------------- 拖文件投放区 */
+
+.window__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  /* 半透明底 + 虚线内框：一眼看出"这里松手会落地"，同时下面还看得见应用 */
+  background: color-mix(in srgb, var(--surface-0) 72%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.window__drop--ok {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.window__drop--no {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.window__drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(420px, 84%);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popup);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.window__drop--ok .window__drop-card {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.window__drop--no .window__drop-card {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.window__drop-card strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* 文件名可能很长：只留一行，中段省略，避免把卡片撑开 */
+.window__drop-card span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.window__drop-hint {
+  color: var(--text-tertiary);
 }
 
 .window__titlebar {

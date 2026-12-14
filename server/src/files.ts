@@ -708,8 +708,15 @@ export async function completeUpload(
     )
   }
 
-  // 读前 4KB 判类型。认不出来也会给 octet-stream —— 任何格式都能传。
-  const head = await readHead(upload.tmp_path, 4096)
+  // 读前 64KB 判类型。认不出来也会给 octet-stream —— 任何格式都能传。
+  //
+  // 这里原来是 4KB，够认图片/PDF，但**不够认 OOXML**：docx/xlsx/pptx 是 zip
+  // 容器，嗅探靠在前若干字节里找 `word/` `xl/` `ppt/` 这些条目名；首条目大
+  // 一点（Word 导出时常带一大段 [Content_Types].xml 或嵌入字体）就会落到
+  // 笼统的 application/zip，于是文件管理器双击它时不知道用哪个应用打开。
+  // 线上真的出现过一份这样的 docx。64KB 覆盖正常 OOXML 的条目表，代价只是
+  // 每次上传多读 60KB。
+  const head = await readHead(upload.tmp_path, 64 * 1024)
   const mime = classifyUpload(head)
 
   const sha256 = await hashFile(upload.tmp_path)

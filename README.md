@@ -236,7 +236,8 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `cert-health-test` | 12 | 证书剩余天数进健康检查；快到期只 `degraded` 不 503；换证书后按 mtime 立刻生效 |
 | `db-migrate-test` | 12 | **4 个真子进程同时迁移一个空库**，只迁一次、没有 `duplicate column` |
 | `video-seek-test` | 12 | **真浏览器里录一段视频→上传→播放→拖进度条**：`seeked` 位置到位、画面就绪、网络层确认拿到 206 |
-| `ui-smoke-test` | 359 | **在真实 Chrome 里开窗口、发消息、记一笔账、走一步棋、跟机器人下一盘、登记物品、引用与 @、画一笔看对面收到**；另数 `AudioContext` 的声源，确认开窗/试听真在发声、静音后一声不出；用假的 `Notification` 验后台提醒，用频率探针验「轮到你」那一声确实是它 |
+| `ui-smoke-test` | 431 | **在真实 Chrome 里开窗口、发消息、记一笔账、走一步棋、跟机器人下一盘、登记物品、引用与 @、画一笔看对面收到**；新建表格/文档走的是移植应用的 iframe（`@node` 直通、`#/edit/` 路由、带结构的 docx 不退只读）；另数 `AudioContext` 的声源，确认开窗/试听真在发声、静音后一声不出；用假的 `Notification` 验后台提醒 |
+| `open-file-test` | 35 | **文件 → 内置应用的整条链路（真实 Chrome）**：双击 .docx/.pptx 打开的是对应移植应用的 iframe（`/documents/?`、`/presentation/?`、带 `@node` 直通路径，应用进入 `#/edit/`）；右键菜单的默认项写明应用名、「打开方式」对话框列出全部应用且不兼容的置灰；把文件**拖进**应用窗口就地打开，拖一个打不开的过去会明确提示而不是装没看见 |
 
 `ui-smoke-test` 用 DevTools 协议驱动系统里的 Chrome/Edge，
 验证界面**确实渲染出来了**（不是构建成功就算），并且**真的能操作**；

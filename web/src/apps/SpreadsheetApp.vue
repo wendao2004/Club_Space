@@ -20,6 +20,9 @@ import type { WindowInstance } from '@/stores/windows'
 const props = defineProps<{ win: WindowInstance }>()
 
 const file = computed(() => String((props.win.args?.file as string | undefined) ?? ''))
+
+/** 只读打开时「下载原件」的出口 —— 应用里那句提示要配一个真能拿到文件的按钮。 */
+const node = computed(() => (props.win.args?.node as { id: string; name: string } | undefined) ?? null)
 /** 应用自己的界面语言：官方简中。用户在应用内切换过语言时它存在 localStorage 里并优先生效。 */
 const query = { lang: 'zh-Hans' }
 </script>
@@ -32,5 +35,6 @@ const query = { lang: 'zh-Hans' }
     build-cmd="pnpm -F @wl/spreadsheet build"
     :file="file"
     :query="query"
+    :download="node"
   />
 </template>

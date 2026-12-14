@@ -111,7 +111,11 @@ export function sniffMime(head: Uint8Array): string {
 
   // OOXML / ODF / zip 都是 zip 容器，需要看第一个条目的名字来区分
   if (has(0, [0x50, 0x4b])) {
-    const text = new TextDecoder('latin1').decode(b.subarray(0, Math.min(b.length, 4096)))
+    // 窗口 64KB（调用方 files.ts 读的就是这么大）：条目名在本地文件头里是明文，
+    // 但首条目自己可能很大（Word 导出常带大段 [Content_Types].xml 或嵌入字体），
+    // 只看 4KB 会让一部分真实的 docx/xlsx/pptx 落到笼统的 application/zip ——
+    // 文件管理器就不知道该用哪个应用打开它了。线上真出现过。
+    const text = new TextDecoder('latin1').decode(b.subarray(0, Math.min(b.length, 64 * 1024)))
     if (text.includes('word/')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     if (text.includes('xl/')) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     if (text.includes('ppt/')) return 'application/vnd.openxmlformats-officedocument.presentationml.presentation'

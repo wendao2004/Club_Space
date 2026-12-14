@@ -3370,13 +3370,13 @@ async function main() {
     await closeWindowByTitle(docxName)
     await sleep(400)
 
-    // ---- 在线编辑：新建一份表格，改一格，存回去 ----
+    // ---- 在线编辑：新建表格 / 新建文档 → 移植应用接管 ----
     //
-    // 这条链路比"能打开"重要得多：它跨了四个组件（文件管理器 → 动态加载的
-    // xlsx 库 → 编辑器 → PUT /api/files/:id/content → 服务端改写 blob）。
-    // 所以最后不只看界面上"保存成功"，而是**把文件下载回来用 ExcelJS 解析**，
-    // 确认那个格子真的变了、别的内容还在 —— 200 说明不了任何事。
-    console.log('\n【在线编辑：表格】')
+    // 双击与"新建"出来的 .xlsx / .docx 现在都由移植来的完整应用打开（路由表
+    // 见 web/src/lib/open-with.ts）。宿主测试只验**接线**：窗口里是对应应用的
+    // iframe、地址带着 `@node/<id>/<名字>` 这条直通路径、文件真的出现在共享
+    // 空间里。应用内部的编辑与保存语义由 scripts/ported-apps-test.mjs 在存储层
+    // 覆盖，这里不重复。
 
     const clickNewFileButton = async (titlePrefix) =>
       await evaluate(`(() => {
@@ -3388,202 +3388,100 @@ async function main() {
         return 'ok'
       })()`)
 
+    /**
+     * 找标题为 title 的窗口，读它 iframe 的地址与应用内路由。
+     *
+     * iframe 与宿主同源，所以宿主可以直接读 contentWindow.location —— 这比
+     * 给每个 frame 单独开 CDP 会话简单得多，也足够。
+     */
+    const frameWinInfo = async (title) => {
+      const raw = await evaluate(`JSON.stringify((() => {
+        const win = [...document.querySelectorAll('.window')].find(
+          (w) => w.querySelector('.window__title')?.textContent.trim() === ${JSON.stringify(title)},
+        )
+        if (!win) return { found: false }
+        const frame = win.querySelector('iframe')
+        let hash = ''
+        let unhandled = false
+        let readonly = false
+        try {
+          hash = frame?.contentWindow?.location?.hash ?? ''
+          unhandled = !!win.querySelector('.ported__notice--unhandled')
+          readonly = !!win.querySelector('.ported__notice--readonly')
+        } catch (e) {
+          hash = 'err:' + e.message
+        }
+        return { found: true, src: frame?.getAttribute('src') ?? '', hash, unhandled, readonly }
+      })())`)
+      const info = JSON.parse(raw)
+      return {
+        ...info,
+        appPath: (info.src ?? '').split('?')[0],
+        hasNodePath: (info.src ?? '').includes(encodeURIComponent('@node/')),
+        inEditorRoute: /^#\/edit\//.test(info.hash ?? ''),
+      }
+    }
+
+    /** 轮询直到条件成立或超时。移植应用启动（解析文档、载入字体）要好几秒。 */
+    const waitUntil = async (fn, timeoutMs = 15000, step = 500) => {
+      const deadline = Date.now() + timeoutMs
+      while (Date.now() < deadline) {
+        if (await fn()) return true
+        await sleep(step)
+      }
+      return false
+    }
+
+    console.log('\n【在线编辑：新建表格 → 表格（工作簿）】')
     assert((await clickNewFileButton('新建表格')) === 'ok', '文件管理器工具栏有「新建表格」入口')
     // 动态 import XL（900KB chunk）+ 生成 + 上传 + 开窗，慢一点是正常的
-    await sleep(6000)
+    await waitUntil(async () => (await frameWinInfo('新建表格.xlsx')).hasNodePath, 20000)
 
-    const sheetEditorWin = JSON.parse(await evaluate(`JSON.stringify((() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.se'))
-      if (!win) return { found: false }
-      return {
-        found: true,
-        title: win.querySelector('.window__title')?.textContent.trim() ?? '',
-        cells: win.querySelectorAll('.se__cell').length,
-        hasSave: [...win.querySelectorAll('.wl-btn')].some((b) => b.textContent.includes('保存')),
-      }
-    })())`))
-    assert(sheetEditorWin.found === true, '新建表格后自动打开了表格编辑器')
-    assert(sheetEditorWin.title === '新建表格.xlsx', '窗口标题是新建的文件名', sheetEditorWin.title)
-    assert(sheetEditorWin.cells > 10, '渲染出了单元格网格', `${sheetEditorWin.cells} 个格子`)
-    assert(sheetEditorWin.hasSave === true, '编辑器工具条上有「保存」')
+    const sheetWin = await frameWinInfo('新建表格.xlsx')
+    assert(sheetWin.found === true, '新建表格后打开的是移植表格应用的窗口')
+    assert(sheetWin.appPath === '/spreadsheet/', '加载的是移植表格应用', sheetWin.src)
+    assert(sheetWin.hasNodePath === true, 'iframe 地址带 @node 直通路径（编辑的就是文件区那份）', sheetWin.src)
+    assert(sheetWin.unhandled === false, '表格应用接收了这份文件')
 
-    const editStarted = await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.se'))
-      const cell = win?.querySelector('.se__row .se__cell')
-      if (!cell) return 'no-cell'
-      cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-      return 'ok'
-    })()`)
-    assert(editStarted === 'ok', '双击单元格进入编辑')
-
-    const typedInto = await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.se'))
-      const input = win?.querySelector('.se__input')
-      if (!input) return 'no-input'
-      input.value = '九月值日表'
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-      return 'ok'
-    })()`)
-    assert(typedInto === 'ok', '单元格进入输入态并接受了输入', String(typedInto))
-    // 输入框是"提交后消失、单元格重新渲染"，DOM 更新是下一个 tick，
-    // 所以这里必须等一拍再看 —— 否则读到的是还没刷新的空单元格
-    await sleep(300)
-    const cellTyped = await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.se'))
-      const cell = win?.querySelector('.se__row .se__cell')
-      return {
-        text: cell?.textContent.trim() ?? '',
-        stillEditing: !!win?.querySelector('.se__input'),
-      }
-    })()`)
-    assert(
-      cellTyped.text === '九月值日表',
-      '输入的内容进入了单元格（Enter 提交）',
-      JSON.stringify(cellTyped),
-    )
-    assert(cellTyped.stillEditing === false, '提交之后输入框关闭（回到格子浏览态）')
-
-    const unsavedBadge = await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.se'))
-      return win?.querySelector('.wl-badge--warning')?.textContent.trim() ?? ''
-    })()`)
-    assert(unsavedBadge === '未保存', '改动之后工具条标记「未保存」', unsavedBadge)
-
-    await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.se'))
-      const btn = [...win.querySelectorAll('.wl-btn')].find((b) => b.textContent.includes('保存'))
-      btn?.click()
-      return true
-    })()`)
-    await sleep(2500)
-
-    const postSaveState = await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.se'))
-      return win?.querySelector('.wl-badge--warning') ? 'dirty' : 'clean'
-    })()`)
-    assert(postSaveState === 'clean', '保存之后「未保存」标记消失')
-
-    // 用 API 把文件下载回来，用真的 XL 解析
-    const { default: XL } = await import('exceljs')
     const sheetListing = await apiAs(sessionCookie, '/api/files?space=shared')
     const createdSheetEntry = sheetListing.body.entries.find((e) => e.name === '新建表格.xlsx')
     assert(!!createdSheetEntry, '新建的表格是一个真实文件（在共享空间的列表里）')
-    if (createdSheetEntry) {
-      const dlBytes = await fetch(`${BASE}/api/files/${createdSheetEntry.id}/download`, {
-        headers: { cookie: sessionCookie },
-      })
-      const parsedBook = new XL.Workbook()
-      await parsedBook.xlsx.load(Buffer.from(await dlBytes.arrayBuffer()))
-      const parsedSheet = parsedBook.getWorksheet(1)
-      assert(
-        parsedSheet?.getCell('A1').value === '九月值日表',
-        '保存后的 xlsx 里 A1 就是输入的内容（不是只改了界面）',
-        String(parsedSheet?.getCell('A1').value),
-      )
-      assert(
-        createdSheetEntry.mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        '保存后文件类型仍然是 xlsx',
-        createdSheetEntry.mime ?? '',
-      )
-    }
+    assert(
+      createdSheetEntry?.mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      '文件类型被服务端嗅探为 xlsx',
+      createdSheetEntry?.mime ?? '',
+    )
     await closeWindowByTitle('新建表格.xlsx')
     await sleep(500)
 
-    // ---- 在线编辑：文档 + 关闭守卫 ----
-    console.log('\n【在线编辑：文档与未保存守卫】')
-
+    console.log('\n【在线编辑：新建文档 → 文档应用】')
     assert((await clickNewFileButton('新建文档')) === 'ok', '文件管理器工具栏有「新建文档」入口')
-    await sleep(5000)
+    await waitUntil(async () => (await frameWinInfo('新建文档.docx')).inEditorRoute, 25000)
 
-    const docEditorWin = JSON.parse(await evaluate(`JSON.stringify((() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.de'))
-      if (!win) return { found: false }
-      return {
-        found: true,
-        title: win.querySelector('.window__title')?.textContent.trim() ?? '',
-        blocks: win.querySelectorAll('.de__text').length,
-      }
-    })())`))
-    assert(docEditorWin.found === true, '新建文档后自动打开了文档编辑器')
-    assert(docEditorWin.title === '新建文档.docx', '文档窗口标题是新建的文件名', docEditorWin.title)
-    assert(docEditorWin.blocks >= 1, '文档里至少有一个可编辑段落', `${docEditorWin.blocks} 段`)
+    const docWin = await frameWinInfo('新建文档.docx')
+    assert(docWin.found === true, '新建文档后打开的是移植文档应用的窗口')
+    assert(docWin.appPath === '/documents/', '加载的是移植文档应用', docWin.src)
+    assert(docWin.hasNodePath === true, 'iframe 地址带 @node 直通路径', docWin.src)
+    assert(docWin.inEditorRoute === true, '文档应用进了 #/edit/ 路由（文件真的被打开了）', docWin.hash)
+    assert(docWin.unhandled === false, '文档应用接收了这份文件')
+    assert(docWin.readonly === false, '空白新建文档是可编辑的（没有触发只读回退）')
 
-    await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.de'))
-      const text = win?.querySelector('.de__text')
-      if (!text) return 'no-text'
-      text.focus()
-      text.innerText = '九月例会纪要'
-      text.dispatchEvent(new Event('input', { bubbles: true }))
-      return 'ok'
-    })()`)
-
-    // 改了没保存就点 × —— 必须问一句，而不是直接把内容丢掉（windows.setCloseGuard）
-    await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.de'))
-      win?.querySelector('.window__ctl--close')?.click()
-      return true
-    })()`)
-    await sleep(600)
-
-    const closeGuardState = JSON.parse(await evaluate(`JSON.stringify({
-      dialog: !!document.querySelector('.wl-confirm'),
-      text: (document.querySelector('.wl-confirm')?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
-      stillOpen: [...document.querySelectorAll('.window')].some((w) => w.querySelector('.de')),
-    })`))
-    assert(closeGuardState.dialog === true, '有未保存修改时关窗会先问一句')
-    assert(closeGuardState.text.includes('未保存'), '确认框说清了"为什么问"', closeGuardState.text)
-    assert(closeGuardState.stillOpen === true, '确认框还没答完，窗口没有被关掉')
-
-    await evaluate(`(() => {
-      const btn = [...document.querySelectorAll('.wl-confirm button')].find((b) =>
-        b.textContent.includes('继续编辑'),
-      )
-      btn?.click()
-      return true
-    })()`)
-    await sleep(400)
-    const stillOpenAfterCancel = await evaluate(
-      `!![...document.querySelectorAll('.window')].find((w) => w.querySelector('.de'))`,
-    )
-    assert(stillOpenAfterCancel === true, '选「继续编辑」后窗口留着，内容还在')
-
-    await evaluate(`(() => {
-      const win = [...document.querySelectorAll('.window')].find((w) => w.querySelector('.de'))
-      const btn = [...win.querySelectorAll('.wl-btn')].find((b) => b.textContent.includes('保存'))
-      btn?.click()
-      return true
-    })()`)
-    await sleep(2500)
-
-    const { unzipSync, strFromU8 } = await import('fflate')
     const docListing = await apiAs(sessionCookie, '/api/files?space=shared')
     const createdDocEntry = docListing.body.entries.find((e) => e.name === '新建文档.docx')
     assert(!!createdDocEntry, '新建的文档是一个真实文件')
-    if (createdDocEntry) {
-      const dlBytes = await fetch(`${BASE}/api/files/${createdDocEntry.id}/download`, {
-        headers: { cookie: sessionCookie },
-      })
-      const docParts = unzipSync(new Uint8Array(await dlBytes.arrayBuffer()))
-      const docXml = strFromU8(docParts['word/document.xml'] ?? new Uint8Array())
-      assert(docXml.includes('九月例会纪要'), '保存后的 docx 里就是输入的文字')
-      assert(docXml.includes('<w:body>'), '产出的是一份结构完整的 docx（word/document.xml 有正文）')
-      assert(
-        createdDocEntry.mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        '保存后文件类型仍然是 docx',
-        createdDocEntry.mime ?? '',
-      )
-    }
+    assert(
+      createdDocEntry?.mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      '文件类型被服务端嗅探为 docx',
+      createdDocEntry?.mime ?? '',
+    )
     await closeWindowByTitle('新建文档.docx')
     await sleep(400)
 
-    // ---- 在线编辑：一篇"有结构"的文档能读出结构 ----
+    // ---- 在线编辑：一篇"有结构"的文档能被移植应用完整解析 ----
     //
-    // 上面那一节验的是"新建 → 写 → 存"，走的是我们自己写出来的最简 docx。
-    // 这一节反过来：喂一份带标题、加粗、列表、表格的 docx，看**读**的那条路
-    // 能不能把结构还原出来。读错了不会报错，只会表现为"打开以后内容不对/少了"，
-    // 而那是最难被发现的失败方式，所以必须逐项断言。
+    // 喂一份带标题、加粗、列表、表格的 docx。如果解析器对哪种结构退回了
+    // 只读预览（它对"不能无损保存的内容"故意这么处理），宿主的只读横幅
+    // 就会出现 —— 那正是这里要抓的失败方式。
     console.log('\n【在线编辑：解析有结构的文档】')
 
     const { zipSync, strToU8: toU8 } = await import('fflate')
@@ -3615,38 +3513,14 @@ async function main() {
     await openApp('文件')
     await sleep(1800)
     assert((await openFileByName(structuredName)) === 'ok', '结构文档出现在文件管理器里')
-    await sleep(2500)
+    await waitUntil(async () => (await frameWinInfo(structuredName)).inEditorRoute, 25000)
 
-    const parsedDoc = JSON.parse(await evaluate(`JSON.stringify((() => {
-      const win = [...document.querySelectorAll('.window')].find(
-        (w) => w.querySelector('.window__title')?.textContent.trim() === ${JSON.stringify(structuredName)},
-      )
-      if (!win) return { found: false }
-      const h1 = win.querySelector('.de__line--h1 .de__text')
-      return {
-        found: true,
-        isEditor: !!win.querySelector('.de'),
-        heading: h1?.textContent.trim() ?? '',
-        boldText: win.querySelector('.de__text b')?.textContent.trim() ?? '',
-        hasList: !!win.querySelector('.de__line--li'),
-        listText: win.querySelector('.de__line--li .de__text')?.textContent.trim() ?? '',
-        tableCells: [...win.querySelectorAll('.de__td')].map((td) => td.textContent.trim()),
-        readOnlyBlocks: win.querySelectorAll('.de__raw').length,
-      }
-    })())`))
-
-    assert(parsedDoc.found === true, '双击结构文档打开编辑器')
-    assert(parsedDoc.isEditor === true, '打开的是文档编辑器（不是预览窗口）')
-    assert(parsedDoc.heading === '会议纪要', '标题段落被认成标题（docx 的 Heading1 → 界面 h1）', parsedDoc.heading)
-    assert(parsedDoc.boldText === '张三', '行内加粗被解析出来（<b> 包住了那一段）', parsedDoc.boldText)
-    assert(parsedDoc.hasList === true, '列表项被认成列表（numPr）', parsedDoc.listText)
-    assert(parsedDoc.listText === '第一条决议', '列表项的文字没丢', parsedDoc.listText)
-    assert(
-      parsedDoc.tableCells.join('|') === '项目|预算|场地|300',
-      '表格的四个单元格都读出来了',
-      parsedDoc.tableCells.join('|'),
-    )
-    assert(parsedDoc.readOnlyBlocks === 0, '这份文档没有触发只读回退（全部是可编辑块）', String(parsedDoc.readOnlyBlocks))
+    const parsedDoc = await frameWinInfo(structuredName)
+    assert(parsedDoc.found === true, '双击结构文档打开移植文档应用')
+    assert(parsedDoc.appPath === '/documents/', '加载的是移植文档应用', parsedDoc.src)
+    assert(parsedDoc.inEditorRoute === true, '文档应用进入了编辑路由', parsedDoc.hash)
+    assert(parsedDoc.readonly === false, '结构被完整解析（没有退回只读预览）')
+    assert(parsedDoc.unhandled === false, '文档应用接收了这份文件')
 
     await closeWindowByTitle(structuredName)
     await sleep(400)
@@ -4579,21 +4453,23 @@ async function main() {
     )
     assert(aboutShape.hasCapabilities === true, '关于本平台里有「这个平台能做什么」这一节')
     assert(
-      aboutShape.capItems >= 24,
-      '能力清单逐条覆盖了 24 个应用（一条一行）',
+      aboutShape.capItems >= 29,
+      '能力清单逐条覆盖了 29 个应用（一条一行）',
       `${aboutShape.capItems} 条：${(aboutShape.capNames ?? []).join('、')}`,
     )
     // 名字必须和 registry 对得上，不能是手抄走形的另一套说法
     const registryNames = [
       '聊天', '文件', '工具集', '记账', '财物', '象棋', '斗地主', '狼人杀', '死寂', '你画我猜',
       '留言板', '投票', '听歌房', '打字背单词', '白板', '任务', '设置', '管理', '运维',
-      '关于本平台', '灶边', '表格编辑', '文档编辑', '预览',
+      '关于本平台', '灶边', '数据表', '文档', '笔记', '演示', '白板（画布）', 'PDF', '表格（工作簿）', '预览',
     ]
     const missingNames = registryNames.filter((n) => !(aboutShape.capNames ?? []).includes(n))
     assert(missingNames.length === 0, '清单里的应用名与注册表一致', `缺：${missingNames.join('、')}`)
+    // 排版三件套（文档 / PDF / 表格工作簿）虽然也是文件的打开方式，但它们同时
+    // 是桌面应用（可以空着打开新建），所以不标；只有「预览」是纯视图。
     assert(
-      aboutShape.fromFilesTagged === 3,
-      '表格编辑 / 文档编辑 / 预览 都标了「从文件管理器打开」',
+      aboutShape.fromFilesTagged === 1,
+      '只有「预览」标着「从文件管理器打开」',
       `${aboutShape.fromFilesTagged} 个带了标注`,
     )
     assert(

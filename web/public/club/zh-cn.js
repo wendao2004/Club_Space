@@ -396,7 +396,48 @@
     },
   };
 
-  const dict = Object.assign(Object.create(null), COMMON, BY_APP[APP] ?? {});
+  /**
+   * 「只读打开」的说明与特性名 —— 来自 documents 的 preview-notice.js。
+   *
+   * .docx 里有编辑器还不能无损保存的内容（文本框、图表、修订记录……）时，
+   * 上游会**故意**只读打开：宁可不能改，也不能保存一次就把那些内容毁掉。
+   * 这是好设计，但界面上只有一行英文小字，用户看到的是"打开了却改不了"。
+   * 这几条把它翻成人话，配合宿主（PortedAppFrame）的中文横幅一起出现。
+   */
+  const READONLY = {
+    'Some features are shown approximately. This document is read-only; downloads keep the original file.':
+      '部分内容以近似方式显示。这份文档以只读方式打开；下载下来的是原始文件。',
+    'This document is read-only; downloads keep the original file.':
+      '这份文档以只读方式打开；下载下来的是原始文件。',
+    'Unsupported features detected': '暂不支持的内容',
+    'The viewer could not identify the feature that prevented a complete preview.':
+      '预览器没能认出是哪一项内容阻止了完整预览。',
+    // preview-notice.js 的 names 表（逐条对照）
+    'Hidden text': '隐藏文字',
+    'Display equations': '独立公式',
+    'Tracked insertions': '修订（插入的文字）',
+    'Tracked deletions': '修订（删除的文字）',
+    'Tracked moved text': '修订（移动的文字）',
+    'Tracked text-formatting changes': '修订（字符格式）',
+    'Tracked paragraph-formatting changes': '修订（段落格式）',
+    'Tracked table-row insertions': '修订（插入的表格行）',
+    'Tracked table-row deletions': '修订（删除的表格行）',
+    'Right-to-left columns or line numbers': '从右到左的分栏或行号',
+    'Right-to-left table layout': '从右到左的表格布局',
+    'Right-to-left gutters or vertical page text': '从右到左的页边距线或竖排文字',
+    'Unsupported header or footer blocks': '暂不支持的页眉/页脚块',
+    'Mirrored page margins': '对称页边距',
+    'Page border styles': '页面边框样式',
+    'Paragraph border styles': '段落边框样式',
+    'Text fitted to table-cell width': '按单元格宽度缩放的文字',
+    'Spacing between table cells': '表格单元格间距',
+    'ANSI font kerning compatibility': 'ANSI 字距兼容',
+    'First-line spacing compatibility': '首行间距兼容',
+    'Top-of-page spacing compatibility': '页首间距兼容',
+    'Last-line spacing compatibility': '页尾间距兼容',
+  };
+
+  const dict = Object.assign(Object.create(null), COMMON, BY_APP[APP] ?? {}, READONLY);
 
   /**
    * 带插值的文案：`3 pages`、`Save to 报告.docx` 这类拼出来的句子。
@@ -411,6 +452,8 @@
     [/^(\d+) results?$/i, '$1 个结果'],
     [/^(\d+) files? selected$/i, '已选 $1 个文件'],
     [/^(\d+) objects? selected$/i, '已选 $1 个对象'],
+    [/^Unsupported features detected \((\d+)\)$/i, '检测到 $1 项暂不支持的内容'],
+    [/^Fonts unavailable in pictures \((\d+)\)$/i, '有 $1 种字体在图片里不可用'],
   ];
 
   /* -------------------------------------------------------------- 引擎 */

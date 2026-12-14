@@ -26,15 +26,18 @@ import {
   type UploadProgress,
 } from '@/api'
 import { useAuth } from '@/stores/auth'
+import { useFileDrag } from '@/stores/fileDrag'
 import { useUi, type ContextMenuItem } from '@/stores/ui'
 import { useWindows, type WindowInstance } from '@/stores/windows'
 import { playSystem } from '@/lib/sfx'
-import { editableKind, isPreviewable } from '@/lib/file-kinds'
+import { isPreviewable } from '@/lib/file-kinds'
+import { defaultAppFor, extensionOf, openWithCandidates, type BuiltinApp } from '@/lib/open-with'
 
 const props = defineProps<{ win: WindowInstance }>()
 const auth = useAuth()
 const ui = useUi()
 const windows = useWindows()
+const fileDrag = useFileDrag()
 
 // ---------------------------------------------------------------- 状态
 
@@ -347,6 +350,14 @@ function onEntryDragStart(event: DragEvent, entry: FileEntry): void {
     lastClickedId.value = entry.id
   }
   dragIds.value = selectedEntries.value.map((e) => e.id)
+  // 同时登记到共享 store：拖到别的应用窗口上时，那个窗口要靠它判断"认不认得
+  // 这个文件" —— `dragover` 阶段读不到 dataTransfer 的内容，只能事先约好。
+  // 只登记文件，文件夹拖给应用没有意义。
+  fileDrag.start(
+    selectedEntries.value
+      .filter((e) => e.kind === 'file')
+      .map((e) => ({ id: e.id, name: e.name, mime: e.mime, size: e.size })),
+  )
   event.dataTransfer?.setData('application/x-wl-nodes', '1')
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
 }
@@ -354,6 +365,7 @@ function onEntryDragStart(event: DragEvent, entry: FileEntry): void {
 function onEntryDragEnd(): void {
   dragIds.value = []
   dragOverFolder.value = null
+  fileDrag.clear()
 }
 
 function onFolderDragOver(entry: FileEntry): void {
@@ -648,17 +660,17 @@ function canPreview(entry: FileEntry): boolean {
 function openEntry(entry: FileEntry): void {
   if (entry.kind === 'folder') {
     enter(entry)
-  } else if (editableKind(entry.mime) || entry.mime === 'application/pdf') {
-    // 表格 / 文档双击直接进编辑器 —— 双击一个 .xlsx 的人想的是"改它"，
-    // 不是"看它"。要只看不改的话，右键菜单里的「预览」还在。
-    // PDF 也归到这里：批注、填表、签名都是"打开就要能改"的动作，
-    // 而预览窗口只能翻页。
-    openEditor(entry)
-  } else if (canPreview(entry)) {
-    openPreview(entry)
-  } else {
-    download(entry)
+    return
   }
+  // 双击一个 .xlsx 的人想的是"改它"，不是"看它"；PDF 的批注、填表、签名同理。
+  // 所以先问"哪个内置应用认得它"，认不出来才退回预览 / 下载。
+  const app = defaultAppFor(entry)
+  if (app) {
+    openIn(app, entry)
+    return
+  }
+  if (canPreview(entry)) openPreview(entry)
+  else download(entry)
 }
 
 /** 移植应用的存储路径：`@node/<文件id>/<名字>`，直通文件区里那一份真实文件。 */
@@ -667,31 +679,41 @@ function portedPath(entry: FileEntry): string {
 }
 
 /**
- * 在线编辑 = 打开对应的**移植应用**窗口。
+ * 用指定的内置应用打开一个文件。
  *
- * 以前这里是项目自带的 sheet-editor / doc-editor（纯 Vue，读写一份副本）。
- * 现在改成移植来的完整应用：把文件区的节点 id 编成 `@node/<id>/<名字>`
- * 交给 iframe，垫片再通过上游的桌面投递契约让它直接打开那一份文件 ——
- * 保存走 `replaceNodeContent`，原地改写同一个节点，文件管理器里立刻是新内容。
+ * 移植应用是**独立产物**，宿主只做一件事：把文件区的节点 id 编成
+ * `@node/<id>/<名字>` 通过 `?file=` 交给 iframe，垫片再走上游本来就有的
+ * 桌面投递契约（`ui.onItemsOpened`）让它打开那一份文件 —— 保存走
+ * `replaceNodeContent`，原地改写同一个节点，文件管理器里立刻是新内容。
  *
- * 每个文件一个窗口实例：可以同时开两份对照着改，和桌面应用的行为一致。
+ * `force: true`：每个文件一个窗口实例，可以同时开两份对照着改。
  */
-function openEditor(entry: FileEntry): void {
-  const kind = editableKind(entry.mime)
-  const isPdf = entry.mime === 'application/pdf'
-  if (!kind && !isPdf) return
-  const sheet = kind === 'sheet'
-  const appId = isPdf ? 'pdf' : sheet ? 'spreadsheet-ported' : 'documents'
+function openIn(app: BuiltinApp, entry: FileEntry): void {
   windows.open({
-    appId,
+    appId: app.appId,
     title: entry.name,
     args: { node: entry, file: portedPath(entry) },
-    w: isPdf ? 1240 : sheet ? 1280 : 1180,
-    h: isPdf ? 800 : sheet ? 820 : 760,
-    minW: 720,
-    minH: 480,
+    w: app.size.w,
+    h: app.size.h,
+    minW: app.size.minW,
+    minH: app.size.minH,
     force: true,
   })
+}
+
+// ---------------------------------------------------------------- 打开方式
+
+/** 「打开方式」对话框里正在挑的那个文件。null = 对话框没开。 */
+const openWith = ref<FileEntry | null>(null)
+
+const openWithList = computed(() =>
+  openWith.value ? openWithCandidates(openWith.value) : [],
+)
+
+function chooseOpenWith(app: BuiltinApp): void {
+  const entry = openWith.value
+  openWith.value = null
+  if (entry) openIn(app, entry)
 }
 
 /**
@@ -722,7 +744,10 @@ async function createOfficeFile(kind: 'sheet' | 'doc'): Promise<void> {
     const { nodeId } = await uploadFile(file, parentId.value, space.value)
     await load()
     const created = entries.value.find((e) => e.id === nodeId)
-    if (created) openEditor(created)
+    // 刚传上去的文件走**同一条**判定：服务端按内容嗅出 xlsx/docx，于是它自然
+    // 落到表格 / 文档应用。这样"新建"和"双击打开旧文件"不会出现两套行为。
+    const app = created ? defaultAppFor(created) : null
+    if (created && app) openIn(app, created)
   } catch (err) {
     ui.notify('error', `新建${kind === 'sheet' ? '表格' : '文档'}失败`, err instanceof Error ? err.message : String(err))
   }
@@ -774,9 +799,15 @@ function entryContextMenu(event: MouseEvent, entry: FileEntry): void {
     if (entry.kind === 'folder') {
       items.push({ label: '打开', icon: 'folder-open', action: () => enter(entry) })
     } else {
-      if (editableKind(entry.mime) || entry.mime === 'application/pdf') {
-        items.push({ label: '编辑', icon: 'text', action: () => openEditor(entry) })
+      // 「打开」= 默认应用（和双击同一套判定）。标签直接写应用名，用户不用
+      // 猜"编辑"到底会打开哪个东西。
+      const app = defaultAppFor(entry)
+      if (app) {
+        items.push({ label: `用「${app.name}」打开`, icon: app.icon, action: () => openIn(app, entry) })
       }
+      // 默认应用不对、或者想换个应用看（比如用表格打开 .csv 而不是笔记），
+      // 走这一项 —— 它列出全部内置应用，不能打开的置灰。
+      items.push({ label: '打开方式…', icon: 'layout', action: () => (openWith.value = entry) })
       if (canPreview(entry)) {
         items.push({ label: '预览', icon: 'eye', action: () => openPreview(entry) })
       }
@@ -1247,6 +1278,44 @@ watch(
           <button class="wl-btn wl-btn--primary" :disabled="!moveChosen || moveBusy" @click="confirmMove">
             {{ moveBusy ? '移动中…' : '移动到此处' }}
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 打开方式 -->
+    <div v-if="openWith" class="fm__overlay" @click.self="openWith = null">
+      <div class="fm__dialog fm__dialog--openwith">
+        <h3 class="fm__dialog-title">打开方式</h3>
+        <p class="wl-hint fm__openwith-hint">
+          {{ openWith.name }} —— 选一个内置应用打开它。文件区里那一份会被直接编辑，不会产生副本。
+        </p>
+
+        <div class="fm__openwith-list wl-scroll">
+          <button
+            v-for="row in openWithList"
+            :key="row.app.appId"
+            class="openwith-row"
+            :class="{ 'openwith-row--off': !row.compatible }"
+            :disabled="!row.compatible"
+            @click="chooseOpenWith(row.app)"
+          >
+            <span class="openwith-row__icon" :style="{ color: row.app.tint }">
+              <Icon :name="row.app.icon" :size="20" />
+            </span>
+            <span class="openwith-row__body">
+              <span class="openwith-row__name">
+                {{ row.app.name }}
+                <em v-if="row.isDefault" class="openwith-row__badge">默认</em>
+              </span>
+              <span class="openwith-row__note">
+                {{ row.compatible ? row.app.note : `打不开 .${extensionOf(openWith.name) || '（无扩展名）'} 这种文件` }}
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <div class="fm__dialog-actions">
+          <button class="wl-btn" @click="openWith = null">取消</button>
         </div>
       </div>
     </div>
@@ -1756,6 +1825,97 @@ watch(
 .row--dropinto td {
   background: var(--selected);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* ---------------------------------------------------------------- 打开方式 */
+
+.fm__dialog--openwith {
+  max-width: 430px;
+}
+
+.fm__openwith-hint {
+  margin: 0 0 var(--space-2);
+}
+
+.fm__openwith-list {
+  max-height: 300px;
+  margin-bottom: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/**
+ * 一行 = 一个应用。图标块按各应用自己的 tint 上色，和桌面图标一致 ——
+ * 用户靠"颜色 + 图标"认应用，比读名字快。
+ */
+.openwith-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.openwith-row:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--border);
+}
+
+/* 打不开的应用照样列出来但压暗：让用户知道"这里有这个应用，只是不吃这种文件" */
+.openwith-row--off {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.openwith-row__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.openwith-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.openwith-row__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.openwith-row__badge {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.openwith-row__note {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------- 移动到… */
