@@ -281,3 +281,20 @@ iframe，drag 事件会被 iframe 的文档吃掉，所以拖拽期间窗口上�
 日历 / 通讯录 / 维基 / 任务清单进桌面（`协作` 分组）；会议 / 问卷 / 签名只在
 开始菜单。任务清单的 id 是 `tasks-ported`：桌面上已有一个叫「任务」的轻量
 应用（`jobs`），名字错开避免混淆。托管路径仍是 `/tasks/`，与注册表 id 无关。
+
+
+## 十、加新移植应用的检查单（踩过的坑都在这）
+
+1. `server/src/config.ts` 的 `PORTED_APPS` 加一行（静态托管 / SPA 兜底例外 /
+   存储路由三处都读它）；
+2. **`deploy/Dockerfile` 的逐应用 package.json COPY 加一行** —— 漏了它，容器里
+   `pnpm install` 不装依赖，`build:apps` 报 `vite: not found`（calendar 那批
+   犯过一次，镜像构建白跑一轮）；
+3. `web/src/apps/registry.ts` 加条目 + 宿主组件；
+4. `index.html` 换垫片（或写适配器）、`vite.config.js` 产物路径、多入口的
+   显式声明 `rollupOptions.input`；
+5. `scripts/ported-apps-test.mjs` 的 APPS 加一行（页面 / 外网 / 存储往返自动覆盖）；
+6. 关于页与 ui-smoke 的注册表断言同步（capItems 数、registryNames）。
+
+上游整合类功能（worker / peer / email / ai）一律不提供，靠上游的 typeof
+守卫自动降级 —— 给假实现比没有更糟。
