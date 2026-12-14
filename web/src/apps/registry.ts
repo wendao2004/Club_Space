@@ -138,7 +138,7 @@ export const APPS: AppDef[] = [
   {
     id: 'doudizhu',
     name: '斗地主',
-    icon: 'layout',
+    icon: 'club',
     description: '三人牌局，手牌由服务端按视角裁剪',
     tint: '#c0392b',
     onDesktop: true,
@@ -246,7 +246,7 @@ export const APPS: AppDef[] = [
   {
     id: 'whiteboard',
     name: '白板',
-    icon: 'brush',
+    icon: 'whiteboard',
     description: 'Excalidraw 协作画板：讨论方案、画草图，所有人可见、作者保存定稿',
     tint: '#8a4fbf',
     onDesktop: true,

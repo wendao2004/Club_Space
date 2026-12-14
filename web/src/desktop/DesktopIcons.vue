@@ -168,12 +168,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       class="icon"
       :class="{ 'icon--selected': selected === app.id }"
       :style="app.tint ? { '--tint': app.tint } : undefined"
+      data-icon-motion
       @click.stop="selected = app.id"
       @dblclick="launch(app)"
       @contextmenu="onIconContextMenu($event, app)"
     >
       <span class="icon__glyph">
-        <Icon :name="app.icon" :size="26" :stroke="1.6" />
+        <Icon :name="app.icon" :size="26" />
         <!-- 角标：聊天是未读数；记账/财物是"等我处理的事"（数字都来自服务端，0 不显示） -->
         <span
           v-if="badgeOf(app.id) > 0"

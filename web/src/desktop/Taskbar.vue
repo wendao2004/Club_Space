@@ -275,6 +275,7 @@ onBeforeUnmount(() => {
         class="taskbar__app"
         :class="{ 'taskbar__app--active': group.active }"
         :title="group.name"
+        data-icon-motion
         @click="onGroupClick(group)"
       >
         <span class="taskbar__app-icon" :style="group.tint ? { '--tint': group.tint } : undefined">

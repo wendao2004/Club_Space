@@ -129,7 +129,7 @@ async function signOut(): Promise<void> {
           <template v-if="!query.trim()">
             <div class="start__section-title">已固定</div>
             <div class="start__grid">
-              <button v-for="app in filtered" :key="app.id" class="start__tile" @click="launch(app)">
+              <button v-for="app in filtered" :key="app.id" class="start__tile" data-icon-motion @click="launch(app)">
                 <span class="start__tile-icon" :style="app.tint ? { '--tint': app.tint } : undefined">
                   <Icon :name="app.icon" :size="24" />
                   <span
