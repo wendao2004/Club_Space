@@ -33,6 +33,13 @@ COPY apps/presentation/package.json ./apps/presentation/
 COPY apps/pdf/package.json ./apps/pdf/
 COPY apps/spreadsheet/package.json ./apps/spreadsheet/
 COPY apps/whiteboard/package.json ./apps/whiteboard/
+COPY apps/calendar/package.json ./apps/calendar/
+COPY apps/contacts/package.json ./apps/contacts/
+COPY apps/wiki/package.json ./apps/wiki/
+COPY apps/tasks/package.json ./apps/tasks/
+COPY apps/meetings/package.json ./apps/meetings/
+COPY apps/survey/package.json ./apps/survey/
+COPY apps/signatures/package.json ./apps/signatures/
 
 # ⚠️ 这两行不能省。
 #
