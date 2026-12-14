@@ -376,7 +376,7 @@ export const APPS: AppDef[] = [
     // （分页、样式、表格、页眉页脚、目录），两者定位不同，不互相替代。
     id: 'documents',
     name: '文档',
-    icon: 'text',
+    icon: 'notebook-text',
     description: '完整排版的 .docx 文字处理器：分页、样式、表格、页眉页脚',
     tint: '#375f91',
     onDesktop: true,
