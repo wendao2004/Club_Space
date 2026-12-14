@@ -92,6 +92,8 @@ COPY server ./server
 COPY --from=build /app/web/dist ./web/dist
 # 数据表的构建产物：从构建阶段取（`COPY server ./server` 拿的是构建上下文里的
 # server，不含 build 阶段写进去的产物，漏了这一行运行时就是 404）。
+# 上一步已经把 server/public/apps 排进 .dockerignore，所以这里拷进来的
+# 一定是构建阶段新产出的那一份，不会是开发机上的旧产物。
 COPY --from=build /app/server/public/apps ./server/public/apps
 
 # 不以 root 运行。数据目录由 compose 挂进来，权限在部署时对齐。

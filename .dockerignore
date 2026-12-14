@@ -27,6 +27,11 @@ storage/
 # ---- 构建产物：前端在容器内重新构建，本地的不需要 ----
 web/dist/
 server/dist/
+# 移植应用（apps/*）的产物由构建阶段的 `pnpm build:apps` 生成（见 Dockerfile），
+# 本地这 124MB 不必进构建上下文。
+# 注意**不要**把 server/public/dead-kill 一起排掉：那个产物没有对应的构建步骤，
+# 镜像里的它是从构建上下文 COPY 进去的，排掉就等于线上 404。
+server/public/apps/
 
 # ---- 密钥与证书：永远不该出现在镜像层里 ----
 #
