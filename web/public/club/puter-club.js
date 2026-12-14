@@ -190,6 +190,8 @@
   window.puter = {
     env: ENV,
     appID: `club-${APP}`,
+    /** 启动参数。上游读法是 `(puter && puter.args) || {}`，没有就当空。 */
+    args: {},
 
     auth: {
       /**
@@ -235,13 +237,32 @@
       },
       async del(key) {
         try {
-          await call(`${API}/kv/${encodeURIComponent(key)}`, {
-            method: 'PUT',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ value: null }),
-          });
+          await call(`${API}/kv/${encodeURIComponent(key)}`, { method: 'DELETE' });
         } catch { /* 删一个不存在的设置不算失败 */ }
         return true;
+      },
+
+      /**
+       * 列出键（或键值对）。Puter 的 `kv.list(pattern, returnValues)`。
+       *
+       * 通配符只支持 `*`（contacts 的 `contact:*`、calendar 的
+       * `cal:mail:inv:*` 都是这个形状）；服务端把整棵 kv 目录一次端回来，
+       * 过滤在这里做 —— 个人规模（几百条）不值得在服务端做 glob。
+       *
+       * `returnValues` 为真时返回 `[{ key, value }]`，否则返回键名数组；
+       * 与 Puter 一致。值为 null 的条目（旧版 del 的残留）一律隐藏。
+       */
+      async list(pattern = '*', returnValues = false) {
+        let items = [];
+        try {
+          const res = await call(`${API}/kv`);
+          items = (await res.json())?.items ?? [];
+        } catch {
+          return returnValues ? [] : [];
+        }
+        const re = new RegExp(`^${String(pattern).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+        const hits = items.filter((it) => re.test(it.key) && it.value !== null && it.value !== undefined);
+        return returnValues ? hits.map((it) => ({ key: it.key, value: it.value })) : hits.map((it) => it.key);
       },
     },
 
@@ -334,6 +355,27 @@
         subscribeLaunch(handler);
       },
       showFeedbackDialog() {},
+
+      /**
+       * 应用间互调（calendar ↔ contacts ↔ tasks 的"服务协议"）。
+       *
+       * 上游在 `p.env === 'app'` 且这些方法存在时才走互调；全部给无害桩后，
+       * 应用老老实实跑成独立应用，互调那条路永远不开 —— 正是内网想要的行为。
+       * parentApp 必须能被安全调用：calendar 把它包在 try/catch 里，返回 null
+       * 就是"没人启动我"。
+       */
+      launchApp() {
+        return null;
+      },
+      parentApp() {
+        return null;
+      },
+      /** 桌面窗口的显示控制：宿主里没有对应概念，窗口归用户管。 */
+      showWindow() {},
+      hideWindow() {},
+      /** 画中画只在 `env === 'app'` 下才会被上游探测，这里给空桩只是保险。 */
+      requestPictureInPicture() {},
+      exitPictureInPicture() {},
 
       /**
        * 「从本机打开」——上游用它把用户电脑里的文件读进来。

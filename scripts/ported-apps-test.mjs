@@ -29,6 +29,13 @@ const APPS = [
   { name: 'pdf', label: 'PDF' },
   { name: 'spreadsheet', label: '表格' },
   { name: 'whiteboard', label: '白板' },
+  { name: 'calendar', label: '日历' },
+  { name: 'contacts', label: '通讯录' },
+  { name: 'wiki', label: '维基' },
+  { name: 'tasks', label: '任务清单' },
+  { name: 'meetings', label: '会议' },
+  { name: 'survey', label: '问卷' },
+  { name: 'signatures', label: '签名' },
 ]
 
 let passed = 0
@@ -147,6 +154,63 @@ for (const app of APPS) {
   )
   const del = await me(`/api/${app.name}/blob/_probe`, 'DELETE')
   assert(del.status === 204, '删除探针文件（204）', String(del.status))
+}
+
+// ---------------------------------------------------------------- kv 列表与删除
+
+/**
+ * 垫片的 `kv.list(pattern, returnValues)` 靠服务端的"全量列出"端点。
+ *
+ * contacts / calendar 的键长这样：`contact:<uuid>`、`cal:mail:inv:<id>` ——
+ * 键里有**冒号**，服务端的键名白名单必须放行它，又不能放行 `/` 和 `..`
+ * （键会拼进文件名）。值写 null 的残留条目不许出现在列表里。
+ */
+console.log('\n【kv 列表与删除（contacts 应用上验）】')
+{
+  const app = 'contacts'
+  const put = (key, value) => me(`/api/${app}/kv/${encodeURIComponent(key)}`, 'PUT', { value })
+  await put(`contact:${SUFFIX}`, { name: '张三', phone: '13800000000' })
+  await put(`cal:pref:${SUFFIX}`, { theme: 'dark' })
+
+  const single = await me(`/api/${app}/kv/${encodeURIComponent(`contact:${SUFFIX}`)}`)
+  assert(single.body?.value?.name === '张三', '冒号键可写可读', JSON.stringify(single.body))
+
+  const listed = await me(`/api/${app}/kv`)
+  const keys = (listed.body?.items ?? []).map((it) => it.key)
+  assert(keys.includes(`contact:${SUFFIX}`), '全量列表包含冒号键')
+  assert(keys.includes(`cal:pref:${SUFFIX}`), '全量列表包含第二个键')
+
+  // 值为 null 的条目是旧版 del 的残留形状，不许出现
+  await put(`legacy:${SUFFIX}`, null)
+  const afterNull = await me(`/api/${app}/kv`)
+  assert(
+    !(afterNull.body?.items ?? []).some((it) => it.key === `legacy:${SUFFIX}`),
+    '值为 null 的条目不进列表',
+  )
+
+  const del = await me(`/api/${app}/kv/${encodeURIComponent(`cal:pref:${SUFFIX}`)}`, 'DELETE')
+  assert(del.status === 200, '删除一条（200）', String(del.status))
+  const afterDel = await me(`/api/${app}/kv`)
+  assert(
+    !(afterDel.body?.items ?? []).some((it) => it.key === `cal:pref:${SUFFIX}`),
+    '删除后列表里没有它',
+  )
+  const gone = await me(`/api/${app}/kv/${encodeURIComponent(`cal:pref:${SUFFIX}`)}`)
+  // 服务端删了就 404；垫片把 404 翻译成 null —— 两种形状都对
+  assert(
+    gone.status === 404 || gone.body?.value === null,
+    '读已删除的键得到空（404 或 null）',
+    `${gone.status} ${JSON.stringify(gone.body)}`,
+  )
+
+  // 键拼进文件名，穿越与分隔符必须在门口就被拒
+  for (const bad of ['..%2Fevil', 'a..b', 'x%2Fy', 'x%5Cy']) {
+    const res = await me(`/api/${app}/kv/${bad}`, 'DELETE')
+    assert(res.status === 400, `非法键被拒（400）：${decodeURIComponent(bad)}`, String(res.status))
+  }
+
+  // 清理探针
+  await me(`/api/${app}/kv/${encodeURIComponent(`contact:${SUFFIX}`)}`, 'DELETE')
 }
 
 // ---------------------------------------------------------------- @node 直通

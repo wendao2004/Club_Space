@@ -211,7 +211,7 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `whiteboard-test` | 21 | 白板：全员可读/作者可写、场景 JSON 形状校验（缺 elements/非 JSON/超 2MB 都拒） |
 | `records-test` | 40 | 数据表存储层：未登录一律 401、路径穿越（编码 `../`/反斜杠/绝对路径/空字节）、两个用户互不可见、目录幂等删除 |
 | `documents-test` | 46 | 文档存储层：目录不存在与空目录要能区分、撞名自动换名而不覆盖旧稿、改名不覆盖、子目录列出、产物不引用外网 |
-| `ported-apps-test` | 93 | 七个移植应用冒烟 + **`@node` 直通**：页面可取/无外网依赖/存储往返/`data-app` 与路径一致；文件区里的真实文件能被应用读、原地改写（文件管理器里立刻是新内容）、别人读写 403、路径穿越 400、应用内删除会级联到文件区 |
+| `ported-apps-test` | 174 | 十四个移植应用冒烟 + **`@node` 直通**：页面可取/无外网依赖/存储往返/`data-app` 与路径一致；文件区里的真实文件能被应用读、原地改写（文件管理器里立刻是新内容）、别人读写 403、路径穿越 400、应用内删除会级联到文件区；kv 的**冒号键**（`contact:<uuid>`）写读、全量列表、null 残留不出现、删除幂等、非法键 400 |
 | `file-range-test` | 42 | HTTP Range：206/416/后缀段/**逐字节比对**（拖进度条拿到的就是那一段）、多段与语法错误退回整份、下载续传、带 Range 不放宽鉴权 |
 | `totp-test` | 36 | **RFC 6238 附录 B 的 6 条标准向量**全部匹配 |
 | `totp-ratelimit-test` | 13 | 两步登录限流按 IP / 按账号分桶，两个桶不互相污染 |
@@ -383,7 +383,14 @@ Club_Space/
 │   ├── pdf/                # PDF：批注/表单/签名/离线 OCR（AGPL-3.0-only）
 │   ├── spreadsheet/        # 表格：完整 .xlsx 工作簿（AGPL-3.0-only）
 │   ├── whiteboard/         # 白板：无限画布（AGPL-3.0-only）
-│   ├── PORTING.md          # 七个应用的共用移植架构：先读这一页
+│   ├── calendar/           # 日历：事件/提醒/循环日程（MIT）
+│   ├── contacts/           # 通讯录：云端地址簿（MIT）
+│   ├── wiki/               # 维基：Markdown 知识库（MIT）
+│   ├── tasks/              # 任务清单：循环任务/.ics 订阅（MIT）
+│   ├── meetings/           # 会议：议程/纪要/屏幕共享（MIT）
+│   ├── survey/             # 问卷：创建/收集/统计（MIT）
+│   ├── signatures/         # 签名：PDF 画签名/落章（MIT）
+│   ├── PORTING.md          # 移植应用的共用架构：先读这一页
 │   └── THIRD-PARTY-NOTICES.md  # 许可边界：哪些目录是 AGPL
 ├── scripts/                # 测试（45 个套件、5971 条断言，`pnpm test` 全跑）
 ├── deploy/                 # 部署：compose / Caddyfile / 证书 / 引导页 / 备份 / 转换镜像

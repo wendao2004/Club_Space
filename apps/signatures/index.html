@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>签名</title>
+  <meta name="description" content="Send documents for signature, track who signed, and download the completed copy. Your documents live in your own Puter cloud." />
+  <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#101013" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Signatures" />
+  <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" href="./favicon-16x16.png" type="image/png" sizes="16x16" />
+  <link rel="icon" href="./favicon-32x32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="./favicon-48x48.png" type="image/png" sizes="48x48" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
+  <link rel="manifest" href="./manifest.json" />
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    (() => {
+      try {
+        const t = localStorage.getItem('signatures:theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch {}
+    })();
+  </script>
+  <!-- defer keeps the SDK ahead of the module script below (same in-order
+       queue) without parser-blocking first paint of the boot splash. -->
+  <!--
+    上游这里加载 Puter 的云 SDK（和统计脚本），都是外网请求。Club_Space 是
+    内网自托管：SDK 换成宿主的垫片 /club/puter-club.js（同源 /api/signatures），
+    统计与指向 puter.com 的 canonical / og: 元信息整块删除。垫片必须是
+    同步脚本且在 main.js 之前。
+  -->
+  <script src="/club/puter-club.js" data-app="signatures"></script>
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <div id="app" class="app">
+    <div class="boot-splash" aria-hidden="true">
+      <img src="./app-icon.png" alt="" width="64" height="64" draggable="false" />
+    </div>
+  </div>
+</body>
+</html>

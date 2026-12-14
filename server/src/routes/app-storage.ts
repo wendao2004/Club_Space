@@ -157,10 +157,19 @@ async function dirSize(dir: string): Promise<number> {
 const copySchema = z.object({ from: z.string().min(1), to: z.string().min(1) })
 const renameSchema = z.object({ from: z.string().min(1), name: z.string().min(1).max(255) })
 
-/** kv 的键会被拼进文件名，只允许 ASCII 标识符。 */
+/**
+ * kv 的键会被拼进文件名，只允许一个保守集合。
+ *
+ * 比旧版宽了一档：contacts 的键是 `contact:<uuid>`、calendar 是
+ * `wk:<id>:handle:<…>`，键里带**冒号**；一些键还带 `@` / `.`（邮件地址、
+ * 设置名）。这些字符在 Windows / Linux 的文件名里都合法，唯独要防的是
+ * 路径分隔与目录穿越：禁 `/` `\`，禁 `..` 串。
+ */
 function kvKey(req: FastifyRequest): string {
   const raw = String((req.params as { key?: string }).key ?? '')
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(raw)) throw new HttpError(400, '设置项名称不合法')
+  if (raw.length > 150 || !/^[A-Za-z0-9_.:@~-]+$/.test(raw) || raw.includes('..')) {
+    throw new HttpError(400, '设置项名称不合法')
+  }
   return raw
 }
 
@@ -494,12 +503,23 @@ export function registerAppStorage(app: FastifyInstance, name: string): void {
     return { used, total }
   })
 
-  /** 小设置：一次一组，整组读写。 */
+  /**
+ * 键 → 落盘文件名。
+ *
+ * 键里有冒号（`contact:<uuid>`、`wk:<id>:handle:<…>`），而 **Windows 的文件名
+ * 不允许冒号** —— 直接 `${key}.json` 在 NTFS 上会变成 ADS 流：写入"成功"、
+ * 单键读写都正常，唯独 readdir 列不出它，`kv.list` 就会静默丢数据。
+ * encodeURIComponent 不转义 `:`（URI 保留字符），所以这里手动补一刀；
+ * `%` 本身先被编码，往返可逆。旧数据（无冒号的键）文件名不变，平滑兼容。
+ */
+const kvFile = (key: string): string => `${encodeURIComponent(key).replace(/:/g, '%3A')}.json`
+
+/** 小设置：一次一组，整组读写。 */
   app.get(`${base}/kv/:key`, async (req, reply) => {
     const user = requireUser(req)
     const key = kvKey(req)
     try {
-      const text = await readFile(join(KV, user.id, `${key}.json`), 'utf8')
+      const text = await readFile(join(KV, user.id, kvFile(key)), 'utf8')
       return { value: JSON.parse(text) }
     } catch {
       return reply.code(404).send({ error: '没有这个设置' })
@@ -512,7 +532,44 @@ export function registerAppStorage(app: FastifyInstance, name: string): void {
     const body = z.object({ value: z.unknown() }).parse(req.body ?? {})
     const dir = join(KV, user.id)
     await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, `${key}.json`), JSON.stringify(body.value ?? null))
+    await writeFile(join(dir, kvFile(key)), JSON.stringify(body.value ?? null))
+    return { ok: true }
+  })
+
+  /**
+   * 列出这个人的全部 kv 条目（垫片的 `kv.list(pattern)` 在客户端过滤）。
+   *
+   * 为什么不做 glob：个人规模是几十到几百条，一次 `readdir` + 读文件就够；
+   * 通配符语义留给客户端，服务端只保证"全量、键排序稳定"。值为 null 的
+   * 条目不返回 —— 旧版垫片的 del 是"写 null"，升级前的残留不该出现在列表里。
+   */
+  app.get(`${base}/kv`, async (req) => {
+    const user = requireUser(req)
+    const dir = join(KV, user.id)
+    let names: string[]
+    try {
+      names = (await readdir(dir)).filter((n) => n.endsWith('.json')).sort()
+    } catch {
+      return { items: [] }
+    }
+    const items: { key: string; value: unknown }[] = []
+    for (const name of names) {
+      try {
+        const value = JSON.parse(await readFile(join(dir, name), 'utf8'))
+        if (value === null) continue
+        items.push({ key: decodeURIComponent(name.slice(0, -'.json'.length)), value })
+      } catch {
+        /* 单条坏了跳过，别让一个烂文件拖死整个列表 */
+      }
+    }
+    return { items }
+  })
+
+  /** 删除一条。不存在也算成功（幂等，与 blob 的删除语义一致）。 */
+  app.delete(`${base}/kv/:key`, async (req) => {
+    const user = requireUser(req)
+    const key = kvKey(req)
+    await rm(join(KV, user.id, kvFile(key)), { force: true })
     return { ok: true }
   })
 }

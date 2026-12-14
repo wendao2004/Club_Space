@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#202124" />
+    <meta name="description" content="Free video meetings in your browser. No downloads, just a link you can share." />
+    <title>会议</title>
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon-16.png" type="image/png" sizes="16x16" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <script>
+      // Apply the saved theme before first paint to avoid a flash.
+      (function () {
+        try {
+          var t = (localStorage.getItem('pm.theme') || '').replace(/"/g, '');
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        } catch (e) { /* private mode */ }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app" class="app"></div>
+    <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+    <!--
+      上游这里加载 Puter 的云 SDK（和统计脚本），都是外网请求。Club_Space 是
+      内网自托管：SDK 换成宿主的垫片 /club/puter-club.js（同源 /api/meetings），
+      统计与指向 puter.com 的 canonical / og: 元信息整块删除。垫片必须是
+      同步脚本且在 main.js 之前。
+    -->
+    <script src="/club/puter-club.js" data-app="meetings"></script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

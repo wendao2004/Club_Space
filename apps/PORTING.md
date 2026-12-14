@@ -234,3 +234,50 @@ iframe，drag 事件会被 iframe 的文档吃掉，所以拖拽期间窗口上�
 - **文件没被接收**：垫片投递后会把结果 `postMessage` 回宿主
   （`{ type: 'wl-launch', ok }`）；8 秒没人注册回调或 stat 失败也算没送达。
   宿主弹出横幅建议「右键『打开方式』换个应用」。
+
+## 九、管理协作类七个应用（日历/通讯录/维基/任务/会议/问卷/签名）
+
+第二批移植（上游仓库根 LICENSE 是 **MIT**，全部沿用，无 AGPL 负担）。与办公类
+最大的差别：它们的数据层几乎全在 **puter.kv** 上（contacts 甚至只有 kv），
+文件用得很少 —— 所以垫片这轮补的是 kv，不是 fs。
+
+### 9.1 垫片新增的能力
+
+- **`kv.list(pattern, returnValues)`**：contacts 的 `kv.list('contact:*', true)`
+  是它的主存储读取路径。服务端新增 `GET /api/<name>/kv` 全量端点，通配符过滤
+  在垫片里做（个人规模几百条，不值得服务端做 glob）。
+- **kv 键名放行冒号**：键会拼进文件名，旧白名单只许 `[A-Za-z0-9_-]`。现在放行
+  `:` `.` `@` `~`，禁 `/` `\` 和 `..`。
+- **kv 键编码进文件名**：`contact:<uuid>.json` 这种名字在 **Windows 上是 ADS
+  流** —— 写入"成功"、单键读写正常，唯独 readdir 列不出，`kv.list` 静默丢数据
+  （本机测试当场抓到）。落盘名改为 `encodeURIComponent(key)` 再手动补编码
+  `:`；`%` 先被编码，往返可逆；旧数据（无冒号键）文件名不变。
+- **`kv.del` 改用 DELETE**（旧实现写 null，null 值会留在列表里，现在服务端
+  列表也跳过 null，双保险）。
+- **应用间互调的桩**：calendar/contacts/tasks 有"服务协议"（互相拉起后台服务），
+  桩让 `launchApp`/`parentApp` 返回 null、`showWindow`/`hideWindow` 为空操作 ——
+  应用在 `env === 'web'` 下本来就不走这条路，桩只是让探测不出错。
+- 顶层补了 `args: {}`。
+
+### 9.2 刻意不提供、由上游降级的（都有 typeof 守卫）
+
+| 能力 | 用在哪 | 降级表现 |
+| --- | --- | --- |
+| `puter.email` | calendar 邀请邮件、signatures 发起签署 | 对应功能提示不可用，改用手动分享 |
+| `puter.workers` | calendar 预约页 / rsvp、survey 对外收集、meetings 房间状态 | 对外发布类功能隐藏 |
+| `puter.peer` | meetings 音视频信令 | 多人会议创建会失败；议程/纪要等本地功能正常 |
+| `puter.ai.chat` | contacts 智能录入、survey AI 起草 | 按钮自动隐藏 |
+| `ui.contextMenu` | calendar/contacts 右键 | 上游探测到没有会用**自带的 DOM 菜单**兜底（所以刻意不给桩） |
+
+### 9.3 构建上的两个特例
+
+- **signatures** 有第二个入口 `sign.html`（外部签署人的落地页），vite 配置里
+  显式声明了 `rollupOptions.input`，否则产物里没有它。
+- **meetings** 的 mediapipe / 噪声抑制 wasm 全部经 `?url` 导入由 vite 打进产物
+  （~14MB），不连 CDN。
+
+### 9.4 桌面与开始菜单
+
+日历 / 通讯录 / 维基 / 任务清单进桌面（`协作` 分组）；会议 / 问卷 / 签名只在
+开始菜单。任务清单的 id 是 `tasks-ported`：桌面上已有一个叫「任务」的轻量
+应用（`jobs`），名字错开避免混淆。托管路径仍是 `/tasks/`，与注册表 id 无关。

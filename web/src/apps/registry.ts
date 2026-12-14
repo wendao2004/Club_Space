@@ -26,7 +26,7 @@ export interface AppDef {
   /** 是否显示在开始菜单里 */
   inStartMenu?: boolean
   /** 开始菜单里的分组 */
-  group?: '常用' | '工具' | '管理'
+  group?: '常用' | '工具' | '管理' | '协作'
   /** 打开时的默认尺寸 */
   defaultSize?: { w: number; h: number }
   minSize?: { w: number; h: number }
@@ -438,6 +438,101 @@ export const APPS: AppDef[] = [
     defaultSize: { w: 1280, h: 820 },
     minSize: { w: 720, h: 480 },
     component: () => import('@/apps/SpreadsheetApp.vue'),
+  },
+  // ---- 管理协作类（MIT，见 apps/<name>/LICENSE；由 PORTED_APPS 统一托管）----
+  // 垫片类接入：上游把平台调用收在 kv / 少量 fs 里，垫片直接满足。
+  // 会议 / 问卷 / 签名的对外通路（Puter worker / peer / email）内网不可用，
+  // 上游对每个都做了能力探测，对应按钮自动隐藏或降级。
+  {
+    id: 'calendar',
+    name: '日历',
+    icon: 'clock',
+    description: '事件、提醒、循环日程、订阅；含对外预约页（内网不可用）',
+    tint: '#2f6fb3',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '协作',
+    defaultSize: { w: 1180, h: 760 },
+    minSize: { w: 720, h: 480 },
+    component: () => import('@/apps/CalendarApp.vue'),
+  },
+  {
+    id: 'contacts',
+    name: '通讯录',
+    icon: 'users',
+    description: '云端地址簿：检索、分组、导入导出、生日提醒',
+    tint: '#7c5cbf',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '协作',
+    defaultSize: { w: 1040, h: 700 },
+    minSize: { w: 640, h: 440 },
+    component: () => import('@/apps/ContactsApp.vue'),
+  },
+  {
+    id: 'wiki',
+    name: '维基',
+    icon: 'notebook-text',
+    description: '个人与共享知识库：Markdown 页面、目录、模板',
+    tint: '#0e7490',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '协作',
+    defaultSize: { w: 1140, h: 740 },
+    minSize: { w: 680, h: 460 },
+    component: () => import('@/apps/WikiApp.vue'),
+  },
+  {
+    id: 'tasks-ported',
+    name: '任务清单',
+    icon: 'check',
+    description: '完整的待办管理：循环任务、优先级、.ics 订阅',
+    tint: '#1f8a51',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '协作',
+    defaultSize: { w: 1060, h: 720 },
+    minSize: { w: 620, h: 440 },
+    component: () => import('@/apps/TasksApp.vue'),
+  },
+  {
+    id: 'meetings',
+    name: '会议',
+    icon: 'video',
+    description: '议程与纪要、屏幕共享、音视频（内网多人会议不可用）',
+    tint: '#5b21b6',
+    onDesktop: false,
+    inStartMenu: true,
+    group: '协作',
+    defaultSize: { w: 1180, h: 780 },
+    minSize: { w: 720, h: 480 },
+    component: () => import('@/apps/MeetingsApp.vue'),
+  },
+  {
+    id: 'survey',
+    name: '问卷',
+    icon: 'vote',
+    description: '创建问卷、收集回答、结果统计与导出',
+    tint: '#b45309',
+    onDesktop: false,
+    inStartMenu: true,
+    group: '协作',
+    defaultSize: { w: 1080, h: 740 },
+    minSize: { w: 660, h: 460 },
+    component: () => import('@/apps/SurveyApp.vue'),
+  },
+  {
+    id: 'signatures',
+    name: '签名',
+    icon: 'brush',
+    description: 'PDF 签名：画签名、落章、多页批签、导出',
+    tint: '#8a5a2b',
+    onDesktop: false,
+    inStartMenu: true,
+    group: '协作',
+    defaultSize: { w: 1080, h: 740 },
+    minSize: { w: 660, h: 460 },
+    component: () => import('@/apps/SignaturesApp.vue'),
   },
   {
     // 文件预览窗口：由文件管理器按需拉起（双击文件 / 右键「预览」）。

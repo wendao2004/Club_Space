@@ -60,6 +60,14 @@ export const PORTED_APPS: ReadonlyArray<{ name: string; dist: string }> = [
   { name: 'pdf', dist: join(SERVER_DIR, 'public', 'apps', 'pdf') },
   { name: 'spreadsheet', dist: join(SERVER_DIR, 'public', 'apps', 'spreadsheet') },
   { name: 'whiteboard', dist: join(SERVER_DIR, 'public', 'apps', 'whiteboard') },
+  // 管理协作类（上游根 LICENSE 为 MIT，七个应用一并沿用）。
+  { name: 'calendar', dist: join(SERVER_DIR, 'public', 'apps', 'calendar') },
+  { name: 'contacts', dist: join(SERVER_DIR, 'public', 'apps', 'contacts') },
+  { name: 'wiki', dist: join(SERVER_DIR, 'public', 'apps', 'wiki') },
+  { name: 'tasks', dist: join(SERVER_DIR, 'public', 'apps', 'tasks') },
+  { name: 'meetings', dist: join(SERVER_DIR, 'public', 'apps', 'meetings') },
+  { name: 'survey', dist: join(SERVER_DIR, 'public', 'apps', 'survey') },
+  { name: 'signatures', dist: join(SERVER_DIR, 'public', 'apps', 'signatures') },
 ]
 
 export const IS_PROD = process.env.NODE_ENV === 'production'
