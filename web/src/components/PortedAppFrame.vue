@@ -16,7 +16,7 @@
  * 同源 iframe 还必须能识别"产物没构建"：后端对未构建的 `/<name>/` 返回 404
  * （见 index.ts 的 setNotFoundHandler），这里据此给出说明，而不是留一个白窗口。
  */
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
 
 const props = defineProps<{
@@ -26,13 +26,35 @@ const props = defineProps<{
   icon: string
   /** 产物缺失时提示的命令。 */
   buildCmd: string
+  /**
+   * 打开时顺带交给应用的文件（应用内相对路径，如 `@node/<id>/报告.docx`）。
+   *
+   * 走 `?file=`，由共用垫片 `/club/puter-club.js` 翻译成上游的桌面投递契约
+   * （`ui.onItemsOpened`）。空串表示"打开应用首页"。
+   */
+  file?: string
+  /** 附加查询参数（例如表格的 `lang=zh-Hans`）。 */
+  query?: Record<string, string>
 }>()
 
 const state = ref<'probing' | 'ready' | 'missing'>('probing')
 
+/** 真正塞进 iframe 的地址：`?file=` 与附加参数都在这里拼。 */
+const frameSrc = computed(() => {
+  const params = new URLSearchParams()
+  if (props.file) params.set('file', props.file)
+  for (const [k, v] of Object.entries(props.query ?? {})) {
+    if (v) params.set(k, v)
+  }
+  const qs = params.toString()
+  return qs ? `${props.src}?${qs}` : props.src
+})
+
 async function probe(): Promise<void> {
   state.value = 'probing'
   try {
+    // 探的是**裸地址**：带 `?file=` 的请求一样会回页面，但探活只关心
+    // "这个产物建出来了吗"，不该因为某个文件被删了就报"还没构建"。
     const res = await fetch(props.src, { headers: { accept: 'text/html' } })
     state.value = res.ok ? 'ready' : 'missing'
   } catch {
@@ -49,7 +71,7 @@ watch(() => props.src, probe)
     <iframe
       v-if="state === 'ready'"
       class="ported__frame"
-      :src="src"
+      :src="frameSrc"
       :title="title"
       allow="clipboard-read; clipboard-write"
     />

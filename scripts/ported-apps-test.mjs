@@ -149,6 +149,135 @@ for (const app of APPS) {
   assert(del.status === 204, '删除探针文件（204）', String(del.status))
 }
 
+// ---------------------------------------------------------------- @node 直通
+
+/**
+ * 文件管理器双击文件 → 移植应用直接读写**文件区里那一份**。
+ *
+ * 通道是 `@node/<文件id>/<名字>`（见 routes/app-storage.ts）。这一段专测它，
+ * 因为它是本轮唯一"应用能碰到用户真实文件"的入口，出错的后果不是界面难看，
+ * 而是**改错别人的文件**或**改坏了却显示保存成功**。
+ */
+console.log('\n【@node 直通（文件区里的真实文件）】')
+{
+  const { createHash } = await import('node:crypto')
+  const bytes = Buffer.from(`NODE-BRIDGE-${SUFFIX}-original`)
+  const sha = createHash('sha256').update(bytes).digest('hex')
+
+  // 1. 在自己空间的根目录放一份文件
+  const init = await me('/api/uploads', 'POST', {
+    parentId: null,
+    name: `桥接-${SUFFIX}.txt`,
+    size: bytes.byteLength,
+    sha256: sha,
+    space: 'private',
+  })
+  assert(init.status === 200, '开启上传会话', String(init.status))
+  const uploadId = init.body?.uploadId
+  if (!uploadId) throw new Error(`上传会话没拿到：${JSON.stringify(init.body)}`)
+  await me(`/api/uploads/${uploadId}/chunk?offset=0`, 'PUT', bytes)
+  const done = await me(`/api/uploads/${uploadId}/complete`, 'POST', {})
+  const nodeId = done.body?.nodeId
+  assert(!!nodeId, '文件落盘并拿到 node id', nodeId ?? JSON.stringify(done.body))
+  if (!nodeId) throw new Error('没有 node id，后面的断言都无从谈起')
+
+  const nodeName = `桥接-${SUFFIX}.txt`
+  const rel = `@node/${nodeId}/${nodeName}`
+
+  // 2. 未登录一律拒绝：这是"能碰到用户文件"的入口，不能有匿名读
+  {
+    const anon = await fetch(`${BASE}/api/documents/blob/${rel}`)
+    assert(anon.status === 401, '未登录读 @node 返回 401', String(anon.status))
+  }
+
+  // 3. 读回来必须**逐字节一致**（走的是内容寻址那份 blob）
+  {
+    const read = await me(`/api/documents/blob/${rel}`)
+    assert(read.status === 200, '应用能读到文件区里的文件', String(read.status))
+    assert(read.text.includes(`NODE-BRIDGE-${SUFFIX}-original`), '读到的内容正确')
+  }
+
+  // 4. stat 认得它（应用打开文件前会先 stat）
+  {
+    const st = await me(`/api/documents/stat?path=${encodeURIComponent(rel)}`)
+    assert(st.body?.name === nodeName, 'stat 返回文件名', st.body?.name ?? '(无)')
+    assert(st.body?.size === bytes.byteLength, 'stat 返回正确大小', String(st.body?.size))
+    assert(st.body?.isDir === false, 'stat 标记为文件')
+  }
+
+  // 5. 从应用里保存 → 原地改写同一个 node（id 不变、名字不变）
+  {
+    const next = Buffer.from(`NODE-BRIDGE-${SUFFIX}-edited`)
+    const put = await me(`/api/documents/blob/${rel}`, 'PUT', next)
+    assert(put.status === 200, '应用保存写回文件区', String(put.status))
+    assert(put.body?.path === rel, '返回的仍是同一个节点的路径', String(put.body?.path))
+
+    const again = await me(`/api/documents/blob/${rel}`)
+    assert(again.text.includes('edited'), '保存后读到的是新内容')
+
+    // 关键：**文件区里那一份也变了**，而不是复制出去改
+    const viaFiles = await me(`/api/files/${nodeId}/download`)
+    assert(viaFiles.text.includes('edited'), '文件管理器里看到的就是新内容')
+  }
+
+  // 6. 别人读不到（个人空间）
+  {
+    // 第二个账号要邀请码（第一个注册的人是 owner，之后一律持码，见 auth/register）。
+    // 用当前这个 owner 发一张一次性邀请，注册一个"旁人"。
+    const invite = await me('/api/admin/invites', 'POST', { role: 'member', maxUses: 1 })
+    const code = invite.body?.code
+    assert(!!code, '管理员能发邀请码', code ?? JSON.stringify(invite.body))
+
+    const bob = makeClient()
+    const reg = await bob('/api/auth/register', 'POST', {
+      username: `portedbob${SUFFIX}`,
+      displayName: '旁人',
+      password: 'ported-bob-2026',
+      inviteCode: code,
+    })
+    assert(reg.status === 200, '第二个账号注册成功', `${reg.status} ${JSON.stringify(reg.body)}`)
+    const peek = await bob(`/api/documents/blob/${rel}`)
+    assert(
+      peek.status === 403 || peek.status === 404,
+      '别人的个人文件读不到（403/404）',
+      String(peek.status),
+    )
+    const sneak = await bob(`/api/documents/blob/${rel}`, 'PUT', Buffer.from('hacked'))
+    assert(
+      sneak.status === 403 || sneak.status === 404,
+      '别人的个人文件改不了（403/404）',
+      String(sneak.status),
+    )
+  }
+
+  // 7. 路径穿越：`@node` 不是"免检通道"，`..` 一律拒。
+  //
+  // 用 `?path=` 而不是路径段：WHATWG URL 解析会**先把 `..`（含 `%2e%2e`）
+  // 规范化掉**，所以从路径段根本送不到服务端 —— 但查询串的值不会被规范化，
+  // 那才是真正能到达 safeRel 的形状，也是唯一值得测的形状。
+  {
+    const cases = [
+      ['@node/../x.txt', '裸的 ../'],
+      ['@node/%2e%2e/x.txt', '编码过的 ../'],
+      ['/etc/passwd', '绝对路径'],
+    ]
+    for (const [path, label] of cases) {
+      const res = await me(`/api/documents/stat?path=${encodeURIComponent(path)}`)
+      assert(res.status === 400, `拒绝${label}（400）`, String(res.status))
+    }
+    const empty = await me('/api/documents/blob/@node//x.txt')
+    assert(empty.status === 400, '拒绝空段（400）', String(empty.status))
+  }
+
+  // 8. 应用里删掉 = 文件区里那份也没了
+  {
+    const del = await me(`/api/documents/blob/${rel}`, 'DELETE')
+    assert(del.status === 204, '应用删除返回 204', String(del.status))
+    const gone = await me(`/api/files/${nodeId}/download`)
+    assert(gone.status === 404, '文件区里那份确实没了', String(gone.status))
+  }
+}
+
 // ---------------------------------------------------------------- 汇总
 
 console.log(

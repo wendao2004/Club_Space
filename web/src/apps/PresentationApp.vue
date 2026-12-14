@@ -5,8 +5,17 @@
  * 移植自 HeyPuter/everything 的 presentation（AGPL-3.0-only，见
  * apps/presentation/LICENSE）。数据存 `data/presentation/<userId>/`，
  * 走同源 /api/presentation。
+ *
+ * 支持 `?file=` 投递（上游的 `onLaunchedWithItems`），所以以后把 .pptx 也接到
+ * 它上面时不需要再动这里。
  */
+import { computed } from 'vue'
 import PortedAppFrame from '@/components/PortedAppFrame.vue'
+import type { WindowInstance } from '@/stores/windows'
+
+const props = defineProps<{ win: WindowInstance }>()
+
+const file = computed(() => String((props.win.args?.file as string | undefined) ?? ''))
 </script>
 
 <template>
@@ -15,5 +24,6 @@ import PortedAppFrame from '@/components/PortedAppFrame.vue'
     title="演示"
     icon="slide"
     build-cmd="pnpm -F @wl/presentation build"
+    :file="file"
   />
 </template>

@@ -648,9 +648,11 @@ function canPreview(entry: FileEntry): boolean {
 function openEntry(entry: FileEntry): void {
   if (entry.kind === 'folder') {
     enter(entry)
-  } else if (editableKind(entry.mime)) {
+  } else if (editableKind(entry.mime) || entry.mime === 'application/pdf') {
     // 表格 / 文档双击直接进编辑器 —— 双击一个 .xlsx 的人想的是"改它"，
     // 不是"看它"。要只看不改的话，右键菜单里的「预览」还在。
+    // PDF 也归到这里：批注、填表、签名都是"打开就要能改"的动作，
+    // 而预览窗口只能翻页。
     openEditor(entry)
   } else if (canPreview(entry)) {
     openPreview(entry)
@@ -659,24 +661,35 @@ function openEntry(entry: FileEntry): void {
   }
 }
 
+/** 移植应用的存储路径：`@node/<文件id>/<名字>`，直通文件区里那一份真实文件。 */
+function portedPath(entry: FileEntry): string {
+  return `@node/${entry.id}/${entry.name}`
+}
+
 /**
- * 在线编辑 = 打开对应的编辑器窗口。
+ * 在线编辑 = 打开对应的**移植应用**窗口。
  *
- * 每种类型一个窗口、每个文件一个实例：可以同时开两张表格对比着改，
- * 和桌面应用的行为一致。
+ * 以前这里是项目自带的 sheet-editor / doc-editor（纯 Vue，读写一份副本）。
+ * 现在改成移植来的完整应用：把文件区的节点 id 编成 `@node/<id>/<名字>`
+ * 交给 iframe，垫片再通过上游的桌面投递契约让它直接打开那一份文件 ——
+ * 保存走 `replaceNodeContent`，原地改写同一个节点，文件管理器里立刻是新内容。
+ *
+ * 每个文件一个窗口实例：可以同时开两份对照着改，和桌面应用的行为一致。
  */
 function openEditor(entry: FileEntry): void {
   const kind = editableKind(entry.mime)
-  if (!kind) return
+  const isPdf = entry.mime === 'application/pdf'
+  if (!kind && !isPdf) return
   const sheet = kind === 'sheet'
+  const appId = isPdf ? 'pdf' : sheet ? 'spreadsheet-ported' : 'documents'
   windows.open({
-    appId: sheet ? 'sheet-editor' : 'doc-editor',
+    appId,
     title: entry.name,
-    args: { node: entry },
-    w: sheet ? 1100 : 1000,
-    h: sheet ? 660 : 700,
-    minW: sheet ? 560 : 520,
-    minH: 380,
+    args: { node: entry, file: portedPath(entry) },
+    w: isPdf ? 1240 : sheet ? 1280 : 1180,
+    h: isPdf ? 800 : sheet ? 820 : 760,
+    minW: 720,
+    minH: 480,
     force: true,
   })
 }
@@ -761,7 +774,7 @@ function entryContextMenu(event: MouseEvent, entry: FileEntry): void {
     if (entry.kind === 'folder') {
       items.push({ label: '打开', icon: 'folder-open', action: () => enter(entry) })
     } else {
-      if (editableKind(entry.mime)) {
+      if (editableKind(entry.mime) || entry.mime === 'application/pdf') {
         items.push({ label: '编辑', icon: 'text', action: () => openEditor(entry) })
       }
       if (canPreview(entry)) {

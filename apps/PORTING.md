@@ -150,3 +150,54 @@ diff -ru --exclude=node_modules /tmp/up/src/<app>/src apps/<app>/src
 
 真正需要保住的是 `src/` 之外的三处：`index.html` 的脚本引用、
 `vite.config.js` 的产物路径、`package.json` 的依赖裁剪。
+
+## 七、文件直达（`@node` 直通）与汉化层
+
+这两块是"把移植应用当成主力应用用"时补的，都不改上游 JS。
+
+### 7.1 `@node/<文件id>/<名字>`：应用直接读写文件区里的那份文件
+
+文件管理器双击 `.docx` / `.xlsx` / `.pdf` 时，**不再**复制一份进应用目录，而是
+把文件区节点的 id 编成 `@node/<id>/<名字>` 通过 `?file=` 交给应用：
+
+```
+文件管理器 openEditor()  →  args.file = "@node/n_xxx/报告.docx"
+  → PortedAppFrame 把 ?file= 拼到 iframe 地址
+  → 垫片 /club/puter-club.js 读 ?file=，先 stat 拿到 FSItem
+  → 调上游注册的 ui.onItemsOpened / ui.onLaunchedWithItems
+  → 应用按 path 打开；保存时 fs.write(同一 path)
+  → 服务端 routes/app-storage.ts 认出 @node 前缀
+  → 读 openNodeStream / 写 replaceNodeContent（原地改写，id 名字位置权限都不变）
+```
+
+为什么不是"复制一份再打开"：那样文件区里那份**再也不是被编辑的那份**，用户
+改完保存后文件管理器里看到的还是老内容 —— 除非再同步回去，而"什么时候同步、
+冲突怎么办"会变成第二个协作问题。直通之后只有一个真相。
+
+代价与边界：应用内的"删除"会**真的删掉**文件区里那个 node（否则两边各说各话）；
+个人空间里的文件别人读写一律 403；`..`、绝对路径、空段在 `safeRel` 就拒掉。
+
+### 7.2 `/club/zh-cn.js`：运行期汉化
+
+上游除 spreadsheet 外都没有 i18n（英文写死在代码里，documents ≈3100 条、
+pdf ≈1170 条、演示 ≈1600 条、白板 ≈5900 条、笔记 ≈290 条）。所以汉化做成
+**宿主侧一份运行期替换器**：
+
+```html
+<script src="/club/zh-cn.js" data-app="documents" defer></script>
+```
+
+- 表格**不用**它：上游自带官方简中（`src/locales/zh-Hans`），宿主只在地址上
+  加 `?lang=zh-Hans`，质量最高。
+- 只翻译**完全匹配**词表的文本；不匹配就保持英文（上游改文案时最多漏一条）。
+- 三条红线：跳过 `contenteditable` / `input` / `canvas` / `svg` / `role=grid|
+  textbox` / `td` / `th`；只改可见文本与 `title`/`placeholder`/`aria-label`
+  这类说明性属性，从不改 `value`；不碰 `script`/`style`/`pre`/`code`。
+- 词表按"核心界面优先"组织：菜单、工具栏、按钮、对话框、空状态。想扩就加行。
+
+## 八、原应用去哪了
+
+`sheet-editor`（表格编辑）与 `doc-editor`（文档编辑）的**入口已移除**：
+`.xlsx` / `.docx` / `.pdf` 双击一律走移植应用。两个组件与 `lib/xlsx`、
+`lib/docx` 仍在仓库里 —— 文件管理器「新建表格/新建文档」还要用它们生成空白
+文件，要回退也不用翻 git。

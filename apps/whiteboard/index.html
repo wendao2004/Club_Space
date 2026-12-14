@@ -73,6 +73,8 @@
       垫片必须在 main.js 之前：storage.js 在模块求值时就可能读 globalThis.puter。
     -->
     <script src="/club/puter-club.js" data-app="whiteboard"></script>
+    <!-- 宿主提供的界面汉化层（运行期替换可见文本，见 web/public/club/zh-cn.js）。 -->
+    <script src="/club/zh-cn.js" data-app="whiteboard" defer></script>
   </head>
   <body>
     <div id="app">

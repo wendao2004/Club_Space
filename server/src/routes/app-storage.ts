@@ -42,8 +42,19 @@ import type { Dirent } from 'node:fs'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
+import { roleAtLeast } from '../auth.ts'
 import { DATA_DIR } from '../config.ts'
-import { HttpError } from '../files.ts'
+import {
+  HttpError,
+  assertDiskSpace,
+  canRead,
+  canWrite,
+  deleteNode,
+  getNode,
+  openNodeStream,
+  renameNode,
+  replaceNodeContent,
+} from '../files.ts'
 import { requireUser } from './auth-guard.ts'
 
 /** 单个文件上限。与全局 octet-stream 解析器的 32MB 对齐。 */
@@ -163,6 +174,41 @@ function queryPath(req: FastifyRequest): string {
 const wildcard = (req: FastifyRequest): string => safeRel((req.params as { '*'?: string })['*'])
 
 /**
+ * 虚拟前缀：`@node/<文件id>/<名字>` **直通用户文件区的真实文件**。
+ *
+ * 为什么需要它：文件管理器里双击一份 `报告.docx` 时，用户心里那是**同一个文件**，
+ * 不是"导出一份进编辑器"。而移植应用的存储层只认相对路径（`Documents/报告.docx`
+ * 落在 `data/documents/<userId>/` 下），那棵树和文件区（内容寻址 + nodes 表 +
+ * 权限 + 分享）是两套东西。
+ *
+ * 两条路都能让"双击能打开"，但代价不同：
+ *
+ *  - 复制一份进应用目录再打开：文件区里那份**再也不是被编辑的那份**，
+ *    用户改完保存，文件管理器里看到的还是老内容 —— 除非再同步回去，而同步
+ *    什么时候做、冲突怎么办，会变成第二个协作问题。
+ *  - 用 id 直通（这里选的）：应用读写的就是那个 node 本身，保存走
+ *    `replaceNodeContent`（原地改写、内容寻址、旧 blob 引用计数归零），
+ *    文件管理器里立刻是新内容，名字、位置、权限、分享全都不变。
+ *
+ * 路径里带名字只是为了 `fs.stat` 有东西可显示 —— **解析只认 id**，
+ * 名字改了也不会失联（这正是 Puter 用 uid 而不用路径的原因）。
+ */
+const NODE_PREFIX = '@node/'
+
+/** 把 `@node/<id>/<名字>` 拆成 id 与剩余部分；不是这种路径就返回 null。 */
+function asNodePath(rel: string): { id: string; rest: string } | null {
+  if (!rel.startsWith(NODE_PREFIX)) return null
+  const tail = rel.slice(NODE_PREFIX.length)
+  const slash = tail.indexOf('/')
+  const id = slash === -1 ? tail : tail.slice(0, slash)
+  if (!id) throw new HttpError(400, '文件标识缺失')
+  return { id, rest: slash === -1 ? '' : tail.slice(slash + 1) }
+}
+
+/** 直通路径的规范写法。用节点**当前**的名字，改名后客户端能跟着走。 */
+const nodeRel = (id: string, name: string): string => `${NODE_PREFIX}${id}/${name}`
+
+/**
  * 给一个应用挂上一整套存储接口。
  *
  * @param name 应用名，同时是 URL 前缀与 `data/` 下的目录名。
@@ -184,6 +230,25 @@ export function registerAppStorage(app: FastifyInstance, name: string): void {
   app.get(`${base}/blob/*`, async (req, reply) => {
     const user = requireUser(req)
     const rel = wildcard(req)
+
+    // 直通用户文件区的真实文件（见 NODE_PREFIX 的说明）。
+    const viaNode = asNodePath(rel)
+    if (viaNode) {
+      const node = getNode(viaNode.id)
+      if (!node || node.deleted_at || node.kind !== 'file') {
+        return reply.code(404).send({ error: '文件不存在' })
+      }
+      if (!canRead(node, user.id, roleAtLeast(user.role, 'admin'))) {
+        throw new HttpError(403, '没有读取这个文件的权限')
+      }
+      return reply
+        .header('content-type', 'application/octet-stream')
+        .header('x-modified', String(node.updated_at))
+        .header('x-size', String(node.size))
+        .header('cache-control', 'no-store')
+        .send(openNodeStream(node))
+    }
+
     const abs = userPath(FILES, user.id, rel)
     let info: Awaited<ReturnType<typeof stat>>
     try {
@@ -217,10 +282,32 @@ export function registerAppStorage(app: FastifyInstance, name: string): void {
   app.put(`${base}/blob/*`, { bodyLimit: MAX_FILE_BYTES }, async (req, reply) => {
     const user = requireUser(req)
     const rel = wildcard(req)
-    const abs = userPath(FILES, user.id, rel)
     const body = req.body
     if (!Buffer.isBuffer(body)) throw new HttpError(415, '请以 application/octet-stream 提交内容')
     if (body.byteLength > MAX_FILE_BYTES) throw new HttpError(413, '单个文件超过 32MB')
+
+    // 保存回用户文件区：同一个 node 原地改写（id / 名字 / 位置 / 权限都不变），
+    // 所以文件管理器里立刻能看到新内容。`?dedupe` 与 `?overwrite` 在这里无意义：
+    // 目标已经由 id 指定，不存在"撞名"这回事。
+    const viaNode = asNodePath(rel)
+    if (viaNode) {
+      const node = getNode(viaNode.id)
+      if (!node || node.deleted_at || node.kind !== 'file') {
+        return reply.code(404).send({ error: '文件不存在' })
+      }
+      if (!canWrite(node, user.id, roleAtLeast(user.role, 'admin'))) {
+        throw new HttpError(403, '只能修改自己上传的内容')
+      }
+      // 与上传/编辑保存同一道守卫：写完盘上必须还留有余量。
+      await assertDiskSpace(body.byteLength)
+      const { node: updated } = await replaceNodeContent(node, body)
+      return item(nodeRel(updated.id, updated.name), {
+        size: updated.size,
+        mtimeMs: updated.updated_at,
+      }, false)
+    }
+
+    const abs = userPath(FILES, user.id, rel)
 
     const q = req.query as { dedupe?: string; overwrite?: string } | undefined
     if (q?.dedupe === '1') {
@@ -255,7 +342,23 @@ export function registerAppStorage(app: FastifyInstance, name: string): void {
   /** 删文件或整个目录。不存在也算成功（客户端的两处 remove 都是幂等的）。 */
   app.delete(`${base}/blob/*`, async (req, reply) => {
     const user = requireUser(req)
-    const abs = userPath(FILES, user.id, wildcard(req))
+    const rel = wildcard(req)
+
+    // 在应用里删掉一份从文件管理器打开的文件 = 删掉文件区里那份。
+    // 这不只是"顺手"：不这么做的话应用会以为自己删成功了，而文件管理器里
+    // 那份还在，两边从此各说各话。
+    const viaNode = asNodePath(rel)
+    if (viaNode) {
+      const node = getNode(viaNode.id)
+      if (!node || node.deleted_at) return reply.code(204).send()
+      if (!canWrite(node, user.id, roleAtLeast(user.role, 'admin'))) {
+        throw new HttpError(403, '只能删除自己上传的文件')
+      }
+      await deleteNode(node.id)
+      return reply.code(204).send()
+    }
+
+    const abs = userPath(FILES, user.id, rel)
     await rm(abs, { recursive: true, force: true })
     return reply.code(204).send()
   })
@@ -283,6 +386,23 @@ export function registerAppStorage(app: FastifyInstance, name: string): void {
       throw new HttpError(400, '文件名不合法')
     }
     const fromRel = safeRel(body.from)
+
+    // 直通路径下的改名 = 改文件区里那个 node 的名字（同目录、不覆盖，
+    // 由 renameNode 自己判重名并抛 409）。
+    const viaNode = asNodePath(fromRel)
+    if (viaNode) {
+      const node = getNode(viaNode.id)
+      if (!node || node.deleted_at) return reply.code(404).send({ error: '文件不存在' })
+      if (!canWrite(node, user.id, roleAtLeast(user.role, 'admin'))) {
+        throw new HttpError(403, '只能修改自己上传的文件')
+      }
+      const updated = renameNode(node.id, body.name)
+      return item(nodeRel(updated.id, updated.name), {
+        size: updated.size,
+        mtimeMs: updated.updated_at,
+      }, updated.kind !== 'file')
+    }
+
     const from = userPath(FILES, user.id, fromRel)
     const toRel = fromRel.slice(0, fromRel.length - basename(fromRel).length) + body.name
     const to = userPath(FILES, user.id, toRel)
@@ -337,6 +457,20 @@ export function registerAppStorage(app: FastifyInstance, name: string): void {
   app.get(`${base}/stat`, async (req, reply) => {
     const user = requireUser(req)
     const rel = queryPath(req)
+
+    const viaNode = asNodePath(rel)
+    if (viaNode) {
+      const node = getNode(viaNode.id)
+      if (!node || node.deleted_at) return reply.code(404).send({ error: '文件不存在' })
+      if (!canRead(node, user.id, roleAtLeast(user.role, 'admin'))) {
+        throw new HttpError(403, '没有读取这个文件的权限')
+      }
+      return item(nodeRel(node.id, node.name), {
+        size: node.size,
+        mtimeMs: node.updated_at,
+      }, node.kind !== 'file')
+    }
+
     const abs = userPath(FILES, user.id, rel)
     try {
       const info = await stat(abs)

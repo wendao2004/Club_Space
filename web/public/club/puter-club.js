@@ -106,8 +106,49 @@
     isDir: !!it.isDir,
   });
 
-  /* ---------------------------------------------------------------- 会话 */
+  /* ---------------------------------------------------------------- 投递文件 */
 
+  /**
+   * 宿主用 `?file=<应用内相对路径>` 告诉应用"打开这个文件"，可重复。
+   *
+   * 走的是上游本来就有的桌面投递契约（`ui.onItemsOpened` / `ui.onLaunchedWithItems`），
+   * 所以**应用侧一行都不用改**：它注册回调，我们把 FSItem 喂进去，它自己
+   * 打开标签页 / 进编辑视图。
+   *
+   * 两个时序细节：
+   *   - 回调是在 `main.js` 里注册的，而本脚本先于它执行，所以先记下路径，
+   *     等有人注册再投递（只投一次）；
+   *   - 投递推迟一个宏任务，让注册方把 `booted` 之类的状态先摆好 ——
+   *     上游对"还没 boot 就收到文件"有兜底（记成 launchedPath），但没必要
+   *     每次都走那条兜底路径。
+   */
+  const LAUNCH_PATHS = new URLSearchParams(location.search).getAll('file').filter(Boolean);
+  let launchHandler = null;
+  let launchDelivered = false;
+
+  async function deliverLaunch() {
+    if (launchDelivered || !launchHandler || !LAUNCH_PATHS.length) return;
+    launchDelivered = true;
+    const items = [];
+    for (const p of LAUNCH_PATHS) {
+      try {
+        const res = await call(`${API}/stat?path=${encodeURIComponent(norm(p))}`);
+        items.push(fsItem(await res.json()));
+      } catch {
+        // 文件不存在（被删了、或者宿主给了个过期 id）：当作没投递，
+        // 应用照常进首页。比弹一个"打不开"更不容易让人卡住。
+      }
+    }
+    if (items.length) launchHandler(items);
+  }
+
+  function subscribeLaunch(handler) {
+    if (typeof handler !== 'function') return;
+    launchHandler = handler;
+    setTimeout(deliverLaunch, 0);
+  }
+
+  /* ---------------------------------------------------------------- 会话 */
   let sessionPromise = null;
   function session() {
     sessionPromise ||= fetch('/api/bootstrap', {
@@ -258,13 +299,12 @@
       },
       /** 关闭按钮：iframe 里没有桌面回调，交给宿主（用户点窗口的 ×）。 */
       onWindowClose() {},
-      onLaunchedWithItems() {},
-      /**
-       * 桌面把文件拖到图标上打开时，Puter 会调这个。宿主没有这条通路
-       * （文件是双击后由 iframe 的地址带进去的），收下 handler 但不调用。
-       */
+      /** 桌面把文件拖到图标上打开时的投递入口，见上面的 deliverLaunch。 */
       onItemsOpened(handler) {
-        void handler;
+        subscribeLaunch(handler);
+      },
+      onLaunchedWithItems(handler) {
+        subscribeLaunch(handler);
       },
       showFeedbackDialog() {},
 

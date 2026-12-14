@@ -161,13 +161,20 @@ const capabilityTips: Record<string, string> = {
   ops: '管理员专用：给服务器做几件"事先写死"的维护操作，每次都要再验一次身份。',
   about: '就是你现在看的这一页：部署情况、证书、已知限制，都在这里说清楚。',
   recipe: '社团菜谱本：大家把拿手菜添进来，想吃什么搜一下就有；收藏跟着账号走，换电脑也还在。',
-  'sheet-editor': '在线改 Excel 表格，不用下载下来。',
-  'doc-editor': '在线改 Word 文档，不用下载下来。',
+  documents: '完整的 Word 排版：分页、样式、表格、页眉页脚、目录。双击 .docx 就是它。',
+  'spreadsheet-ported':
+    '完整的 Excel 工作簿：公式、格式、数据透视、切片器、图表。双击 .xlsx 就是它。',
+  pdf: '看 PDF、批注、填表单、签名；扫描件能离线 OCR。双击 .pdf 就是它。',
   preview: '文件点开先看一眼，不用真的下载。',
 }
 
-/** 这三个没有独立的桌面图标：它们是文件的打开方式，入口在文件管理器里。 */
-const OPENED_FROM_FILES = new Set(['sheet-editor', 'doc-editor', 'preview'])
+/**
+ * 只有预览窗口没有独立桌面图标 —— 它是"先看一眼"的临时视图。
+ *
+ * 排版类应用（documents / pdf / spreadsheet-ported）虽然也是文件的打开方式，
+ * 但它们同时是桌面上的应用（可以空着打开新建），所以不列在这里。
+ */
+const OPENED_FROM_FILES = new Set(['preview'])
 
 interface Capability {
   id: string

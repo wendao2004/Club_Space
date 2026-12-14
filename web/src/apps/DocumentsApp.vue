@@ -6,11 +6,18 @@
  * 由后端按 /documents/ 前缀托管）。它把上游对 Puter 云的依赖换成了同源的
  * /api/documents，所以 iframe 只要同源就自带登录态。
  *
- * 与项目里原有的「文档编辑」（doc-editor，纯 Vue + 轻量 docx 读写）并存：
- * 那个是双击 .docx 时的快速编辑，这个是完整排版（分页、样式、表格、页眉页脚、
- * 目录、邮件合并）。两者定位不同，不互相替代。
+ * **现在它是 .docx 的默认编辑器**：文件管理器双击一份文档，把
+ * `@node/<文件id>/<名字>` 通过 `?file=` 传进来，垫片再交给上游的桌面投递
+ * 契约 —— 应用读写的就是文件区里那份文件本身，保存后文件管理器里立刻是新内容。
+ * 原来那个轻量编辑器（doc-editor）的入口已移除，组件仍保留在仓库里可回退。
  */
+import { computed } from 'vue'
 import PortedAppFrame from '@/components/PortedAppFrame.vue'
+import type { WindowInstance } from '@/stores/windows'
+
+const props = defineProps<{ win: WindowInstance }>()
+
+const file = computed(() => String((props.win.args?.file as string | undefined) ?? ''))
 </script>
 
 <template>
@@ -19,5 +26,6 @@ import PortedAppFrame from '@/components/PortedAppFrame.vue'
     title="文档"
     icon="text"
     build-cmd="pnpm -F @wl/documents build"
+    :file="file"
   />
 </template>

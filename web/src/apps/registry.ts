@@ -327,32 +327,14 @@ export const APPS: AppDef[] = [
     minSize: { w: 560, h: 420 },
     component: () => import('@/apps/RecipeApp.vue'),
   },
-  {
-    // 在线表格编辑器：由文件管理器按需拉起（双击 .xlsx / 右键「编辑」）。
-    //
-    // 和预览窗口一样不进桌面、不进开始菜单 —— 它不是"一个应用"，
-    // 是某个文件的一个打开方式，没有"打开一个空的表格编辑器"这种操作
-    // （新建表格是文件管理器的事，它先生成文件再开这个窗口）。
-    id: 'sheet-editor',
-    name: '表格编辑',
-    icon: 'sheet',
-    description: '在线编辑 .xlsx 表格',
-    tint: '#1f8a51',
-    defaultSize: { w: 1100, h: 660 },
-    minSize: { w: 560, h: 380 },
-    component: () => import('@/apps/SheetEditorApp.vue'),
-  },
-  {
-    // 在线文档编辑器：由文件管理器按需拉起（双击 .docx / 右键「编辑」）。
-    id: 'doc-editor',
-    name: '文档编辑',
-    icon: 'doc',
-    description: '在线编辑 .docx 文档',
-    tint: '#2b6cd4',
-    defaultSize: { w: 1000, h: 700 },
-    minSize: { w: 520, h: 380 },
-    component: () => import('@/apps/DocEditorApp.vue'),
-  },
+  // 这里原本是项目自带的「表格编辑」（sheet-editor）与「文档编辑」（doc-editor）：
+  // 纯 Vue + 内存里读写一份副本，把整个文件重新生成一遍再传回去。
+  //
+  // 现在这两个入口已经**移除**，.xlsx / .docx / .pdf 双击改为打开移植来的完整
+  // 应用（spreadsheet-ported / documents / pdf），它们直接读写文件区里的那份
+  // 文件本身（见 FileManagerApp 的 openEditor 与 routes/app-storage.ts 的
+  // `@node` 直通）。组件与 lib/xlsx、lib/docx 仍保留在仓库里：文件管理器「新建
+  // 表格 / 新建文档」还要用它们生成空白文件，需要回退时也不用翻 git。
   {
     // 数据表：移植自 HeyPuter/everything 的 records（MIT）。本体是独立构建的
     // 静态产物，按 /records/ 托管，组件只负责把它放进一个同源 iframe。
