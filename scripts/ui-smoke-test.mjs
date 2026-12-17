@@ -4406,6 +4406,99 @@ async function main() {
       return true
     })()`)
     await sleep(500)
+
+    // ---- 歌单：新建 → 点开 → 实时收到别人加的曲目 → 删除 ----
+    //
+    // 这是"在线搜索后加入歌单"的落点：歌单在侧栏常驻、成员共建、点进去能看到曲目。
+    // 把新建与删除走真实界面，曲目由另一个进程（API）加进来，顺带验证 SSE 刷新。
+    console.log('\n【听歌房 · 歌单】')
+    await evaluate(`(() => {
+      document.querySelector('.music-app .side-add')?.click()
+      return true
+    })()`)
+    await sleep(300)
+    const hasDialog = await evaluate(`String(!!document.querySelector('.music-app .pl-dialog'))`)
+    assert(hasDialog === 'true', '点侧栏「+」弹出新建歌单弹层')
+    // 输入与点击分成两次 evaluate：中间隔一次事件循环，让 Vue 把
+    // 「按钮可点」的响应式更新刷到 DOM（真人打字时天然会发生）。
+    await evaluate(`(() => {
+      const input = document.querySelector('.music-app .pl-dialog input')
+      if (!input) return false
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '界面歌单')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      return true
+    })()`)
+    await sleep(150)
+    await evaluate(`(() => {
+      document.querySelector('.music-app .pl-dialog button[type="submit"]')?.click()
+      return true
+    })()`)
+    await sleep(1200)
+    const createdPl = JSON.parse(
+      await evaluate(`JSON.stringify({
+        inSide: [...document.querySelectorAll('.music-app .side-playlist')].some((b) => b.textContent.includes('界面歌单')),
+        title: document.querySelector('.music-app .pl-name')?.textContent?.trim() ?? '',
+        emptyText: document.querySelector('.music-app .pl-list .empty')?.textContent ?? '',
+      })`),
+    )
+    assert(createdPl.inSide === true, '新建的歌单立刻出现在侧栏')
+    assert(createdPl.title === '界面歌单', '创建后直接打开歌单详情', String(createdPl.title))
+    assert((createdPl.emptyText ?? '').includes('加入歌单'), '空歌单有引导文案')
+
+    const plList = await apiAs(sessionCookie, '/api/music/playlists')
+    const uiPl = Array.isArray(plList.body?.playlists)
+      ? plList.body.playlists.find((p) => p.name === '界面歌单')
+      : null
+    if (uiPl) {
+      await apiAs(sessionCookie, `/api/music/playlists/${uiPl.id}/items`, {
+        method: 'POST',
+        json: {
+          onlineId: 'bi:BV1xx411c7mD',
+          title: '界面测试曲目',
+          artist: '测试UP',
+          durationMs: 180000,
+        },
+      })
+      await sleep(1200)
+      const rowState = JSON.parse(
+        await evaluate(`JSON.stringify({
+          rows: [...document.querySelectorAll('.music-app .pl-row')].map((r) => r.textContent.replace(/\\s+/g, ' ')),
+          playAll: [...document.querySelectorAll('.music-app .pl-actions button')].some((b) => b.textContent.includes('播放全部')),
+        })`),
+      )
+      assert(
+        rowState.rows.some((r) => r.includes('界面测试曲目')),
+        '别人往歌单加的歌通过 SSE 实时出现在打开的详情里',
+        JSON.stringify(rowState.rows).slice(0, 100),
+      )
+      assert(rowState.playAll === true, '歌单详情有「播放全部」按钮')
+
+      await evaluate(`(() => {
+        [...document.querySelectorAll('.music-app .pl-actions button')]
+          .find((b) => b.textContent.includes('删除歌单'))?.click()
+        return true
+      })()`)
+      await sleep(300)
+      const hasConfirm = await evaluate(`String(!!document.querySelector('.wl-confirm'))`)
+      assert(hasConfirm === 'true', '删除歌单先弹确认框')
+      await evaluate(`(() => {
+        document.querySelector('.wl-confirm .wl-btn--danger')?.click()
+        return true
+      })()`)
+      await sleep(1000)
+      const afterDelete = JSON.parse(
+        await evaluate(`JSON.stringify({
+          inSide: [...document.querySelectorAll('.music-app .side-playlist')].some((b) => b.textContent.includes('界面歌单')),
+          backToNow: !document.querySelector('.music-app .pl-name'),
+        })`),
+      )
+      assert(afterDelete.inSide === false, '删除后侧栏不再有该歌单')
+      assert(afterDelete.backToNow === true, '删除后回到「正在播放」视图')
+    } else {
+      bad('通过 API 找到刚建的歌单', JSON.stringify(plList.body).slice(0, 200))
+    }
+
     await evaluate(`(() => {
       [...document.querySelectorAll('.music-app button')].find((b) => b.textContent.trim() === '离开')?.click()
       return true

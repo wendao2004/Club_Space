@@ -1043,6 +1043,43 @@ function migrate(database: DatabaseSync): void {
            ON recipes(source_key) WHERE source_key IS NOT NULL;`,
       )
     },
+
+    // ---- v25: 听歌房在线歌单 ----
+    //
+    // 歌单是持久化的曲目集合，与"正在播的队列"分开：队列是今晚听什么、
+    // 歌单是以后还想听的。条目同样用不透明引用符 node_id（文件曲目 = nodes.id，
+    // 在线曲目 = bi:BV...），跟 music_queue / music_state 保持同一套契约。
+    //
+    // 全部 IF NOT EXISTS：db-migrate-test 会把版本倒回 20 再跑一遍，必须可重入。
+    (d) => {
+      d.exec(`
+        CREATE TABLE IF NOT EXISTS music_playlists (
+          id          TEXT PRIMARY KEY,
+          name        TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          created_by  TEXT NOT NULL REFERENCES users(id),
+          created_at  INTEGER NOT NULL,
+          updated_at  INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_music_playlists_updated ON music_playlists(updated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS music_playlist_items (
+          id          TEXT PRIMARY KEY,
+          playlist_id TEXT NOT NULL REFERENCES music_playlists(id) ON DELETE CASCADE,
+          node_id     TEXT NOT NULL,
+          source      TEXT NOT NULL DEFAULT 'online' CHECK (source IN ('file', 'online')),
+          title       TEXT NOT NULL,
+          artist      TEXT NOT NULL DEFAULT '',
+          album       TEXT NOT NULL DEFAULT '',
+          duration_ms INTEGER NOT NULL DEFAULT 0,
+          added_by    TEXT NOT NULL REFERENCES users(id),
+          added_at    INTEGER NOT NULL,
+          UNIQUE (playlist_id, node_id)
+        );
+        CREATE INDEX IF NOT EXISTS ix_music_playlist_items_playlist
+          ON music_playlist_items(playlist_id, added_at);
+      `)
+    },
   ]
 
   // 版本号必须在**拿到写锁之后**重读，锁外那一次只是"要不要进锁"的快速判断。

@@ -5,10 +5,11 @@
  * （HTMLAudioElement 不进 store —— 它是 DOM 资源，不是共享状态）。
  */
 import { defineStore } from 'pinia'
-import { api, ApiError, type MusicRoomView } from '@/api'
+import { api, ApiError, type MusicAddItemInput, type MusicPlaylistDetail, type MusicPlaylistSummary, type MusicRoomView } from '@/api'
 import { useRealtime, type RealtimeEventName } from '@/stores/realtime'
 
 const MUSIC = 'music' satisfies RealtimeEventName
+const MUSIC_PLAYLISTS = 'music-playlists' satisfies RealtimeEventName
 
 let offRealtime: Array<() => void> = []
 
@@ -36,6 +37,13 @@ interface State {
    * 回退到上一首歌（<audio> 跟着重建）。只应用最新一次的结果。
    */
   loadSeq: number
+  /** 全站可见的歌单列表。 */
+  playlists: MusicPlaylistSummary[]
+  playlistsLoading: boolean
+  /** 当前打开的歌单详情；null = 没打开任何歌单。 */
+  activePlaylist: MusicPlaylistDetail | null
+  activePlaylistId: string | null
+  playlistsSeq: number
 }
 
 export const useMusic = defineStore('music', {
@@ -47,6 +55,11 @@ export const useMusic = defineStore('music', {
     connected: false,
     desiredInRoom: false,
     loadSeq: 0,
+    playlists: [],
+    playlistsLoading: false,
+    activePlaylist: null,
+    activePlaylistId: null,
+    playlistsSeq: 0,
   }),
 
   actions: {
@@ -65,6 +78,10 @@ export const useMusic = defineStore('music', {
         }),
         rt.on(MUSIC, () => {
           void this.load()
+        }),
+        rt.on(MUSIC_PLAYLISTS, () => {
+          void this.loadPlaylists()
+          if (this.activePlaylistId) void this.openPlaylist(this.activePlaylistId)
         }),
         rt.onResync(() => {
           void this.load()
@@ -132,6 +149,115 @@ export const useMusic = defineStore('music', {
         this.error = messageOf(err, '排播失败')
         return false
       }
+    },
+
+    async enqueueOnline(onlineId: string, title: string): Promise<boolean> {
+      try {
+        this.room = await api.music.enqueueOnline(onlineId, title)
+        this.error = null
+        return true
+      } catch (err) {
+        this.error = messageOf(err, '排播失败')
+        return false
+      }
+    },
+
+    // ---------------------------------------------------------------- 歌单
+
+    async loadPlaylists(): Promise<void> {
+      this.playlistsLoading = true
+      try {
+        const { playlists } = await api.music.playlists()
+        this.playlists = playlists
+      } catch (err) {
+        this.error = messageOf(err, '加载歌单失败')
+      } finally {
+        this.playlistsLoading = false
+      }
+    },
+
+    async openPlaylist(id: string): Promise<MusicPlaylistDetail | null> {
+      if (this.activePlaylistId !== id) {
+        this.activePlaylist = null
+        this.activePlaylistId = id
+      }
+      const seq = ++this.playlistsSeq
+      try {
+        const { playlist } = await api.music.playlist(id)
+        if (seq !== this.playlistsSeq || this.activePlaylistId !== id) return playlist
+        this.activePlaylist = playlist
+        this.upsertPlaylistSummary(playlist)
+        return playlist
+      } catch (err) {
+        if (seq === this.playlistsSeq && this.activePlaylistId === id) {
+          if (err instanceof ApiError && err.status === 404) {
+            this.activePlaylist = null
+            this.activePlaylistId = null
+          }
+          this.error = messageOf(err, '加载歌单失败')
+        }
+        return null
+      }
+    },
+
+    closePlaylist(): void {
+      this.playlistsSeq++
+      this.activePlaylist = null
+      this.activePlaylistId = null
+    },
+
+    upsertPlaylistSummary(detail: MusicPlaylistDetail): void {
+      const summary = toSummary(detail)
+      const idx = this.playlists.findIndex((p) => p.id === detail.id)
+      if (idx >= 0) this.playlists[idx] = summary
+      else this.playlists.unshift(summary)
+    },
+
+    async createPlaylist(name: string, description = ''): Promise<MusicPlaylistDetail> {
+      const { playlist } = await api.music.createPlaylist({ name, description })
+      this.upsertPlaylistSummary(playlist)
+      return playlist
+    },
+
+    async updatePlaylist(
+      id: string,
+      patch: { name?: string; description?: string },
+    ): Promise<MusicPlaylistDetail> {
+      const { playlist } = await api.music.updatePlaylist(id, patch)
+      if (this.activePlaylist?.id === id) this.activePlaylist = playlist
+      this.upsertPlaylistSummary(playlist)
+      return playlist
+    },
+
+    async removePlaylist(id: string): Promise<void> {
+      await api.music.removePlaylist(id)
+      this.playlists = this.playlists.filter((p) => p.id !== id)
+      if (this.activePlaylistId === id) this.closePlaylist()
+    },
+
+    async addPlaylistItem(
+      id: string,
+      input: MusicAddItemInput,
+    ): Promise<{ playlist: MusicPlaylistDetail; added: boolean }> {
+      const result = await api.music.addPlaylistItem(id, input)
+      if (this.activePlaylistId === id) this.activePlaylist = result.playlist
+      this.upsertPlaylistSummary(result.playlist)
+      return result
+    },
+
+    async removePlaylistItem(id: string, itemId: string): Promise<MusicPlaylistDetail> {
+      const { playlist } = await api.music.removePlaylistItem(id, itemId)
+      if (this.activePlaylistId === id) this.activePlaylist = playlist
+      this.upsertPlaylistSummary(playlist)
+      return playlist
+    },
+
+    /** 整单排进队列；返回实际加入/跳过的数量。 */
+    async enqueuePlaylist(id: string): Promise<{ added: number; skipped: number }> {
+      const result = await api.music.enqueuePlaylist(id)
+      this.room = result.room
+      this.error = null
+      return { added: result.added, skipped: result.skipped }
     },
 
     async removeQueued(itemId: string): Promise<void> {
@@ -247,4 +373,17 @@ function messageOf(err: unknown, fallback: string): string {
   if (err instanceof ApiError) return err.message
   if (err instanceof Error) return err.message
   return fallback
+}
+
+function toSummary(detail: MusicPlaylistDetail): MusicPlaylistSummary {
+  return {
+    id: detail.id,
+    name: detail.name,
+    description: detail.description,
+    creatorId: detail.creatorId,
+    creatorName: detail.creatorName,
+    itemCount: detail.itemCount,
+    createdAt: detail.createdAt,
+    updatedAt: detail.updatedAt,
+  }
 }

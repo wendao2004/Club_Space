@@ -150,6 +150,13 @@ async function main() {
       '灶边内置菜谱的列已加（v24 的内容真的执行了）',
       recipeCols.join(', '),
     )
+
+    // v25：听歌房歌单表
+    assert(
+      tables.includes('music_playlists') && tables.includes('music_playlist_items'),
+      '听歌房歌单表已建（v25 的内容真的执行了）',
+      tables.join(', '),
+    )
   } finally {
     db.close()
   }

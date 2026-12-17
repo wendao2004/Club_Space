@@ -286,7 +286,7 @@ export function musicRoomView(viewerId = ''): MusicRoomView {
       })()
     : null
 
-  const queue = (getDb().prepare(`${QUEUE_SELECT} ORDER BY q.added_at ASC`).all() as unknown as RawQueueRow[]).map(
+  const queue = (getDb().prepare(`${QUEUE_SELECT} ORDER BY q.added_at ASC, q.rowid ASC`).all() as unknown as RawQueueRow[]).map(
     rawToQueueItem,
   )
   const members = (
@@ -316,7 +316,7 @@ function startNext(): void {
   }
 
   const head = db
-    .prepare(`${QUEUE_SELECT} ORDER BY q.added_at ASC LIMIT 1`)
+    .prepare(`${QUEUE_SELECT} ORDER BY q.added_at ASC, q.rowid ASC LIMIT 1`)
     .get() as unknown as RawQueueRow | undefined
 
   const token = ((db.prepare('SELECT played_token FROM music_state WHERE id = 1').get() as
@@ -362,7 +362,7 @@ function prewarmRoomQueue(): void {
     | undefined
   if (state?.source === 'online') refs.add(state.node_id)
   const head = db
-    .prepare("SELECT node_id FROM music_queue WHERE source = 'online' ORDER BY added_at ASC LIMIT 1")
+    .prepare("SELECT node_id FROM music_queue WHERE source = 'online' ORDER BY added_at ASC, rowid ASC LIMIT 1")
     .get() as { node_id: string } | undefined
   if (head) refs.add(head.node_id)
   for (const ref of refs) {
@@ -525,6 +525,77 @@ export function enqueueOnlineTrack(ref: string, title: string, userId: string): 
     )
     .run(newId('mq'), `bi:${bvid}`, 'online', onlineTitle, userId, now())
   return afterEnqueue(userId)
+}
+
+/** 歌单「播放全部」送进来的候选项（已经由歌单层归一化，这里再做一次入队校验）。 */
+export interface QueueCandidate {
+  source: MusicTrackSource
+  nodeId: string
+  title: string
+}
+
+/**
+ * 批量入队：给歌单「播放全部」用。
+ *
+ * 逐条调用 enqueueTrack / enqueueOnlineTrack 也能跑通，但每首都返回一次房间视图、
+ * 每首都跑一遍预热 —— 一个 50 首的歌单会白拉 50 次视图。这里一次做完，并且
+ * 逐首跳过失效的文件（已删除/失去权限），只把能播的塞进队列。
+ * 队列满（MAX_QUEUE）之后剩下的全部计入 skipped，不报错中断已经加入的部分。
+ */
+export function enqueueManyTracks(
+  candidates: QueueCandidate[],
+  userId: string,
+  isAdmin: boolean,
+): { room: MusicRoomView; added: number; skipped: number } {
+  requireMember(userId)
+  const db = getDb()
+  const queued = (db.prepare('SELECT COUNT(*) AS c FROM music_queue').get() as { c: number }).c
+  let roomLeft = Math.max(0, MAX_QUEUE - queued)
+  let added = 0
+  let skipped = 0
+  const insert = db.prepare(
+    'INSERT INTO music_queue (id, node_id, source, online_title, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+
+  for (const candidate of candidates) {
+    if (roomLeft <= 0) {
+      skipped++
+      continue
+    }
+    if (candidate.source === 'online') {
+      const bvid = parseOnlineTrackId(candidate.nodeId)
+      const title = typeof candidate.title === 'string' ? candidate.title.trim().slice(0, MAX_ONLINE_TITLE) : ''
+      if (!bvid || !title) {
+        skipped++
+        continue
+      }
+      insert.run(newId('mq'), `bi:${bvid}`, 'online', title, userId, now())
+      added++
+      roomLeft--
+      continue
+    }
+    const node = getNode(candidate.nodeId)
+    if (
+      !node ||
+      node.kind !== 'file' ||
+      node.deleted_at !== null ||
+      !node.mime?.startsWith('audio/') ||
+      !canRead(node, userId, isAdmin)
+    ) {
+      skipped++
+      continue
+    }
+    insert.run(newId('mq'), node.id, 'file', null, userId, now())
+    added++
+    roomLeft--
+  }
+
+  if (added > 0) {
+    const hasNow = db.prepare('SELECT id FROM music_state WHERE id = 1').get()
+    if (!hasNow) startNext()
+    prewarmRoomQueue()
+  }
+  return { room: musicRoomView(userId), added, skipped }
 }
 
 /**

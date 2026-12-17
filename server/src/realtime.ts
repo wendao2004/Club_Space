@@ -124,6 +124,11 @@ export type RealtimeEvent =
    */
   | { type: 'music'; data: unknown }
   /**
+   * 歌单有变化（新建/改名/删除/加歌/移出歌）。与 music 分开：改歌单不需要
+   * 让听众端重拉房间；前端重拉歌单列表与当前打开的歌单详情。
+   */
+  | { type: 'music-playlists'; data: unknown }
+  /**
    * 白板有变化（新建/保存/删除）。协作语义是"最后写入胜"：收到 saved
    * 事件的客户端自行决定自动载入还是提示新版本（本地有未保存改动时）。
    */

@@ -952,8 +952,48 @@ export const api = {
 
     enqueue: (nodeId: string) => request<MusicRoomView>('/api/music/queue', { json: { nodeId } }),
 
+    /** 在线曲目（bi:BV...）排进队列。 */
+    enqueueOnline: (onlineId: string, title: string) =>
+      request<MusicRoomView>('/api/music/queue', { json: { onlineId, title } }),
+
     removeQueued: (itemId: string) =>
       request<MusicRoomView>(`/api/music/queue/${itemId}`, { method: 'DELETE' }),
+
+    // ---- 歌单 ----
+    playlists: () => request<{ playlists: MusicPlaylistSummary[] }>('/api/music/playlists'),
+
+    playlist: (id: string) =>
+      request<{ playlist: MusicPlaylistDetail }>(`/api/music/playlists/${encodeURIComponent(id)}`),
+
+    createPlaylist: (input: { name: string; description?: string }) =>
+      request<{ playlist: MusicPlaylistDetail }>('/api/music/playlists', { json: input }),
+
+    updatePlaylist: (id: string, input: { name?: string; description?: string }) =>
+      request<{ playlist: MusicPlaylistDetail }>(`/api/music/playlists/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        json: input,
+      }),
+
+    removePlaylist: (id: string) =>
+      request<{ ok: true }>(`/api/music/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+    addPlaylistItem: (id: string, input: MusicAddItemInput) =>
+      request<{ playlist: MusicPlaylistDetail; added: boolean }>(
+        `/api/music/playlists/${encodeURIComponent(id)}/items`,
+        { json: input },
+      ),
+
+    removePlaylistItem: (id: string, itemId: string) =>
+      request<{ playlist: MusicPlaylistDetail }>(
+        `/api/music/playlists/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`,
+        { method: 'DELETE' },
+      ),
+
+    enqueuePlaylist: (id: string) =>
+      request<{ room: MusicRoomView; added: number; skipped: number }>(
+        `/api/music/playlists/${encodeURIComponent(id)}/queue`,
+        { json: {} },
+      ),
 
     skip: () => request<MusicRoomView>('/api/music/skip', { json: {} }),
 
@@ -1945,6 +1985,7 @@ export interface BoardPost {
 export interface MusicQueueItem {
   id: string
   nodeId: string
+  source?: 'file' | 'online'
   name: string
   addedBy: string
   addedByName: string
@@ -1953,6 +1994,7 @@ export interface MusicQueueItem {
 
 export interface MusicNowPlaying {
   nodeId: string
+  source?: 'file' | 'online'
   name: string
   startedBy: string
   startedByName: string
@@ -1980,6 +2022,44 @@ export interface MusicRoomView {
   members: MusicMember[]
   /** 自己是否在厅里（决定显示加入按钮还是播放器）。 */
   inRoom: boolean
+}
+
+export interface MusicPlaylistSummary {
+  id: string
+  name: string
+  description: string
+  creatorId: string
+  creatorName: string
+  itemCount: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface MusicPlaylistItem {
+  id: string
+  playlistId: string
+  nodeId: string
+  source: 'file' | 'online'
+  title: string
+  artist: string
+  album: string
+  durationMs: number
+  addedBy: string
+  addedByName: string
+  addedAt: number
+}
+
+export interface MusicPlaylistDetail extends MusicPlaylistSummary {
+  items: MusicPlaylistItem[]
+}
+
+export interface MusicAddItemInput {
+  onlineId?: string
+  nodeId?: string
+  title?: string
+  artist?: string
+  album?: string
+  durationMs?: number
 }
 
 // ---------------------------------------------------------------- 打字练习

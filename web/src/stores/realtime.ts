@@ -36,6 +36,7 @@ const KNOWN_EVENTS = [
   'board',
   'poll',
   'music',
+  'music-playlists',
   'whiteboard',
   'recipe',
 ] as const

@@ -207,6 +207,7 @@ const ONLINE_TESTS = [
   { name: 'ported-apps-test', label: '移植应用冒烟（页面/外网依赖/存储往返）' },
   { name: 'poll-test', label: '投票（一人一票/改票/关闭与截止/权限边界）' },
   { name: 'music-room-test', label: '听歌房（排播权限/切歌状态机/删除不断声）' },
+  { name: 'music-playlist-test', label: '听歌房歌单（共建权限/去重/播放全部/失效跳过）' },
   // 外网不通时它自己会降级成 skip（上游不可用不是本服务故障），所以允许常驻在这一套里
   {
     name: 'music-online-test',

@@ -24,6 +24,16 @@ import {
   touchMember,
 } from '../music.ts'
 import { broadcast } from '../realtime.ts'
+import {
+  addPlaylistItem,
+  createPlaylist,
+  deletePlaylist,
+  enqueuePlaylist,
+  getPlaylist,
+  listPlaylists,
+  removePlaylistItem,
+  updatePlaylist,
+} from '../music-playlist.ts'
 import { roleAtLeast } from '../auth.ts'
 import { getDb } from '../db.ts'
 import { HttpError, canRead, getNode } from '../files.ts'
@@ -32,6 +42,11 @@ import { requireUser } from './auth-guard.ts'
 /** 变化广播：payload 只带原因，客户端重拉整个房间（数据量是几十条）。 */
 function notify(reason: string): void {
   broadcast({ type: 'music', data: { reason } })
+}
+
+/** 歌单变化单独一个事件：听众端不需要因为别人改歌单就重拉房间。 */
+function notifyPlaylists(reason: string): void {
+  broadcast({ type: 'music-playlists', data: { reason } })
 }
 
 export function registerMusicRoutes(app: FastifyInstance): void {
@@ -183,6 +198,78 @@ export function registerMusicRoutes(app: FastifyInstance): void {
     const { advanced } = reportEnded(user.id, typeof body.playedToken === 'number' ? body.playedToken : -1)
     if (advanced) notify('ended')
     return { advanced }
+  })
+
+  // ---------------------------------------------------------------- 歌单
+
+  app.get('/api/music/playlists', async (req) => {
+    requireUser(req)
+    return { playlists: listPlaylists() }
+  })
+
+  app.post('/api/music/playlists', async (req) => {
+    const user = requireUser(req)
+    const body = (req.body ?? {}) as { name?: unknown; description?: unknown }
+    const playlist = createPlaylist(body.name, body.description, user.id)
+    notifyPlaylists('created')
+    return { playlist }
+  })
+
+  app.get('/api/music/playlists/:id', async (req) => {
+    requireUser(req)
+    const { id } = req.params as { id: string }
+    return { playlist: getPlaylist(id) }
+  })
+
+  app.patch('/api/music/playlists/:id', async (req) => {
+    const user = requireUser(req)
+    const { id } = req.params as { id: string }
+    const body = (req.body ?? {}) as { name?: unknown; description?: unknown }
+    const playlist = updatePlaylist(id, body, user.id, roleAtLeast(user.role, 'admin'))
+    notifyPlaylists('updated')
+    return { playlist }
+  })
+
+  app.delete('/api/music/playlists/:id', async (req) => {
+    const user = requireUser(req)
+    const { id } = req.params as { id: string }
+    deletePlaylist(id, user.id, roleAtLeast(user.role, 'admin'))
+    notifyPlaylists('deleted')
+    return { ok: true }
+  })
+
+  /** 往歌单里加一首：在线曲目传 { onlineId, title, artist, album, durationMs }，文件曲目传 { nodeId }。 */
+  app.post('/api/music/playlists/:id/items', async (req) => {
+    const user = requireUser(req)
+    const { id } = req.params as { id: string }
+    const body = (req.body ?? {}) as {
+      onlineId?: unknown
+      nodeId?: unknown
+      title?: unknown
+      artist?: unknown
+      album?: unknown
+      durationMs?: unknown
+    }
+    const result = addPlaylistItem(id, body, user.id, roleAtLeast(user.role, 'admin'))
+    if (result.added) notifyPlaylists('item-added')
+    return result
+  })
+
+  app.delete('/api/music/playlists/:id/items/:itemId', async (req) => {
+    const user = requireUser(req)
+    const { id, itemId } = req.params as { id: string; itemId: string }
+    const playlist = removePlaylistItem(id, itemId, user.id, roleAtLeast(user.role, 'admin'))
+    notifyPlaylists('item-removed')
+    return { playlist }
+  })
+
+  /** 播放全部：按收录顺序整单排进听歌房队列（要求已在厅里）。 */
+  app.post('/api/music/playlists/:id/queue', async (req) => {
+    const user = requireUser(req)
+    const { id } = req.params as { id: string }
+    const result = enqueuePlaylist(id, user.id, roleAtLeast(user.role, 'admin'))
+    notify('enqueued')
+    return result
   })
 }
 
