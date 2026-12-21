@@ -1,0 +1,56 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "社团空间",
+  "version": "0.1.0",
+  "identifier": "cn.clubspace.client",
+  "build": {
+    "frontendDist": "../launcher"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "社团空间",
+        "url": "index.html",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 480,
+        "minHeight": 360,
+        "center": true,
+        "resizable": true,
+        "dragDropEnabled": false,
+        "onNewWindow": {
+          "action": "allowDefault"
+        }
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "社团空间",
+    "shortDescription": "社团空间桌面客户端",
+    "longDescription": "社团空间内网协作平台的 Windows 桌面客户端（Tauri WebView 壳）",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "languages": ["SimpChinese"],
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

@@ -28,6 +28,8 @@
 - 窄屏自动切换到**独立的移动端界面**（不是把桌面缩小）；手机横屏、平板（触屏粗指针）也走移动壳，旋转不丢状态
 - **全量响应式适配**：全部应用支持 320px 小屏、手机竖屏/横屏、平板与桌面窗口；侧栏折叠/横向标签、工具栏换行、表格与长内容限定在内部滚动；触屏操作不依赖右键/hover（文件管理每项有「更多」、消息操作常显）；代码编辑器/表格/白板画布等在窄屏重排
 - **跨平台基础**：PWA manifest 与 iOS 全屏 meta、安全区（刘海/Home 指示条）、`100dvh`、输入框 16px 防 iOS 自动放大、Android 键盘 `resizes-content`、主题色跟随明暗、触控目标与粗指针优化
+- **原生客户端（Tauri 2）**：`client/` 提供 Windows 桌面壳安装包（NSIS，约 1.9MB），启动页可选外网 Tailscale / 局域网 / 自定义服务器，记住地址自动连接；原生菜单可切换服务器、重载、退出；支持网页预览弹窗与拖拽上传。客户端只加载 NAS 现有站点，**前端更新无需重装客户端**
+- **手机端**：当前可直接用 PWA「添加到主屏幕」；同目录已保留 Tauri 2 的 Android/iOS 移动入口与资源（需 JDK/Android SDK 或 macOS Xcode 构建）
 
 **聊天**
 - 单聊与群聊，同一套界面
@@ -263,6 +265,22 @@ XIANGQI_PERFT4=1 node scripts/xiangqi-test.mjs
 
 ---
 
+## 桌面客户端（Tauri 2）
+
+`client/` 是独立的 Tauri 2 壳工程（不并入 pnpm workspace，避免影响服务端 Docker 构建）。
+
+```bash
+cd client
+npm install --registry=https://registry.npmmirror.com
+npx tauri build
+```
+
+- 安装包：`client/src-tauri/target/release/bundle/nsis/社团空间_0.1.0_x64-setup.exe`
+- 免安装可执行文件：`client/src-tauri/target/release/club-space-client.exe`
+- 服务器地址保存在 `%APPDATA%\cn.clubspace.client\server-url.txt`；菜单「社团空间 → 切换服务器…」（`Ctrl+Shift+S`）
+- 外网入口依赖设备登录同一 Tailscale 账号；局域网入口依赖已安装社团内网根证书
+- 详细说明与移动端构建命令见 [`client/README.md`](client/README.md)
+
 ## 部署到 NAS
 
 见 [docs/部署指南.md](docs/部署指南.md)。简要：
@@ -401,6 +419,7 @@ Club_Space/
 │   ├── PORTING.md          # 移植应用的共用架构：先读这一页
 │   └── THIRD-PARTY-NOTICES.md  # 许可边界：哪些目录是 AGPL
 ├── scripts/                # 测试（45 个套件、5971 条断言，`pnpm test` 全跑）
+├── client/                 # Tauri 2 桌面/移动客户端壳（launcher 启动页 + Rust 命令/菜单，独立 npm 依赖）
 ├── deploy/                 # 部署：compose / Caddyfile / 证书 / 引导页 / 备份 / 转换镜像
 └── docs/                   # 需求、部署、开发纪实、迭代记录（索引见 docs/README.md）
 ```

@@ -1,0 +1,15 @@
+{
+  "name": "@wl/client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "社团空间 Tauri 桌面/移动客户端壳",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.1"
+  }
+}

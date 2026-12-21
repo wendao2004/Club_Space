@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
+    <title>社团空间 · 连接设置</title>
+    <link rel="stylesheet" href="./launcher.css" />
+  </head>
+  <body data-mode="settings">
+    <main class="card">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div>
+        <h1>社团空间</h1>
+        <p class="sub">内网协作平台 · 桌面客户端</p>
+      </div>
+    </div>
+
+    <p id="note" class="note">选择要连接的社团空间服务器。应用只是一个原生窗口，账号、消息、文件和实时同步都留在你的 NAS 上。</p>
+
+    <form id="server-form" novalidate>
+      <label class="label" for="server-url">服务器地址</label>
+      <input
+        id="server-url"
+        name="server-url"
+        type="url"
+        inputmode="url"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="https://wl-nas.tail41ea86.ts.net:8443/"
+      />
+      <p class="hint">外网入口需要设备已登录同一个 Tailscale 账号；局域网入口要求设备已安装社团内网根证书。</p>
+
+      <div class="presets">
+        <button
+          type="button"
+          class="preset"
+          data-preset="https://wl-nas.tail41ea86.ts.net:8443/"
+        >
+          外网 · Tailscale
+          <span>wl-nas.tail41ea86.ts.net:8443</span>
+        </button>
+        <button type="button" class="preset" data-preset="https://192.168.1.112:9443/">
+          局域网 · 192.168.1.112
+          <span>自建 CA 证书，内网直连</span>
+        </button>
+      </div>
+
+      <button id="connect" class="primary" type="submit">连接服务器</button>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <footer>
+      菜单栏「社团空间 → 切换服务器…」可随时更换服务器或重新加载页面。外网访问经 Tailscale 加密隧道，不直接暴露 NAS 端口。
+    </footer>
+    </main>
+    <script src="./launcher.js"></script>
+  </body>
+</html>

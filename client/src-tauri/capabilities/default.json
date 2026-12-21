@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "社团空间客户端窗口权限（仅本机启动页调用服务器地址命令）",
+  "windows": ["main", "settings"],
+  "permissions": [
+    "core:default",
+    "allow-load-server-url",
+    "allow-save-server-url"
+  ]
+}
