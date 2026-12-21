@@ -1,11 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "社团空间客户端窗口权限（仅本机启动页调用服务器地址命令）",
-  "windows": ["main", "settings"],
+  "description": "社团空间客户端窗口权限（启动页配置服务器地址、更新窗口检查/安装更新）",
+  "windows": [
+    "main",
+    "settings",
+    "update"
+  ],
   "permissions": [
     "core:default",
     "allow-load-server-url",
-    "allow-save-server-url"
+    "allow-save-server-url",
+    "allow-check-update",
+    "allow-install-update",
+    "allow-close-update-window"
   ]
 }

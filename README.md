@@ -28,7 +28,8 @@
 - 窄屏自动切换到**独立的移动端界面**（不是把桌面缩小）；手机横屏、平板（触屏粗指针）也走移动壳，旋转不丢状态
 - **全量响应式适配**：全部应用支持 320px 小屏、手机竖屏/横屏、平板与桌面窗口；侧栏折叠/横向标签、工具栏换行、表格与长内容限定在内部滚动；触屏操作不依赖右键/hover（文件管理每项有「更多」、消息操作常显）；代码编辑器/表格/白板画布等在窄屏重排
 - **跨平台基础**：PWA manifest 与 iOS 全屏 meta、安全区（刘海/Home 指示条）、`100dvh`、输入框 16px 防 iOS 自动放大、Android 键盘 `resizes-content`、主题色跟随明暗、触控目标与粗指针优化
-- **原生客户端（Tauri 2）**：`client/` 提供 Windows 桌面壳安装包（NSIS，约 1.9MB），启动页可选外网 Tailscale / 局域网 / 自定义服务器，记住地址自动连接；原生菜单可切换服务器、重载、退出；支持网页预览弹窗与拖拽上传。客户端只加载 NAS 现有站点，**前端更新无需重装客户端**
+- **原生客户端（Tauri 2）**：`client/` 提供 Windows 桌面壳安装包（NSIS，约 2.4MB），启动页可选外网 Tailscale / 局域网 / 自定义服务器，记住地址自动连接；原生菜单可检查更新、切换服务器、重载、退出；支持网页预览弹窗与拖拽上传。客户端只加载 NAS 现有站点，**前端更新无需重装客户端**
+- **客户端热更新**：客户端启动后自动检查当前服务器 `/api/client/update`（或菜单「检查更新…」），发现新版本弹出更新窗口，下载安装包并校验 minisign 签名后静默更新并重启；更新源为 NAS 的 `data/updates/`（清单 + 安装包），发布无需重建服务端镜像，支持 Tailscale 与局域网入口（客户端内置社团根 CA 公钥证书）
 - **手机端**：当前可直接用 PWA「添加到主屏幕」；同目录已保留 Tauri 2 的 Android/iOS 移动入口与资源（需 JDK/Android SDK 或 macOS Xcode 构建）
 
 **聊天**
@@ -232,6 +233,7 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `e2e-test` | 64 | 文件分片续传、秒传、**任何格式上传（内容定类型）**、跨空间隔离、路径穿越 |
 | `upload-limit-test` | 11 | 磁盘余量守卫（余量不足时拒绝并告知差多少） |
 | `upload-resilience-test` | 42 | 上传稳定性：崩溃残尾截断 / 磁盘落后偏移回退 / 相同分片幂等重试（异字节仍 409）/ 并发同一分片不写坏 / `complete` 重放返回同一 nodeId |
+| `client-update-test` | 16 | 桌面客户端热更新源：清单 204/200 与绝对下载地址、无需登录、下载字节一致、`no-store`、路径穿越与清单外文件 404 |
 | `ratelimit-test` | 12 | 真打满阈值的限流 |
 | `image-tools-test` | 37 | 图片转换/缩放/压缩，含"透明转 JPEG 不能变黑" |
 | `tools-extra-test` | 67 | 工具集扩展：PDF、文本、抽签 |
@@ -279,7 +281,8 @@ npx tauri build
 
 - 安装包：`client/src-tauri/target/release/bundle/nsis/社团空间_0.1.0_x64-setup.exe`
 - 免安装可执行文件：`client/src-tauri/target/release/club-space-client.exe`
-- 服务器地址保存在 `%APPDATA%\cn.clubspace.client\server-url.txt`；菜单「社团空间 → 切换服务器…」（`Ctrl+Shift+S`）
+- 服务器地址保存在 `%APPDATA%\cn.clubspace.client\server-url.txt`；菜单「社团空间 → 切换服务器…」（`Ctrl+Shift+S`）、「检查更新…」（`Ctrl+Shift+U`）
+- 热更新发布：`npx tauri build`（带签名私钥）后 `node scripts/publish-update.mjs`，上传到 NAS `data/updates/`；客户端通过 `/api/client/update` 拉取清单并校验签名
 - 外网入口依赖设备登录同一 Tailscale 账号；局域网入口依赖已安装社团内网根证书
 - 详细说明与移动端构建命令见 [`client/README.md`](client/README.md)
 

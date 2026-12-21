@@ -1,13 +1,14 @@
 {
   "name": "@wl/client",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.3",
   "type": "module",
   "description": "社团空间 Tauri 桌面/移动客户端壳",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build",
+    "publish:update": "node scripts/publish-update.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.1"

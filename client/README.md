@@ -7,9 +7,11 @@
 - 启动页选择服务器：预置「外网（Tailscale）」与「局域网（192.168.1.112）」两个入口，也可输入任意 `http/https` 地址。
 - 记住服务器地址：保存在 `%APPDATA%\cn.clubspace.client\server-url.txt`，下次打开直接进入。
 - 原生菜单「社团空间」：
+  - 检查更新…（`Ctrl+Shift+U`）——打开本地更新窗口，检查/下载/安装新版本
   - 切换服务器…（`Ctrl+Shift+S`）——打开连接设置窗口，保存后主窗口立即重连
   - 重新加载（`Ctrl+R`）
   - 退出（`Ctrl+Q`）
+- 热更新：启动 4 秒后自动检查当前服务器 `/api/client/update`；有新版本时自动弹出本地更新窗口，下载并校验 minisign 签名后静默安装、自动重启。更新源就是当前连接的 NAS（外网/局域网入口都支持；客户端内置社团内网根 CA 公钥证书用于更新请求 TLS 校验，不关闭证书验证）
 - 支持网页内 `window.open` 弹出新窗口（预览/独立页面）与 HTML5 拖拽上传（`dragDropEnabled: false`）。
 - 图标由 `web/public/icon.svg` 生成（Windows `.ico` / macOS `.icns` / 移动端资源）。
 
@@ -20,15 +22,35 @@
 ```powershell
 cd client
 npm install --registry=https://registry.npmmirror.com
+$env:TAURI_SIGNING_PRIVATE_KEY = "D:/wl-deploy-scripts/wl-updater.key"
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
 npx tauri build
 ```
 
 产物：
 
-- 安装包：`client/src-tauri/target/release/bundle/nsis/社团空间_0.1.0_x64-setup.exe`
+- 安装包：`client/src-tauri/target/release/bundle/nsis/社团空间_<version>_x64-setup.exe`
+- 更新签名：同目录 `*.exe.sig`
 - 免安装可执行文件：`client/src-tauri/target/release/club-space-client.exe`
 
 安装包当前为当前用户安装（`currentUser`，无需管理员权限），语言简体中文。
+
+> 更新签名私钥保存在本机 `D:/wl-deploy-scripts/wl-updater.key`（不进 git，需离线备份）；公钥写在 `src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey`。私钥丢失后将无法再发布可自动更新的版本。
+
+## 发布一次热更新
+
+1. 修改 `src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`package.json` 里的版本号（必须大于线上版本，例如 `0.1.4`）。
+2. 按上一节带 `TAURI_SIGNING_PRIVATE_KEY` 执行 `npx tauri build`，生成安装包与 `.exe.sig`。
+3. 生成 NAS 更新源目录并上传：
+
+```powershell
+node scripts/publish-update.mjs --out D:/wl-deploy-scripts/update-out --notes "本次更新说明"
+# 上传到 /vol1/docker/wl-club/data/updates/（先传 exe，最后传 manifest.json）
+```
+
+4. 客户端下次启动或点「检查更新…」即会自动发现新版本并安装；服务端 `/api/client/update` 无需重启（每次请求现读 `data/updates/manifest.json`）。
+
+更新窗口的校验链路：清单来自 NAS HTTPS → 安装包下载后由客户端内置公钥校验 minisign 签名 → 校验失败拒绝安装；安装通过 NSIS `/UPDATE /R` 静默执行并重启。
 
 ## 手机端（Tauri 2 移动目标）
 

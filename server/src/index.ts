@@ -123,6 +123,7 @@ import { registerPollRoutes } from './routes/poll.ts'
 import { musicPurgeDeleted, registerMusicRoutes } from './routes/music.ts'
 import { cleanupStaleOnlineCache } from './music-online.ts'
 import { registerMusicOnlineRoutes } from './routes/music-online.ts'
+import { registerClientUpdateRoutes } from './routes/client-update.ts'
 import { isRoomTrack } from './music.ts'
 import { registerTypingRoutes } from './routes/typing.ts'
 import { registerWhiteboardRoutes } from './routes/whiteboard.ts'
@@ -4031,6 +4032,8 @@ registerPollRoutes(app)
 registerMusicRoutes(app)
 // 在线曲库（哔哩哔哩搜索 + 服务端代理拉流）：与听歌房文件区并列，但绝不进队列/不广播。
 registerMusicOnlineRoutes(app)
+// 桌面客户端热更新源（静态清单 + 安装包，无登录依赖，靠 minisign 签名校验）
+registerClientUpdateRoutes(app)
 registerTypingRoutes(app)
 registerWhiteboardRoutes(app)
 registerRecipeRoutes(app)

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>社团空间 · 检查更新</title>
+    <link rel="stylesheet" href="./launcher.css" />
+  </head>
+  <body data-mode="update">
+    <main class="card">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <div>
+          <h1>社团空间</h1>
+          <p class="sub">桌面客户端热更新</p>
+        </div>
+      </div>
+
+      <div class="update-head">
+        <h1>检查更新</h1>
+        <span id="current-version" class="version-chip">v…</span>
+      </div>
+      <p id="update-note" class="note">正在检查更新…</p>
+      <pre id="update-notes" class="update-notes" hidden></pre>
+
+      <div id="update-progress" class="update-progress" hidden>
+        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+        <p id="progress-text" class="progress-text"></p>
+      </div>
+
+      <div class="update-actions">
+        <button id="update-primary" class="primary" type="button" disabled>请稍候…</button>
+        <button id="update-secondary" class="secondary" type="button">关闭</button>
+      </div>
+      <p id="update-status" class="status" role="status" aria-live="polite"></p>
+
+      <footer>
+        更新包从当前连接的社团空间服务器获取，并在安装前校验 minisign 数字签名；
+        签名不匹配的包不会被安装。更新完成后客户端会自动重启，登录状态与服务器配置保持不变。
+      </footer>
+    </main>
+    <script src="./updater.js"></script>
+  </body>
+</html>

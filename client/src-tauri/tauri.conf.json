@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "社团空间",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "identifier": "cn.clubspace.client",
   "build": {
     "frontendDist": "../launcher"
@@ -31,7 +31,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "社团空间",
     "shortDescription": "社团空间桌面客户端",
     "longDescription": "社团空间内网协作平台的 Windows 桌面客户端（Tauri WebView 壳）",
@@ -48,8 +50,22 @@
         "silent": true
       },
       "nsis": {
-        "languages": ["SimpChinese"],
+        "languages": [
+          "SimpChinese"
+        ],
         "installMode": "currentUser"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA5QjlEQTUwNjhGQjdCNEEKUldSS2UvdG9VTnE1Q2RVUkNZMUgyei9yY2pwR092YVBXby9IbkhWbElPUDlCUXVaKzFMS1NLcVEK",
+      "endpoints": [
+        "https://wl-nas.tail41ea86.ts.net:8443/api/client/update"
+      ],
+      "windows": {
+        "installMode": "quiet"
       }
     }
   }

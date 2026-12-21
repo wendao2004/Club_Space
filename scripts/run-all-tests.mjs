@@ -145,6 +145,12 @@ const ONLINE_TESTS = [
     // 直接检查临时 .part 文件模拟崩溃窗口，需要拿到数据目录
     passDataDir: true,
   },
+  {
+    name: 'client-update-test',
+    label: '客户端热更新源（清单/下载/无缓存/路径安全）',
+    // 在数据目录的 updates/ 下放测试清单与安装包
+    passDataDir: true,
+  },
   { name: 'ratelimit-test', label: '速率限制（真打满阈值）' },
   // 第二步登录的限流曾经是**全站单桶**：匿名者打满它就能让所有人（含管理员）
   // 登不进去。这个测试用 node:http 的 localAddress 从 127.0.0.x 发请求，
