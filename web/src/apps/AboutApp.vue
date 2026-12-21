@@ -471,6 +471,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
   min-height: 0;
   background: var(--surface-1);
   color: var(--text);
@@ -482,7 +483,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
   flex: 0 0 auto;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
@@ -493,6 +495,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
@@ -501,7 +504,10 @@ onMounted(() => {
 .about__bar-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .about__bar-time {
@@ -514,7 +520,9 @@ onMounted(() => {
 .about__body {
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
   padding: var(--space-3);
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -546,6 +554,7 @@ onMounted(() => {
   font-size: 13px;
   line-height: 1.65;
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- 键值列表 */
@@ -575,20 +584,25 @@ onMounted(() => {
 
 .facts__row dd {
   margin: 0;
+  min-width: 0;
   font-size: 12.5px;
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .rows {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  min-width: 0;
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -606,7 +620,11 @@ onMounted(() => {
 .row__value {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  min-width: 0;
   font-size: 13px;
   color: var(--text);
   text-align: right;
@@ -618,6 +636,7 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.55;
   color: var(--text-tertiary);
+  overflow-wrap: anywhere;
 }
 
 .mono {
@@ -657,12 +676,14 @@ onMounted(() => {
   flex-direction: column;
   gap: var(--space-2);
   align-items: flex-start;
+  min-width: 0;
 }
 
 .status__error-msg {
   margin: 0;
   font-size: 12.5px;
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- 步骤 */
@@ -696,10 +717,12 @@ onMounted(() => {
 }
 
 .steps__text {
+  min-width: 0;
   font-size: 13px;
   line-height: 1.6;
   color: var(--text-secondary);
   padding-top: 1px;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- 能力清单 */
@@ -738,6 +761,7 @@ onMounted(() => {
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .caps__tag {
@@ -763,7 +787,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -775,6 +800,7 @@ onMounted(() => {
 .keys__combo {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 3px;
 }
 
@@ -801,9 +827,11 @@ onMounted(() => {
 }
 
 .keys__label {
+  min-width: 0;
   font-size: 13px;
   color: var(--text-secondary);
   text-align: right;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- 限制 */
@@ -821,9 +849,15 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
+  min-width: 0;
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--text-secondary);
+}
+
+.limits__item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .limits__item :deep(svg) {
@@ -854,7 +888,101 @@ onMounted(() => {
 
 .stack__detail {
   margin: 0;
+  min-width: 0;
   font-size: 12.5px;
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- 窄屏（手机） */
+
+@media (max-width: 520px) {
+  .about__bar {
+    gap: 4px 8px;
+    padding: 6px 8px;
+  }
+
+  .about__bar-actions {
+    flex: 1 1 180px;
+    gap: 6px;
+  }
+
+  .about__bar-time {
+    font-size: 11px;
+  }
+
+  .about__body {
+    gap: 8px;
+    padding: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .card__head {
+    margin-bottom: 8px;
+  }
+
+  .facts__row {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .facts__row dt {
+    flex-basis: 68px;
+  }
+
+  .row {
+    gap: 2px 8px;
+    padding: 6px 0;
+  }
+
+  .row__value {
+    flex-basis: 140px;
+  }
+
+  .caps__item,
+  .stack__row {
+    padding: 6px 8px;
+  }
+
+  .caps__tip {
+    flex-basis: 150px;
+  }
+
+  .stack__name {
+    flex-basis: 60px;
+  }
+
+  .keys__row {
+    gap: 6px;
+  }
+
+  .keys__label {
+    flex: 1 1 120px;
+  }
+}
+
+/* 横屏手机：压紧卡片留白，让说明内容多露几行 */
+@media (max-height: 500px) {
+  .about__bar {
+    padding: 4px 8px;
+  }
+
+  .about__body {
+    gap: 6px;
+    padding: 6px 8px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .card {
+    padding: 10px 12px;
+  }
+
+  .card__head {
+    margin-bottom: 6px;
+  }
 }
 </style>

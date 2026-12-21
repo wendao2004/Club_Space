@@ -784,12 +784,16 @@ function openPreview(entry: FileEntry): void {
   })
 }
 
-// ---------------------------------------------------------------- 右键菜单
+// ---------------------------------------------------------------- 右键菜单 / 触屏「更多」菜单
 
-function entryContextMenu(event: MouseEvent, entry: FileEntry): void {
-  event.preventDefault()
-  if (!selected.value.has(entry.id)) selected.value = new Set([entry.id])
-
+/**
+ * 右键菜单与触屏「更多」按钮共用同一份菜单项。
+ *
+ * 菜单内容取决于当前选中集合：单个条目时给「打开 / 打开方式 / 预览 / 下载 /
+ * 工具 / 移动 / 重命名 / 删除」，多选时给批量下载 / 移动 / 删除 —— 和资源
+ * 管理器一致。不要在这里改选中集合，调用方负责。
+ */
+function entryMenuItems(entry: FileEntry): ContextMenuItem[] {
   const multi = selected.value.size > 1
   const targets = multi ? selectedEntries.value : [entry]
   const editable = targets.every(canModify)
@@ -860,7 +864,36 @@ function entryContextMenu(event: MouseEvent, entry: FileEntry): void {
   })
   items.push({ label: `修改时间：${formatTime(entry.updatedAt)}`, disabled: true })
 
-  ui.openContextMenu(event.clientX, event.clientY, items)
+  return items
+}
+
+/** 右键或「更多」作用在一个未选中的条目上时，先把它选成唯一选中项。 */
+function selectForMenu(entry: FileEntry): void {
+  if (!selected.value.has(entry.id)) selected.value = new Set([entry.id])
+}
+
+function entryContextMenu(event: MouseEvent, entry: FileEntry): void {
+  event.preventDefault()
+  selectForMenu(entry)
+  ui.openContextMenu(event.clientX, event.clientY, entryMenuItems(entry))
+}
+
+/**
+ * 触屏 / 窄屏上的「更多操作」按钮入口。
+ *
+ * 手机上没有右键（长按会触发系统的文本选择菜单），所以每个条目都要有一个
+ * 看得见的按钮，弹出与右键同一份菜单 —— 打开、下载、移动、重命名、删除
+ * 在触屏上全部可达，不必依赖桌面右键。
+ */
+function openEntryActions(event: Event, entry: FileEntry): void {
+  event.preventDefault()
+  event.stopPropagation()
+  selectForMenu(entry)
+  const el = event.currentTarget as HTMLElement | null
+  const rect = el?.getBoundingClientRect()
+  const x = rect ? Math.min(rect.right, Math.max(8, window.innerWidth - 8)) : window.innerWidth / 2
+  const y = rect ? Math.min(rect.bottom + 4, Math.max(8, window.innerHeight - 8)) : window.innerHeight / 2
+  ui.openContextMenu(x, y, entryMenuItems(entry))
 }
 
 function blankContextMenu(event: MouseEvent): void {
@@ -1068,43 +1101,54 @@ watch(
 
       <!-- 网格视图 -->
       <div v-else-if="view === 'grid'" class="fm__grid">
-        <button
-          v-for="entry in filtered"
-          :key="entry.id"
-          class="tile"
-          :class="{
-            'tile--selected': selected.has(entry.id),
-            'tile--dropinto': dragOverFolder === entry.id,
-          }"
-          :title="`${entry.name}\n${entry.kind === 'file' ? formatBytes(entry.size) + ' · ' : ''}${entry.ownerName} · ${formatTime(entry.updatedAt)}`"
-          draggable="true"
-          @click="toggleSelect(entry, $event)"
-          @dblclick="openEntry(entry)"
-          @contextmenu="entryContextMenu($event, entry)"
-          @dragstart="onEntryDragStart($event, entry)"
-          @dragend="onEntryDragEnd"
-          @dragover.prevent="onFolderDragOver(entry)"
-          @dragleave="onFolderDragLeave(entry)"
-          @drop="onEntryDrop($event, entry)"
-        >
-          <span class="tile__glyph" :class="`tile__glyph--${fileKind(entry).icon}`">
-            <Icon :name="fileKind(entry).icon" :size="28" :stroke="1.4" />
-          </span>
-          <span v-if="renaming?.id === entry.id" class="tile__rename" @click.stop>
-            <input
-              v-model="renaming.name"
-              class="wl-input tile__rename-input"
-              autofocus
-              @keydown.enter="commitRename"
-              @keydown.esc="renaming = null"
-              @blur="commitRename"
-            />
-          </span>
-          <span v-else class="tile__name">{{ entry.name }}</span>
-          <span class="tile__meta">
-            {{ entry.kind === 'file' ? formatBytes(entry.size) : '文件夹' }}
-          </span>
-        </button>
+        <div v-for="entry in filtered" :key="entry.id" class="tileWrap">
+          <button
+            class="tile"
+            :class="{
+              'tile--selected': selected.has(entry.id),
+              'tile--dropinto': dragOverFolder === entry.id,
+            }"
+            :title="`${entry.name}\n${entry.kind === 'file' ? formatBytes(entry.size) + ' · ' : ''}${entry.ownerName} · ${formatTime(entry.updatedAt)}`"
+            draggable="true"
+            @click="toggleSelect(entry, $event)"
+            @dblclick="openEntry(entry)"
+            @contextmenu="entryContextMenu($event, entry)"
+            @dragstart="onEntryDragStart($event, entry)"
+            @dragend="onEntryDragEnd"
+            @dragover.prevent="onFolderDragOver(entry)"
+            @dragleave="onFolderDragLeave(entry)"
+            @drop="onEntryDrop($event, entry)"
+          >
+            <span class="tile__glyph" :class="`tile__glyph--${fileKind(entry).icon}`">
+              <Icon :name="fileKind(entry).icon" :size="28" :stroke="1.4" />
+            </span>
+            <span v-if="renaming?.id === entry.id" class="tile__rename" @click.stop>
+              <input
+                v-model="renaming.name"
+                class="wl-input tile__rename-input"
+                autofocus
+                @keydown.enter="commitRename"
+                @keydown.esc="renaming = null"
+                @blur="commitRename"
+              />
+            </span>
+            <span v-else class="tile__name">{{ entry.name }}</span>
+            <span class="tile__meta">
+              {{ entry.kind === 'file' ? formatBytes(entry.size) : '文件夹' }}
+            </span>
+          </button>
+          <!-- 触屏没有右键：每项都给一个看得见的「更多」按钮，弹出与右键同一份菜单 -->
+          <button
+            v-if="renaming?.id !== entry.id"
+            class="tile__more"
+            type="button"
+            title="更多操作"
+            aria-label="更多操作"
+            @click="openEntryActions($event, entry)"
+          >
+            <Icon name="more" :size="18" />
+          </button>
+        </div>
       </div>
 
       <!-- 列表视图 -->
@@ -1159,6 +1203,17 @@ watch(
                 @blur="commitRename"
               />
               <span v-else class="row__name">{{ entry.name }}</span>
+              <button
+                v-if="renaming?.id !== entry.id"
+                class="row__more"
+                type="button"
+                title="更多操作"
+                aria-label="更多操作"
+                @click.stop="openEntryActions($event, entry)"
+                @dblclick.stop
+              >
+                <Icon name="more" :size="18" />
+              </button>
             </td>
             <td class="fm__col-size">{{ entry.kind === 'file' ? formatBytes(entry.size) : '—' }}</td>
             <td class="fm__col-owner">{{ entry.ownerName }}</td>
@@ -1249,7 +1304,7 @@ watch(
               'move-row--on': moveChosen && moveTarget === row.id,
               'move-row--disabled': row.disabled,
             }"
-            :style="{ paddingLeft: `${10 + row.depth * 18}px` }"
+            :style="{ paddingLeft: `${Math.min(10 + row.depth * 18, 120)}px` }"
           >
             <button
               class="move-row__toggle"
@@ -1324,10 +1379,15 @@ watch(
 
 <style scoped>
 .fm {
+  --fm-pad: var(--space-3);
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: 100%;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 /* ---------------------------------------------------------------- 工具栏 */
@@ -1335,8 +1395,11 @@ watch(
 .fm__toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  row-gap: var(--space-2);
   flex: none;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
@@ -1344,11 +1407,18 @@ watch(
 
 .fm__nav {
   display: flex;
+  flex: none;
   gap: 2px;
+}
+
+.fm__toolbar > .wl-icon-btn,
+.fm__toolbar > .wl-btn {
+  flex: none;
 }
 
 .fm__spaces {
   display: flex;
+  flex: none;
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-sm);
@@ -1379,9 +1449,11 @@ watch(
 
 .fm__search {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-1);
   width: 180px;
+  min-width: 0;
   height: 28px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
@@ -1412,13 +1484,24 @@ watch(
   align-items: center;
   gap: var(--space-1);
   flex: none;
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
   font-size: 12.5px;
-  overflow: hidden;
+  /* 路径再深也只在本行横向滚动，不把整页撑宽 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.fm__crumbs::-webkit-scrollbar {
+  display: none;
 }
 
 .fm__crumb {
+  flex: none;
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
@@ -1441,7 +1524,9 @@ watch(
 }
 
 .fm__count {
+  flex: none;
   margin-left: auto;
+  padding-left: var(--space-2);
   color: var(--text-tertiary);
   font-size: 12px;
   white-space: nowrap;
@@ -1465,6 +1550,7 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   font-size: 12px;
   color: var(--text-secondary);
 }
@@ -1487,8 +1573,10 @@ watch(
 
 .upload__meta {
   flex: 1;
+  min-width: 0;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .upload__bar {
@@ -1510,9 +1598,11 @@ watch(
 
 .fm__body {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   position: relative;
-  padding: var(--space-3);
+  padding: var(--fm-pad);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -1552,19 +1642,66 @@ watch(
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: var(--space-1);
+  min-width: 0;
+}
+
+/* 每个图块外面的一层：图块本身仍是原来的 .tile 按钮，右上角另挂一个同级
+   的「更多」按钮（不能把 button 嵌进 button 里）。 */
+.tileWrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
 }
 
 .tile {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
   padding: var(--space-3) var(--space-2);
   border-radius: var(--radius);
   border: 1px solid transparent;
+  touch-action: manipulation;
   transition:
     background var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out);
+}
+
+.tile__more,
+.row__more {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tile__more {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  box-shadow: var(--shadow-card);
+}
+
+.row__more {
+  margin-left: auto;
+}
+
+.tile__more:hover,
+.row__more:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
 .tile:hover {
@@ -1653,7 +1790,7 @@ watch(
 
 .fm__table th {
   position: sticky;
-  top: calc(var(--space-3) * -1);
+  top: calc(var(--fm-pad) * -1);
   z-index: 1;
   padding: var(--space-2) var(--space-2);
   text-align: left;
@@ -1666,6 +1803,11 @@ watch(
 
 .row {
   cursor: default;
+}
+
+.row .fm__col-name {
+  min-width: 0;
+  touch-action: manipulation;
 }
 
 .row:hover {
@@ -1724,6 +1866,8 @@ watch(
 }
 
 .row__name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1752,9 +1896,12 @@ watch(
 
 .fm__statusbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  row-gap: 4px;
   flex: none;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--border);
   background: var(--surface-2);
@@ -1779,6 +1926,10 @@ watch(
 .fm__dialog {
   width: 100%;
   max-width: 380px;
+  max-height: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-4);
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
@@ -1794,6 +1945,7 @@ watch(
 
 .fm__dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }
@@ -1838,7 +1990,8 @@ watch(
 }
 
 .fm__openwith-list {
-  max-height: 300px;
+  max-height: min(300px, 42vh);
+  max-height: min(300px, 42dvh);
   margin-bottom: var(--space-3);
   display: flex;
   flex-direction: column;
@@ -1929,7 +2082,8 @@ watch(
 }
 
 .fm__move-tree {
-  max-height: 280px;
+  max-height: min(280px, 40vh);
+  max-height: min(280px, 40dvh);
   margin-bottom: var(--space-3);
   padding: var(--space-1);
   border: 1px solid var(--border);
@@ -2051,5 +2205,194 @@ watch(
 .fm .tile__meta {
   font-size: 11px;
   color: var(--text-tertiary);
+}
+
+/* ================================================================
+   响应式适配：手机 / 平板 / 横屏
+   - 工具栏会自动换行：搜索框变成可伸缩的一行，按钮不再挤出视口；
+   - 路径条自己横向滚动；列表在窄屏收掉上传者列并固定表格布局；
+   - 触屏或窄屏上每项显示「更多操作」按钮（等价于右键菜单）；
+   - 对话框限制在视口内并可滚动。
+   桌面宽窗口（>760px 且细指针）保持原有外观。
+   ================================================================ */
+
+@media (max-width: 760px) {
+  .fm {
+    --fm-pad: var(--space-2);
+  }
+
+  .fm__toolbar {
+    gap: 6px;
+    padding: var(--space-2);
+  }
+
+  .fm__spacer {
+    display: none;
+  }
+
+  .fm__search {
+    flex: 1 1 140px;
+    width: auto;
+    min-height: 32px;
+  }
+
+  .fm__crumbs {
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .fm__count {
+    padding-left: var(--space-2);
+  }
+
+  /* 列表：固定布局 + 收起上传者列，四列在 320px 宽也能完整放下 */
+  .fm__table {
+    table-layout: fixed;
+  }
+
+  .fm__col-owner {
+    display: none;
+  }
+
+  .fm__col-size {
+    width: 64px;
+  }
+
+  .fm__col-time {
+    width: 92px;
+    font-size: 11px;
+  }
+
+  .fm__table th,
+  .fm__table td {
+    padding: var(--space-2) 6px;
+  }
+
+  .fm__statusbar {
+    padding: var(--space-2);
+  }
+
+  .fm__overlay {
+    padding: var(--space-2);
+  }
+
+  .fm__dialog {
+    padding: var(--space-3);
+  }
+
+  .fm__dialog-actions .wl-btn {
+    flex: 1 1 auto;
+  }
+
+  .fm__move-target {
+    flex-basis: 100%;
+    margin-right: 0;
+    margin-bottom: 4px;
+    white-space: normal;
+  }
+
+  .upload {
+    flex-wrap: wrap;
+  }
+
+  .upload__name {
+    max-width: 60%;
+  }
+
+  .upload__meta {
+    flex: 1 1 120px;
+  }
+
+  .upload__bar {
+    flex: 1 1 80px;
+    width: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .openwith-row__note {
+    white-space: normal;
+  }
+
+  .fm__dialog-actions {
+    align-items: stretch;
+  }
+}
+
+/* 触屏：点击目标放大到 ≥36px，并露出「更多操作」按钮 */
+@media (max-width: 760px), (pointer: coarse), (any-pointer: coarse) {
+  .tile__more,
+  .row__more {
+    display: inline-flex;
+  }
+
+  .fm__grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+}
+
+@media (pointer: coarse), (any-pointer: coarse) {
+  .fm__space {
+    height: 36px;
+  }
+
+  .fm__search {
+    height: 36px;
+  }
+
+  .fm__crumb {
+    padding: 4px var(--space-2);
+  }
+
+  .move-row {
+    min-height: 44px;
+  }
+
+  .move-row__toggle,
+  .move-row__toggle-placeholder {
+    width: 36px;
+    height: 36px;
+  }
+
+  .openwith-row {
+    min-height: 48px;
+  }
+
+  .fm__dialog-actions .wl-btn {
+    min-height: 40px;
+  }
+}
+
+/* 手机横屏（高度很矮）：压缩上下 chrome，把高度让给文件列表 / 对话框 */
+@media (max-height: 500px) {
+  .fm {
+    --fm-pad: 6px;
+  }
+
+  .fm__toolbar {
+    gap: 4px;
+    padding: 4px var(--space-2);
+  }
+
+  .fm__crumbs {
+    padding: 4px var(--space-2);
+  }
+
+  .fm__overlay {
+    padding: var(--space-2);
+  }
+
+  .fm__dialog {
+    padding: var(--space-3);
+  }
+
+  .fm__move-tree {
+    max-height: 32vh;
+    max-height: 32dvh;
+  }
+
+  .fm__openwith-list {
+    max-height: 34vh;
+    max-height: 34dvh;
+  }
 }
 </style>

@@ -656,7 +656,8 @@ const editing = computed(() => editOpen.value)
         <p v-if="assets.loanQ.trim()" class="wl-hint">换个关键词试试，或清空搜索。</p>
       </div>
 
-      <table v-else class="loans">
+      <div v-else class="loans-wrap">
+      <table class="loans">
         <thead>
           <tr>
             <th>物品</th>
@@ -728,6 +729,7 @@ const editing = computed(() => editOpen.value)
           </tr>
         </tbody>
       </table>
+      </div>
     </template>
 
     <!-- ------------------------------------------------------------ 物品详情 -->
@@ -1368,10 +1370,14 @@ const editing = computed(() => editOpen.value)
 }
 
 /* ---------------------------------------------------------------- 借还表格 */
-.loans {
+.loans-wrap {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.loans {
   width: 100%;
   border-collapse: collapse;
   font-size: 12.5px;
@@ -1878,4 +1884,371 @@ const editing = computed(() => editOpen.value)
 .assets .loans__sub {
   color: var(--text-tertiary);
 }
+
+/* ---------------------------------------------------------------- 响应式 */
+
+@media (max-width: 760px) {
+  .assets {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .assets__head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .assets .assets__tabs {
+    flex: none;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .assets .tab {
+    flex: none;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .assets .tab--sm {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+  }
+
+  .assets__head-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .assets .assets__head-actions .wl-btn {
+    min-height: 38px;
+  }
+
+  .assets__todo {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .todopill {
+    height: auto;
+    min-height: 32px;
+    padding: 4px 10px;
+  }
+
+  .assets .assets__alert {
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .assets .assets__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .assets .stat {
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  .assets .stat--wide {
+    grid-column: span 1;
+    min-width: 0;
+  }
+
+  .assets .stat__num {
+    font-size: 17px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .assets .filters {
+    gap: 6px;
+  }
+
+  .assets .filters__search {
+    flex: 1 1 100%;
+    max-width: none;
+    min-width: 0;
+    height: 38px;
+  }
+
+  .assets .filters .wl-select {
+    flex: 1 1 calc(50% - 3px);
+    width: auto;
+    min-width: 0;
+    min-height: 36px;
+  }
+
+  .assets .filters .assets__tabs--sub {
+    flex: 1 1 100%;
+  }
+
+  .assets .filters .wl-btn {
+    flex: 1 1 auto;
+    min-height: 38px;
+  }
+
+  .assets .filters__check {
+    min-height: 32px;
+  }
+
+  .items {
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    gap: 8px;
+  }
+
+  .assets .item {
+    padding: 10px;
+  }
+
+  .item__top {
+    flex-wrap: wrap;
+  }
+
+  .item__name {
+    overflow-wrap: anywhere;
+  }
+
+  .item__qty {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .loans {
+    min-width: 760px;
+  }
+
+  .loans th,
+  .loans td {
+    padding: 8px 6px;
+  }
+
+  .loans th:first-child,
+  .loans td:first-child {
+    padding-left: 10px;
+  }
+
+  .loans th:last-child,
+  .loans td:last-child {
+    padding-right: 10px;
+  }
+
+  .loans__actions .wl-btn {
+    height: auto;
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+
+  .drawer__panel {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .drawer__head {
+    gap: 8px;
+  }
+
+  .drawer__title {
+    overflow-wrap: anywhere;
+  }
+
+  .drawer__qty {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .drawer__actions {
+    flex-wrap: wrap;
+  }
+
+  .drawer__actions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .drawer__sub {
+    gap: 6px;
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 10px;
+  }
+
+  .facts dd {
+    overflow-wrap: anywhere;
+  }
+
+  .history__row {
+    padding: 8px;
+  }
+
+  .history__admin {
+    flex-wrap: wrap;
+  }
+
+  .history__admin .wl-btn {
+    height: auto;
+    min-height: 32px;
+    padding: 4px 10px;
+  }
+
+  .dialog {
+    padding: 8px;
+  }
+
+  .dialog :deep(.dialog__panel) {
+    width: min(520px, 100%);
+    max-height: 100%;
+    padding: 14px;
+    gap: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dialog :deep(.wl-input),
+  .dialog :deep(.wl-select) {
+    height: 38px;
+  }
+
+  .dialog__title {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog__actions {
+    flex-wrap: wrap;
+  }
+
+  .dialog__actions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .grid2 {
+    gap: 8px;
+  }
+
+  .lend-item {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .cats__add {
+    flex-wrap: wrap;
+  }
+
+  .cats__add .wl-input {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  .cats__add .wl-btn {
+    min-height: 36px;
+  }
+}
+
+@media (max-width: 560px) {
+  .assets .assets__head-actions .wl-btn {
+    flex: 1 1 auto;
+  }
+
+  .assets .assets__stats {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .assets .stat {
+    flex: 0 0 auto;
+    min-width: 86px;
+  }
+
+  .assets .stat--wide {
+    grid-column: auto;
+    min-width: 118px;
+  }
+
+  .dialog {
+    padding: 6px;
+  }
+
+  .dialog :deep(.dialog__panel) {
+    padding: 12px;
+  }
+
+  .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grid2__wide {
+    grid-column: auto;
+  }
+
+  .dialog__actions .wl-btn {
+    flex: 1 1 100%;
+  }
+
+  .drawer__panel {
+    width: 100%;
+  }
+
+  .drawer__qty-sub {
+    margin-left: 0;
+  }
+
+  .drawer__actions .wl-btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-height: 500px) {
+  .assets {
+    gap: 6px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .assets .stat {
+    padding: 6px 10px;
+  }
+
+  .assets .stat__num {
+    font-size: 16px;
+  }
+
+  .assets .item {
+    padding: 8px 10px;
+  }
+
+  .dialog {
+    padding: 6px;
+  }
+
+  .dialog :deep(.dialog__panel) {
+    max-height: 100%;
+    padding: 10px 12px;
+    gap: 8px;
+    overflow-y: auto;
+  }
+
+  .drawer__panel {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+}
+
 </style>

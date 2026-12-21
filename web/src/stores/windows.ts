@@ -145,13 +145,16 @@ export const useWindows = defineStore('windows', {
       const offset = (this.windows.length % 6) * 28
 
       const id = nextId()
+      // 层叠偏移不能让窗口跑出工作区：小屏/窄桌面窗口上偏移后的右下角会超出屏幕
+      const openX = Math.round((area.w - w) / 2 - 60) + offset
+      const openY = Math.round((area.h - h) / 2 - 40) + offset
       this.windows.push({
         id,
         appId: input.appId,
         title: input.title,
         args,
-        x: Math.max(8, Math.round((area.w - w) / 2 - 60) + offset),
-        y: Math.max(8, Math.round((area.h - h) / 2 - 40) + offset),
+        x: Math.max(8, Math.min(openX, Math.max(8, area.w - w - 8))),
+        y: Math.max(8, Math.min(openY, Math.max(8, area.h - h - 8))),
         w,
         h,
         z: ++this.topZ,
@@ -203,6 +206,28 @@ export const useWindows = defineStore('windows', {
       }
       this.persist()
       playSystem('close')
+    },
+
+    /**
+     * 视口变小（拆分窗口、旋转、缩放浏览器）时把窗口收回可见工作区。
+     * 桌面壳仍只在宽屏出现，但 820-1000px 的窄桌面很容易把已开窗口甩到屏幕外。
+     */
+    clampToViewport(): void {
+      const area = workArea()
+      for (const win of this.windows) {
+        if (win.maximized) {
+          win.x = 8
+          win.y = 8
+          win.w = Math.max(320, area.w - 16)
+          win.h = Math.max(220, area.h - 16)
+          continue
+        }
+        win.w = Math.min(win.w, Math.max(320, area.w - 16))
+        win.h = Math.min(win.h, Math.max(220, area.h - 16))
+        win.x = Math.max(8, Math.min(win.x, Math.max(8, area.w - win.w - 8)))
+        win.y = Math.max(8, Math.min(win.y, Math.max(8, area.h - win.h - 8)))
+      }
+      this.persist()
     },
 
     focus(id: string): void {

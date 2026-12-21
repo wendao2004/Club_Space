@@ -681,18 +681,25 @@ onUnmounted(() => {
 
 <style scoped>
 .se {
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: 100%;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
   background: var(--surface-0);
 }
 
 .se__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  row-gap: 6px;
   flex: none;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line-hair);
   background: var(--surface-1);
@@ -704,6 +711,7 @@ onUnmounted(() => {
 }
 
 .se__name {
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 34%;
   overflow: hidden;
@@ -711,6 +719,15 @@ onUnmounted(() => {
   white-space: nowrap;
   font-size: var(--fs-body);
   font-weight: 600;
+}
+
+.se__bar > .wl-badge,
+.se__sheets,
+.se__pos,
+.se__divider,
+.se__bar > .wl-icon-btn,
+.se__bar > .wl-btn {
+  flex: none;
 }
 
 .se__sheets {
@@ -758,6 +775,7 @@ onUnmounted(() => {
 
 .se__body {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
 }
@@ -766,9 +784,12 @@ onUnmounted(() => {
 
 .se__grid {
   flex: 1;
+  width: 100%;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface-1);
 }
 
@@ -829,6 +850,7 @@ onUnmounted(() => {
   text-align: center;
   cursor: pointer;
   user-select: none;
+  touch-action: manipulation;
 }
 
 .se__num.is-active {
@@ -848,6 +870,7 @@ onUnmounted(() => {
   white-space: nowrap;
   text-overflow: ellipsis;
   cursor: cell;
+  touch-action: manipulation;
 }
 
 .se__cell.is-active {
@@ -888,13 +911,107 @@ onUnmounted(() => {
 
 .se__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  row-gap: 2px;
   flex: none;
+  min-width: 0;
   padding: 4px var(--space-3);
   border-top: 1px solid var(--line-hair);
   background: var(--surface-1);
   font-size: var(--fs-caption);
+  line-height: 1.4;
   color: var(--text-tertiary);
+}
+
+/* ================================================================
+   响应式适配：手机 / 平板 / 横屏
+   - 顶栏自动换行，位置指示 / 行列操作 / 保存都留在视口内；
+   - 表格区自己横向滚动，窄屏缩窄列宽多露出几列；
+   - 底栏换行显示，不再把窗口顶宽。
+   ================================================================ */
+
+@media (max-width: 760px) {
+  .se__bar {
+    gap: 6px;
+    padding: var(--space-2);
+  }
+
+  .se__spacer {
+    display: none;
+  }
+
+  .se__name {
+    flex: 1 1 80px;
+    max-width: 42%;
+  }
+
+  .se__sheets {
+    max-width: 130px;
+  }
+
+  .se__divider {
+    display: none;
+  }
+
+  .se__bar > .wl-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .se__col {
+    width: 96px;
+  }
+
+  .se__numCol,
+  .se__num {
+    width: 40px;
+  }
+
+  .se__conflictText {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .se__body .wl-empty {
+    padding: var(--space-4) var(--space-2);
+  }
+
+  .se__foot {
+    padding: 4px var(--space-2);
+  }
+}
+
+@media (pointer: coarse), (any-pointer: coarse) {
+  .se__bar > .wl-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .se__sheets {
+    height: 36px;
+  }
+
+  .se__bar > .wl-btn {
+    min-height: 40px;
+  }
+}
+
+/* 手机横屏（高度很矮）：压缩顶栏与底栏 */
+@media (max-height: 500px) {
+  .se__bar {
+    row-gap: 4px;
+    padding: 4px var(--space-2);
+  }
+
+  .se__foot {
+    padding: 2px var(--space-2);
+  }
+
+  .se__conflictText {
+    flex-basis: 100%;
+    min-width: 0;
+  }
 }
 </style>

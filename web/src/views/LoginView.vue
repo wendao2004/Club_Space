@@ -295,10 +295,12 @@ function switchMode(): void {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: var(--space-4);
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) calc(var(--space-4) + env(safe-area-inset-right))
+    calc(var(--space-4) + env(safe-area-inset-bottom)) calc(var(--space-4) + env(safe-area-inset-left));
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* 与桌面壁纸同源的"晨雾光斑"：登录页也是这套系统的一部分 */
@@ -337,6 +339,7 @@ function switchMode(): void {
 .login__card {
   position: relative;
   z-index: 1;
+  margin: auto;
   width: 100%;
   max-width: 380px;
   padding: var(--space-6) var(--space-5) var(--space-5);
@@ -436,5 +439,15 @@ function switchMode(): void {
   color: var(--text-tertiary);
   text-align: center;
   line-height: 1.5;
+}
+@media (max-width: 420px) {
+  .login {
+    padding: calc(var(--space-3) + env(safe-area-inset-top)) calc(var(--space-3) + env(safe-area-inset-right))
+      calc(var(--space-3) + env(safe-area-inset-bottom)) calc(var(--space-3) + env(safe-area-inset-left));
+  }
+
+  .login__card {
+    padding: var(--space-5) var(--space-4) var(--space-4);
+  }
 }
 </style>

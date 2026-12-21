@@ -1052,7 +1052,7 @@ function chatTextOf(msg: DrawChatMsg): string {
     <!-- ======================================================= 大厅 -->
     <template v-if="view === 'lobby'">
       <header class="bar">
-        <div class="bar-title"><Icon name="brush" :size="18" />你画我猜</div>
+        <div class="bar-title"><Icon name="brush" :size="18" /><span>你画我猜</span></div>
         <div class="spacer" />
         <button class="wl-btn wl-btn--ghost" @click="openHistory">
           <Icon name="clock" :size="15" />历史对局
@@ -1115,7 +1115,7 @@ function chatTextOf(msg: DrawChatMsg): string {
         <button class="wl-icon-btn" title="返回大厅" @click="view = 'lobby'">
           <Icon name="chevron-left" :size="16" />
         </button>
-        <div class="bar-title"><Icon name="clock" :size="18" />历史对局</div>
+        <div class="bar-title"><Icon name="clock" :size="18" /><span>历史对局</span></div>
         <div class="spacer" />
         <button class="wl-icon-btn" :disabled="historyBusy" title="刷新" @click="openHistory">
           <Icon name="refresh" :size="16" :class="{ spin: historyBusy }" />
@@ -1439,6 +1439,7 @@ function chatTextOf(msg: DrawChatMsg): string {
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  min-width: 0;
 }
 
 .bar {
@@ -1455,8 +1456,16 @@ function chatTextOf(msg: DrawChatMsg): string {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
+}
+
+.bar-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .spacer {
@@ -1485,12 +1494,14 @@ function chatTextOf(msg: DrawChatMsg): string {
 
 .new-room {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
 }
 
 .new-room .wl-input {
   flex: 1;
+  min-width: 0;
 }
 
 .rounds-select {
@@ -1525,6 +1536,7 @@ function chatTextOf(msg: DrawChatMsg): string {
 .room-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -1649,6 +1661,8 @@ function chatTextOf(msg: DrawChatMsg): string {
 
 .word-display {
   font-size: 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .word-display strong {
@@ -1958,6 +1972,7 @@ function chatTextOf(msg: DrawChatMsg): string {
 .history-board-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   min-height: 32px;
 }
@@ -2072,7 +2087,50 @@ function chatTextOf(msg: DrawChatMsg): string {
  * 窄屏改成单列：**画布优先**（手机上唯一值得占满屏的东西），玩家横排一条
  * 左右滑，聊天压到最下面、限高可滚动。历史详情同理（回合列表挪到上面）。
  */
+/* 触屏设备：色块与笔宽按钮放大一档（桌面保持紧凑的 22/26px） */
+@media (pointer: coarse) {
+  .color-chip {
+    width: 28px;
+    height: 28px;
+  }
+
+  .width-chip {
+    width: 30px;
+    height: 30px;
+  }
+}
+
 @media (max-width: 760px) {
+  .bar {
+    height: auto;
+    min-height: 44px;
+    padding: 4px 8px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .bar-title {
+    flex: 0 1 auto;
+  }
+
+  .bar .wl-icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .body {
+    padding: 10px;
+  }
+
+  .room-card {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .room-action .wl-btn {
+    min-height: 40px;
+  }
+
   .table {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto auto;
@@ -2082,6 +2140,39 @@ function chatTextOf(msg: DrawChatMsg): string {
 
   .board {
     order: 1;
+  }
+
+  .board-head {
+    min-height: 32px;
+    gap: 6px;
+  }
+
+  .word-choice {
+    min-height: 40px;
+  }
+
+  .tools {
+    gap: 6px;
+    row-gap: 6px;
+  }
+
+  .tool-group {
+    gap: 4px;
+  }
+
+  .color-chip {
+    width: 32px;
+    height: 32px;
+  }
+
+  .width-chip {
+    width: 34px;
+    height: 34px;
+  }
+
+  .tools .wl-icon-btn {
+    min-width: 36px;
+    min-height: 36px;
   }
 
   .players {
@@ -2099,8 +2190,25 @@ function chatTextOf(msg: DrawChatMsg): string {
 
   .chat {
     order: 3;
-    max-height: 26vh;
+    max-height: 24vh;
     padding: 6px;
+  }
+
+  .chat-list {
+    padding: 4px;
+  }
+
+  .chat-input-row {
+    padding: 6px 4px 2px;
+    gap: 6px;
+  }
+
+  .chat-input-row .wl-input {
+    height: 40px;
+  }
+
+  .chat-input-row .wl-btn {
+    min-height: 40px;
   }
 
   .history-detail {
@@ -2112,6 +2220,121 @@ function chatTextOf(msg: DrawChatMsg): string {
 
   .turn-list {
     max-height: 26vh;
+  }
+
+  .phase-panel {
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 10px;
+    overflow-y: auto;
+  }
+
+  .phase-panel > * {
+    margin: auto;
+  }
+
+  .result-panel {
+    min-width: 0;
+    width: 100%;
+    max-width: 380px;
+    padding: var(--space-4);
+  }
+
+  .rank-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .new-room {
+    gap: 8px;
+  }
+
+  .new-room input.wl-input {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .rounds-select {
+    flex: 1 1 90px;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+  }
+
+  .new-room .wl-btn {
+    flex: 1 1 140px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .bar {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+
+  .body {
+    padding: 8px;
+  }
+
+  .word-display {
+    font-size: 14px;
+  }
+
+  .word-display strong {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+
+  .word-masked {
+    letter-spacing: 4px;
+  }
+
+  .room-card {
+    padding: 8px;
+  }
+
+  .result-panel {
+    padding: var(--space-3);
+  }
+}
+
+/* 手机横屏 / 矮窗口：压缩顶栏与内边距，把高度留给画布 */
+@media (max-height: 500px) {
+  .bar {
+    height: auto;
+    min-height: 38px;
+    padding: 2px 8px;
+  }
+
+  .table {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .board-head {
+    min-height: 28px;
+  }
+
+  .tools {
+    gap: 6px;
+  }
+
+  .chat-list {
+    padding: 4px;
+  }
+
+  .chat-input-row {
+    padding: 4px;
+  }
+
+  .phase-panel {
+    padding: 8px;
   }
 }
 </style>

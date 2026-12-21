@@ -2049,6 +2049,7 @@ watch(
   align-items: center;
   gap: var(--space-2);
   height: 44px;
+  min-width: 0;
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line-hair);
   flex: none;
@@ -2056,10 +2057,12 @@ watch(
 
 .bar-title {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .spacer {
@@ -3163,6 +3166,7 @@ watch(
 
 .picker {
   width: min(520px, 100%);
+  max-width: 100%;
   max-height: 82%;
   background: var(--surface-1);
   border: 1px solid var(--border);
@@ -3243,6 +3247,7 @@ watch(
 
 .add-new {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   padding-top: var(--space-2);
@@ -3281,6 +3286,7 @@ watch(
 
 .pl-form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-3);
@@ -3430,6 +3436,119 @@ watch(
 
   .pl-actions .wl-btn {
     flex: 1 1 auto;
+  }
+}
+
+/* ---------------- 320px 小屏与横屏矮窗口补充 */
+
+@media (max-width: 390px) {
+  .bar {
+    gap: var(--space-1);
+    padding: 0 10px;
+  }
+
+  .bar-title {
+    gap: 4px;
+    font-size: 12.5px;
+  }
+
+  .entries {
+    padding: 6px 10px;
+  }
+
+  .online-search {
+    flex-wrap: wrap;
+  }
+
+  .online-search .wl-input {
+    flex: 1 1 140px;
+  }
+
+  .add-new .wl-input {
+    flex: 1 1 140px;
+  }
+
+  .playbar {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+
+  .now {
+    padding: var(--space-3);
+  }
+}
+
+@media (pointer: coarse), (max-width: 620px) {
+  .side-item,
+  .side-playlist,
+  .ptab {
+    min-height: 36px;
+  }
+
+  .pick-actions .wl-btn {
+    min-height: 34px;
+  }
+}
+
+@media (max-height: 500px) {
+  .bar {
+    height: 38px;
+  }
+
+  .entries {
+    gap: 4px;
+    padding: 4px var(--space-2);
+  }
+
+  .entries__sub {
+    display: none;
+  }
+
+  .now,
+  .now--idle {
+    padding: var(--space-3);
+  }
+
+  .hero {
+    gap: var(--space-3);
+  }
+
+  .hero-cover {
+    width: 84px;
+    height: 84px;
+    border-radius: 12px;
+  }
+
+  .vinyl {
+    width: 58px;
+    height: 58px;
+  }
+
+  .playbar {
+    gap: 4px;
+    padding: 4px var(--space-2);
+  }
+
+  .pb-cover {
+    width: 34px;
+    height: 34px;
+  }
+
+  .pb-center {
+    gap: 2px;
+  }
+
+  .mask {
+    padding: 8px;
+  }
+
+  .picker {
+    max-height: 94%;
+  }
+
+  .section-head {
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-1);
   }
 }
 </style>

@@ -905,6 +905,7 @@ watch(
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  min-width: 0;
   position: relative;
   /* 米纸底：原型的主色调，比纯白暖一点，跟桌面壁纸也不打架 */
   background: var(--surface-0);
@@ -918,6 +919,7 @@ watch(
   align-items: center;
   gap: var(--space-2);
   height: 48px;
+  min-width: 0;
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line-hair);
   flex: none;
@@ -941,12 +943,15 @@ watch(
 .brand {
   display: flex;
   flex-direction: column;
+  flex: none;
+  min-width: 0;
   line-height: 1.15;
 }
 
 .brand strong {
   font-size: var(--fs-subtitle);
   letter-spacing: 2px;
+  white-space: nowrap;
 }
 
 .brand span {
@@ -957,12 +962,14 @@ watch(
 .tabs {
   display: flex;
   gap: 2px;
+  min-width: 0;
   margin-left: var(--space-3);
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: 5px;
   height: 28px;
   padding: 0 10px;
@@ -1004,11 +1011,18 @@ watch(
 .body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
   padding: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* 滚动容器里的子块保留自身高度：否则像分类条这种带 overflow-x 的块
+   会被 flex 压成 0 高（滚动容器自动最小尺寸为 0），在家宽下整条消失。 */
+.body > * {
+  flex-shrink: 0;
 }
 
 .today {
@@ -1138,13 +1152,19 @@ watch(
 
 .cats {
   display: flex;
+  flex: none;
   gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cat {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
   gap: 2px;
@@ -1190,7 +1210,7 @@ watch(
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
   gap: var(--space-2);
 }
 
@@ -1361,6 +1381,7 @@ watch(
   margin: 0;
   font-size: var(--fs-body);
   font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
 }
 
 .row-sub {
@@ -1511,11 +1532,16 @@ watch(
   flex: none;
 }
 
+.dhero > div {
+  min-width: 0;
+}
+
 .dhero h1 {
   margin: 4px 0 2px;
   font-size: 22px;
   font-family: "Songti SC", "STSong", "SimSun", serif;
   font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
 }
 
 .dsub {
@@ -1719,6 +1745,7 @@ watch(
 
 .cta {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   padding-top: var(--space-2);
   position: sticky;
@@ -1753,6 +1780,12 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+}
+
+.ing-edit .wl-input,
+.step-edit .wl-input {
+  min-width: 0;
 }
 
 .ing-edit .wl-input:first-child {
@@ -1987,6 +2020,7 @@ watch(
   left: 50%;
   bottom: var(--space-3);
   transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--space-2));
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1999,9 +2033,31 @@ watch(
   z-index: 11;
 }
 
+.timer-bar > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .timer-bar b {
+  flex: none;
   font-family: var(--font-mono);
   font-size: var(--fs-subtitle);
+}
+
+/* 分类条在窄屏（手机和平板）换行，避免一整排 pill 横向越界；
+   宽窗口保持单行横向滚动。 */
+@media (max-width: 900px) {
+  .cats {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    overflow-x: visible;
+  }
+
+  .cat {
+    flex: 0 0 auto;
+  }
 }
 
 @media (max-width: 520px) {
@@ -2010,16 +2066,113 @@ watch(
     display: none;
   }
 
+  /* 窄屏顶栏分两行：第一行品牌 + 操作，第二行页签排满整行可横向滚动 */
   .bar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 44px;
+    row-gap: 4px;
     gap: var(--space-1);
+    padding: 6px var(--space-3);
+  }
+
+  .tabs {
+    order: 5;
+    flex: 1 0 100%;
+    margin-left: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .body {
     padding: var(--space-3);
   }
 
+  .dhero {
+    padding: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .dhero-seal {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+
+  .dhero h1 {
+    font-size: 19px;
+  }
+
   .cook-text {
     font-size: 21px;
+  }
+}
+
+@media (max-width: 420px) {
+  .field-row {
+    flex-direction: column;
+  }
+
+  .block-head,
+  .scale-head {
+    flex-wrap: wrap;
+  }
+
+  .step {
+    flex-wrap: wrap;
+  }
+
+  .step p {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 521px) and (max-height: 500px) {
+  .bar {
+    height: 40px;
+  }
+}
+
+@media (max-height: 500px) {
+  .bar {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .cook-head {
+    height: 40px;
+  }
+
+  .cook-body {
+    padding: var(--space-3) var(--space-4) var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .cook-stepno {
+    font-size: 30px;
+  }
+
+  .cook-text {
+    font-size: 19px;
+    line-height: 1.5;
+  }
+
+  .cook-foot {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .cook-btn {
+    height: 40px;
+  }
+
+  .done {
+    padding: var(--space-3);
+    gap: var(--space-2);
   }
 }
 </style>

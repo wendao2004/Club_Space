@@ -131,4 +131,32 @@ const onboardUrl = computed(() => {
   opacity: 0;
   transform: translateX(-50%) translateY(-12px);
 }
+@media (max-width: 640px) {
+  .banner {
+    top: calc(var(--space-2) + env(safe-area-inset-top));
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    width: calc(100vw - 16px);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .banner__icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .banner__body {
+    flex: 1 1 150px;
+  }
+
+  .banner__detail {
+    font-size: 11px;
+  }
+
+  .banner__action {
+    order: 4;
+    flex: 1 1 100%;
+    height: 34px;
+  }
+}
 </style>

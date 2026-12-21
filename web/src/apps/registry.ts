@@ -80,7 +80,6 @@ export const APPS: AppDef[] = [
     group: '常用',
     defaultSize: { w: 980, h: 620 },
     minSize: { w: 520, h: 360 },
-    mobileHint: '请在电脑上使用：侧栏固定 180px，手机屏幕放不下，而且手机端没有上传入口',
     component: () => import('@/apps/FileManagerApp.vue'),
   },
   {
@@ -159,7 +158,6 @@ export const APPS: AppDef[] = [
     group: '常用',
     defaultSize: { w: 1080, h: 720 },
     minSize: { w: 640, h: 500 },
-    mobileHint: '请在电脑上使用：牌桌是"1fr + 290px"两栏，手机上主体只剩一条缝',
     component: () => import('@/apps/WerewolfApp.vue'),
   },
   {

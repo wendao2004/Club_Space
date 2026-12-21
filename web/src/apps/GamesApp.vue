@@ -719,7 +719,7 @@ onBeforeUnmount(() => {
         <button class="wl-btn wl-btn--ghost" @click="backToLobby">
           <Icon name="arrow-left" :size="16" />返回大厅
         </button>
-        <div class="bar-title"><Icon name="grid" :size="16" />{{ room?.title ?? '对局' }}</div>
+        <div class="bar-title"><Icon name="grid" :size="16" /><span class="bar-title__text">{{ room?.title ?? '对局' }}</span></div>
         <span v-if="room" class="wl-badge" :class="statusClass(room?.status)">
           {{ statusLabel(room?.status) }}
         </span>
@@ -1045,6 +1045,14 @@ onBeforeUnmount(() => {
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
+  min-width: 0;
+}
+
+.bar-title__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .spacer {
@@ -1158,6 +1166,7 @@ onBeforeUnmount(() => {
 .room-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-bottom: var(--space-1);
 }
@@ -1167,11 +1176,14 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .room-players {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  row-gap: 2px;
   gap: var(--space-2);
   font-size: 13px;
   color: var(--text-secondary);
@@ -1498,6 +1510,7 @@ onBeforeUnmount(() => {
 .wait-hint {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   width: 100%;
   font-size: 13px;
@@ -1632,6 +1645,8 @@ onBeforeUnmount(() => {
   position: relative;
   width: 340px;
   max-width: calc(100% - 32px);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
   padding: var(--space-4);
   display: flex;
   flex-direction: column;
@@ -1754,6 +1769,197 @@ onBeforeUnmount(() => {
 @keyframes games-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ---------------------------------------------------------------- 窄屏（手机 / 平板竖屏） */
+
+@media (max-width: 760px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 8px;
+  }
+
+  .bar-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .bar .spacer {
+    display: none;
+  }
+
+  .stats {
+    order: 10;
+    flex: 1 1 100%;
+    white-space: normal;
+    font-size: 12px;
+  }
+
+  .room-id {
+    order: 10;
+    flex: 1 1 100%;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .lobby-body {
+    padding: 10px;
+  }
+
+  .room-card {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .room-actions .wl-btn {
+    min-height: 40px;
+  }
+
+  /*
+   * 对局：手机上棋盘必须优先占满宽度。
+   * 让整块 room-body 纵向滚动，棋盘按宽度等比撑开（XiangqiBoard 里有对应规则），
+   * 信息面板排在棋盘下面随页面滚，而不是挤掉棋盘高度。
+   */
+  .room-body,
+  .room-body.narrow {
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 8px;
+    gap: 10px;
+  }
+
+  .room-body .board-col,
+  .room-body.narrow .board-col {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .room-body .info-col,
+  .room-body.narrow .info-col {
+    width: auto;
+    flex: none;
+    overflow: visible;
+    padding-right: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .room-body .history {
+    max-height: 160px;
+  }
+
+  .history-block {
+    min-height: 0;
+  }
+
+  .section-title {
+    margin-bottom: var(--space-1);
+  }
+
+  .hist-row {
+    font-size: 12px;
+  }
+
+  .actions .wl-btn,
+  .wait-hint .wl-btn,
+  .result .wl-btn {
+    min-height: 40px;
+  }
+
+  .turnbox {
+    flex-wrap: wrap;
+  }
+
+  .modal {
+    max-width: calc(100% - 16px);
+    padding: var(--space-3);
+  }
+
+  .side-btn {
+    min-height: 44px;
+  }
+
+  .modal-actions {
+    flex-wrap: wrap;
+  }
+
+  .modal-actions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .popover-layer {
+    padding: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .bar {
+    gap: 4px 6px;
+    padding: 8px 6px;
+  }
+
+  .bar-title {
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .bar .wl-btn {
+    gap: 4px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .room-actions .wl-btn {
+    padding: 0 10px;
+  }
+
+  .turn-flash__text {
+    font-size: 18px;
+    padding: var(--space-2) var(--space-4);
+  }
+}
+
+/* 横屏矮屏：压缩留白，弹层可滚动 */
+@media (max-height: 500px) {
+  .bar {
+    padding: 4px 8px;
+    gap: 4px 8px;
+  }
+
+  .lobby-body {
+    padding: 8px;
+  }
+
+  .room-body {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .room-id {
+    display: none;
+  }
+
+  .info-col {
+    gap: var(--space-2);
+  }
+
+  .groups {
+    gap: var(--space-3);
+  }
+
+  .modal {
+    max-height: calc(100% - 12px);
+    padding: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .level-btn {
+    padding: var(--space-1) var(--space-2);
   }
 }
 </style>

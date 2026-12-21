@@ -4837,6 +4837,139 @@ async function main() {
         `scrollWidth ${mEntries.scrollW} > 视口 ${mEntries.viewW}`,
       )
     }
+
+    // ---- 全量应用的响应式回归（手机竖屏 / 横屏 / 平板 / 小屏 320px） ----
+    //
+    // 这一节不针对某个应用写死布局，而是对移动端宫格里的**每一个应用**做同一件事：
+    // 打开 → 量页面与 .app__body 有没有横向溢出 → 关掉。
+    // 移植应用（iframe）还要量 iframe 内部文档 —— iframe 自己不会把宿主撑宽，
+    // 内部工具栏横向溢出只会在框里被裁掉，宿主层的 scrollWidth 看不出来。
+    console.log('\n【响应式 · 全量应用】')
+
+    const setViewport = async (w, h, touch = true) => {
+      await cdp.send(
+        'Emulation.setDeviceMetricsOverride',
+        { width: w, height: h, deviceScaleFactor: 2, mobile: touch },
+        sessionId,
+      )
+      await cdp.send(
+        'Emulation.setTouchEmulationEnabled',
+        { enabled: touch, maxTouchPoints: touch ? 5 : 0 },
+        sessionId,
+      )
+      await cdp.send('Page.navigate', { url: `${BASE}/` }, sessionId)
+      await sleep(2500)
+    }
+
+    const openTile = async (name) => {
+      const opened = await evaluate(`(() => {
+        const tile = [...document.querySelectorAll('.apps__tile')]
+          .find((t) => t.textContent.includes(${JSON.stringify(name)}))
+        if (!tile) return false
+        tile.click()
+        return true
+      })()`)
+      if (!opened) return false
+      await sleep(1000)
+      return true
+    }
+
+    const closeApp = async () => {
+      await evaluate(`(() => { document.querySelector('.app__back')?.click(); return true })()`)
+      await sleep(200)
+    }
+
+    const measureApp = async () =>
+      JSON.parse(
+        await evaluate(`JSON.stringify((() => {
+          const doc = document.documentElement
+          const body = document.querySelector('.app__body')
+          let frame = null
+          const iframe = body?.querySelector('iframe.ported__frame')
+          if (iframe) {
+            try {
+              const fd = iframe.contentDocument
+              if (fd) {
+                frame = {
+                  scroll: fd.documentElement.scrollWidth,
+                  client: fd.documentElement.clientWidth,
+                }
+              }
+            } catch {}
+          }
+          return {
+            inApp: !!document.querySelector('.app'),
+            title: document.querySelector('.app__title')?.textContent?.trim() ?? '',
+            docScroll: doc.scrollWidth,
+            docClient: doc.clientWidth,
+            bodyScroll: body?.scrollWidth ?? 0,
+            bodyClient: body?.clientWidth ?? 0,
+            frame,
+          }
+        })())`),
+      )
+
+    await setViewport(390, 844, true)
+    const tileNames = JSON.parse(
+      await evaluate(`JSON.stringify([...document.querySelectorAll('.apps__tile')].map((t) => t.textContent.trim()))`),
+    )
+    assert(tileNames.length >= 26, '移动端宫格列出全部可进入应用', `${tileNames.length} 个`)
+    for (const name of tileNames) {
+      const opened = await openTile(name)
+      if (!opened) {
+        bad(`390px · ${name} 能从宫格打开`, '找不到对应 tile')
+        continue
+      }
+      const m = await measureApp()
+      assert(m.inApp, `390px · ${name} 打开后渲染应用层`, m.title)
+      const overflow = Math.max(0, m.docScroll - m.docClient, m.bodyScroll - m.bodyClient)
+      assert(
+        overflow <= 2,
+        `390px · ${name} 页面无横向溢出`,
+        `doc ${m.docScroll}/${m.docClient} · body ${m.bodyScroll}/${m.bodyClient}`,
+      )
+      if (m.frame) {
+        assert(
+          m.frame.scroll <= m.frame.client + 2,
+          `390px · ${name} 内部文档无横向溢出`,
+          `iframe ${m.frame.scroll}/${m.frame.client}`,
+        )
+      }
+      await closeApp()
+    }
+
+    const KEY_APPS = ['文件', '聊天', '狼人杀', '听歌房', '灶边', '设置', '象棋']
+    for (const [w, h, label] of [
+      [320, 568, '320px 小屏'],
+      [844, 390, '844×390 横屏'],
+      [768, 1024, '768px 平板'],
+    ]) {
+      await setViewport(w, h, true)
+      const shell = JSON.parse(
+        await evaluate(`JSON.stringify({
+          mobile: !!document.querySelector('.m'),
+          desktop: !!document.querySelector('.desktop'),
+          tiles: document.querySelectorAll('.apps__tile').length,
+        })`),
+      )
+      assert(
+        shell.mobile && !shell.desktop && shell.tiles > 0,
+        `${label} 仍渲染移动壳（不跳回桌面壳）`,
+        JSON.stringify(shell),
+      )
+      for (const name of KEY_APPS) {
+        const opened = await openTile(name)
+        if (!opened) continue
+        const m = await measureApp()
+        const overflow = Math.max(0, m.docScroll - m.docClient, m.bodyScroll - m.bodyClient)
+        assert(
+          m.inApp && overflow <= 2,
+          `${label} · ${name} 无横向溢出`,
+          `inApp=${m.inApp} doc ${m.docScroll}/${m.docClient} body ${m.bodyScroll}/${m.bodyClient}`,
+        )
+        await closeApp()
+      }
+    }
   } finally {
     // 关浏览器要按这个顺序来，每一步都挡着一种具体的失败：
     //   1. CDP Browser.close —— 让 Chrome 自己走正常退出流程，最快最干净

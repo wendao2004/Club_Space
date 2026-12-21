@@ -1032,4 +1032,32 @@ const riverLabels = computed(() => [
 .board--locked .board__hit {
   cursor: not-allowed;
 }
+
+/* ---------------------------------------------------------------- 窄屏 / 横屏 */
+
+/*
+ * 手机竖屏：父组件（GamesApp）的 narrow 布局会变成整页纵向滚动，棋盘区不再有
+ * 确定高度。这时让 SVG 按**宽度**撑满（宽度 100%、高度由 aspect-ratio 推出），
+ * 棋盘跟着屏幕宽度走，尽量大且不被裁切。
+ */
+@media (max-width: 760px) {
+  .board {
+    height: auto;
+    padding: 6px;
+  }
+
+  .board__svg {
+    flex: none;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+  }
+}
+
+/* 矮屏 / 横屏：压缩四周留白，把高度让给棋盘 */
+@media (max-height: 500px) {
+  .board {
+    padding: 4px;
+  }
+}
 </style>

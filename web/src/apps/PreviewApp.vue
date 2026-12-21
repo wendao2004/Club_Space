@@ -564,18 +564,28 @@ watch([isOffice, isTable], ([office, tbl]) => {
 .pv {
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: 100%;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 .pv__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  row-gap: 6px;
   flex: none;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line-hair);
   background: var(--surface-1);
+}
+
+.pv__bar > .wl-btn {
+  flex: none;
 }
 
 .pv__icon {
@@ -584,6 +594,7 @@ watch([isOffice, isTable], ([office, tbl]) => {
 }
 
 .pv__name {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -615,11 +626,15 @@ watch([isOffice, isTable], ([office, tbl]) => {
 
 .pv__body {
   flex: 1;
+  min-width: 0;
   min-height: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: var(--space-3);
   background: var(--surface-0);
   /* 翻页按钮贴在图片两侧，用绝对定位（不占布局，图片仍居中） */
@@ -657,6 +672,7 @@ watch([isOffice, isTable], ([office, tbl]) => {
   background: var(--surface-1);
   color: var(--text-secondary);
   cursor: pointer;
+  touch-action: manipulation;
   box-shadow: var(--shadow-card);
   opacity: 0.88;
   transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
@@ -693,7 +709,10 @@ watch([isOffice, isTable], ([office, tbl]) => {
 }
 
 .pv__frame {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 100%;
   border: none;
   border-radius: 6px;
@@ -705,12 +724,17 @@ watch([isOffice, isTable], ([office, tbl]) => {
 .pv__tableWrap {
   display: flex;
   flex-direction: column;
-  min-height: 0;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .pv__tableBox {
   overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
   min-height: 0;
   border: 1px solid var(--line-hair);
   border-radius: 6px;
@@ -797,5 +821,74 @@ watch([isOffice, isTable], ([office, tbl]) => {
   line-height: 1.6;
   color: var(--text-secondary);
   text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ================================================================
+   响应式适配：手机 / 平板 / 横屏
+   - 顶栏允许换行，文件名可收缩，按钮不会把窗口撑宽；
+   - 内容区始终在窗口内滚动（表格自己横向滚动，不带动整页）；
+   - 触屏翻页按钮放大到 44px，矮屏压缩上下留白。
+   ================================================================ */
+
+@media (max-width: 760px) {
+  .pv__bar {
+    padding: var(--space-2);
+  }
+
+  .pv__spacer {
+    display: none;
+  }
+
+  .pv__name {
+    flex: 1 1 100px;
+  }
+
+  .pv__bar > .wl-btn {
+    padding: 0 10px;
+  }
+
+  .pv__body {
+    padding: var(--space-2);
+  }
+
+  .pv__body .wl-empty {
+    padding: var(--space-4) var(--space-2);
+  }
+}
+
+@media (pointer: coarse), (any-pointer: coarse) {
+  .pv__nav {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pv__nav--prev {
+    left: var(--space-2);
+  }
+
+  .pv__nav--next {
+    right: var(--space-2);
+  }
+
+  .pv__bar > .wl-btn {
+    min-height: 40px;
+  }
+}
+
+@media (max-height: 500px) {
+  .pv__bar {
+    padding: 4px var(--space-2);
+    row-gap: 4px;
+  }
+
+  .pv__body {
+    padding: var(--space-2);
+  }
+
+  .pv__nav {
+    width: 38px;
+    height: 38px;
+  }
 }
 </style>

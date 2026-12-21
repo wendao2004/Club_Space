@@ -218,6 +218,7 @@ watch(
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -225,7 +226,7 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 44px;
+  min-height: 44px;
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line-hair);
   flex: none;
@@ -235,6 +236,7 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
 }
@@ -296,6 +298,7 @@ watch(
 
 .compose-input {
   width: 100%;
+  min-width: 0;
   resize: vertical;
   min-height: 64px;
   padding: 8px 10px;
@@ -400,7 +403,9 @@ watch(
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .post-kind {
@@ -455,19 +460,23 @@ watch(
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .post-resolution {
   margin: 0;
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
   font-size: 12px;
   color: #1f7a4d;
   background: rgba(48, 164, 108, 0.12);
   border-radius: var(--radius-sm);
   padding: 3px 8px;
   align-self: flex-start;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- 窄屏（手机） */
@@ -476,19 +485,94 @@ watch(
    在 390px 宽下别横向溢出（类型标签 + 提交按钮一行放不下就换行）。 */
 @media (max-width: 520px) {
   .bar {
-    padding: 0 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 8px;
   }
 
   .compose {
+    gap: 6px;
     padding: 8px;
   }
 
   .kind-row {
     flex-wrap: wrap;
+    row-gap: 6px;
   }
 
   .compose-hint {
     margin-left: 0;
+  }
+
+  .filters {
+    padding: 6px 8px;
+  }
+
+  .post {
+    padding: 10px;
+  }
+
+  .post-head {
+    gap: 6px;
+  }
+
+  .list {
+    padding: 8px;
+  }
+}
+
+/* 触屏：自绘的胶囊按钮/输入框补足触控尺寸，输入字号 16px 防 iOS 自动放大 */
+@media (pointer: coarse), (hover: none) {
+  .kind-chip,
+  .filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+
+  .compose-input {
+    font-size: 16px;
+  }
+
+  .compose-foot .wl-btn {
+    min-height: 40px;
+  }
+
+  .post-del {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+
+/* 横屏手机：压缩顶部输入区，给留言列表留出滚动空间 */
+@media (max-height: 500px) {
+  .bar {
+    min-height: 36px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .compose {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+
+  .compose-input {
+    height: 44px;
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+
+  .filters {
+    padding: 4px 8px;
+  }
+
+  .list {
+    gap: 6px;
+    padding: 6px 8px;
   }
 }
 </style>

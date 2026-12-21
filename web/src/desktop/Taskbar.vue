@@ -406,7 +406,16 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60vw;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.taskbar__center::-webkit-scrollbar {
+  display: none;
 }
 
 /* ---------------------------------------------------------------- 开始按钮 */
@@ -453,6 +462,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   width: 40px;
   height: 40px;
+  flex: none;
   border-radius: 6px;
   transition: background var(--dur-fast) var(--ease-out);
 }
@@ -711,5 +721,14 @@ onBeforeUnmount(() => {
 
 .volfly__link:hover {
   text-decoration: underline;
+}
+@media (max-width: 900px) {
+  .taskbar__clock {
+    padding: 0 var(--space-1);
+  }
+
+  .taskbar__date {
+    display: none;
+  }
 }
 </style>

@@ -121,6 +121,12 @@ export const useUi = defineStore('ui', {
     setTheme(theme: Theme): void {
       this.theme = theme
       document.documentElement.dataset.theme = theme
+      // 让手机浏览器地址栏/状态栏跟随应用内主题（不只是跟随系统偏好）
+      const color = theme === 'dark' ? '#0b1220' : '#f4f7fb'
+      for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+        meta.removeAttribute('media')
+        meta.content = color
+      }
       try {
         localStorage.setItem(THEME_KEY, theme)
       } catch {

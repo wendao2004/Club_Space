@@ -52,6 +52,99 @@ const notice = ref<Notice | null>(null)
 
 const frameRef = ref<HTMLIFrameElement | null>(null)
 
+/* ---------------------------------------------------------------- 窄屏垫片
+ *
+ * 移植应用各自带了移动端断点，但断点之间仍有缝隙（例如 768px 平板正好落在
+ * 桌面版式里，ribbon 还被 overflow:hidden 裁着），少数弹层也没有给矮横屏
+ * 限高。宿主在 iframe 里注入一小段防御性样式，只在 iframe 窄/矮时生效：
+ *   - 只补上游没写的属性（:where() 零优先级，上游规则永远优先）；
+ *   - 桌面宽窗口不注入、不改变上游任何既有响应式行为；
+ *   - 760–900 的平板宽度让文档/笔记的 ribbon 能横向滑动，不再裁掉按钮；
+ *   - 窄屏/矮屏兜底禁止 body 横向溢出，弹层限制在视口内并可内部滚动。
+ * 注入发生在 iframe 的 load 之后，随 iframe 尺寸变化自动启用或移除。
+ */
+const MOBILE_SHIM_ID = 'wl-ported-mobile-shim'
+const MOBILE_SHIM_CSS = `
+@media (min-width: 701px) and (max-width: 900px) {
+  .app .ribbon-panel,
+  .ed-ribbon .ribbon-panel {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+}
+@media (max-width: 820px), (max-height: 520px) {
+  html,
+  body {
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+  :where(#app, .app, .app-shell, .shell, .workspace) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  :where(dialog, [role='dialog'], .modal-panel, .dialog, .picker, .sheet) {
+    max-width: calc(100vw - 12px);
+    max-height: calc(100dvh - 12px);
+  }
+  :where(.dialog-footer, .modal-footer, .modal__foot, .modal__foot-right, .actions) {
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 520px) {
+  :where(dialog, [role='dialog'], .modal-panel, .dialog, .picker, .sheet) {
+    max-height: calc(100dvh - 12px);
+    overflow-y: auto;
+  }
+}
+`
+
+/** iframe 当前是否处于手机/平板/矮横屏尺度；宽桌面窗口不启用垫片。 */
+function isNarrowFrame(el: HTMLIFrameElement): boolean {
+  try {
+    return el.clientWidth <= 900 || el.clientHeight <= 520
+  } catch {
+    return false
+  }
+}
+
+function syncMobileShim(): void {
+  const frame = frameRef.value
+  if (!frame) return
+  let doc: Document | null = null
+  try {
+    doc = frame.contentDocument
+  } catch {
+    return
+  }
+  if (!doc?.head) return
+  const enabled = isNarrowFrame(frame)
+  const existing = doc.getElementById(MOBILE_SHIM_ID)
+  if (enabled && !existing) {
+    const style = doc.createElement('style')
+    style.id = MOBILE_SHIM_ID
+    style.textContent = MOBILE_SHIM_CSS
+    doc.head.appendChild(style)
+  } else if (!enabled && existing) {
+    existing.remove()
+  }
+}
+
+let frameResizeObserver: ResizeObserver | null = null
+let observedFrame: HTMLIFrameElement | null = null
+
+function observeFrame(): void {
+  const frame = frameRef.value
+  if (observedFrame === frame) return
+  frameResizeObserver?.disconnect()
+  frameResizeObserver = null
+  observedFrame = frame
+  if (!frame) return
+  if (typeof ResizeObserver !== 'undefined') {
+    frameResizeObserver = new ResizeObserver(() => syncMobileShim())
+    frameResizeObserver.observe(frame)
+  }
+}
+
 /** 真正塞进 iframe 的地址：`?file=` 与附加参数都在这里拼。 */
 const frameSrc = computed(() => {
   const params = new URLSearchParams()
@@ -104,6 +197,13 @@ function stopWatching(): void {
   scanTimer = 0
 }
 
+/** iframe 文档就绪：开始读状态，注入窄屏垫片并监听尺寸变化。 */
+function onFrameLoad(): void {
+  watchReadOnly()
+  syncMobileShim()
+  observeFrame()
+}
+
 /** 垫片会告诉我们文件有没有真的被应用接收（见 puter-club.js 的 reportLaunch）。 */
 function onMessage(event: MessageEvent): void {
   if (event.source !== frameRef.value?.contentWindow) return
@@ -113,6 +213,7 @@ function onMessage(event: MessageEvent): void {
 }
 
 window.addEventListener('message', onMessage)
+window.addEventListener('resize', syncMobileShim)
 
 async function probe(): Promise<void> {
   state.value = 'probing'
@@ -137,6 +238,10 @@ watch(
 
 onBeforeUnmount(() => {
   window.removeEventListener('message', onMessage)
+  window.removeEventListener('resize', syncMobileShim)
+  frameResizeObserver?.disconnect()
+  frameResizeObserver = null
+  observedFrame = null
   stopWatching()
 })
 
@@ -191,7 +296,7 @@ watch(() => props.src, probe)
       :src="frameSrc"
       :title="title"
       allow="clipboard-read; clipboard-write"
-      @load="watchReadOnly"
+      @load="onFrameLoad"
     />
 
 

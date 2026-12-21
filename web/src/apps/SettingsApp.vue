@@ -526,7 +526,7 @@ watch(
               </button>
             </div>
 
-            <div class="sfx-row">
+            <div class="sfx-row sfx-row--range">
               <div class="sfx-row__text">
                 <div class="sfx-row__title">
                   音量<span class="sfx-vol">{{ Math.round(soundState.volume * 100) }}%</span>
@@ -558,7 +558,7 @@ watch(
               </div>
             </div>
 
-            <div class="sfx-row">
+            <div class="sfx-row sfx-row--notify">
               <div class="sfx-row__text">
                 <div class="sfx-row__title">
                   桌面通知
@@ -1446,4 +1446,304 @@ watch(
 .sfx-chip:active {
   transform: translateY(1px);
 }
+
+/* ---------------------------------------------------------------- 响应式 */
+
+@media (max-width: 760px) {
+  .settings__frame {
+    flex-direction: column;
+  }
+
+  .settings__nav {
+    flex: none;
+    flex-direction: row;
+    width: 100%;
+    gap: 4px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .settings__tab {
+    flex: none;
+    height: 38px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .settings__content {
+    min-height: 0;
+    padding: 12px 10px;
+    gap: 12px;
+  }
+
+  .settings__content .wl-input,
+  .settings__content .wl-select {
+    height: 38px;
+  }
+
+  .settings__content .wl-btn {
+    min-height: 38px;
+  }
+
+  .wp-custom__current .wl-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .settings__head h2 {
+    font-size: 17px;
+  }
+
+  .settings__head p {
+    line-height: 1.5;
+  }
+
+  .settings__card {
+    padding: 12px;
+  }
+
+  .settings__card-head {
+    margin-bottom: 10px;
+  }
+
+  .settings__card-head .wl-hint {
+    line-height: 1.5;
+  }
+
+  .theme-grid {
+    max-width: none;
+    gap: 8px;
+  }
+
+  .wp-grid {
+    max-width: none;
+    gap: 8px;
+  }
+
+  .wp-opt {
+    height: 52px;
+  }
+
+  .wp-custom {
+    gap: 8px;
+  }
+
+  .wp-custom__current {
+    max-width: 100%;
+  }
+
+  .wp-custom__name {
+    max-width: min(220px, 55vw);
+  }
+
+  .profile {
+    gap: 12px;
+  }
+
+  .profile__info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .profile__name,
+  .profile__username {
+    overflow-wrap: anywhere;
+  }
+
+  .account-form {
+    align-items: stretch;
+    width: 100%;
+    max-width: none;
+  }
+
+  .account-form .wl-btn {
+    min-height: 40px;
+  }
+
+  .check-item {
+    gap: 10px;
+  }
+
+  .check-item__icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .check-item__desc {
+    line-height: 1.55;
+  }
+
+  .check-item__fix {
+    gap: 8px;
+  }
+
+  .check-item__fix .wl-btn {
+    min-height: 38px;
+  }
+
+  .settings__retry {
+    min-height: 38px;
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat {
+    min-width: 0;
+    padding: 10px 12px;
+  }
+
+  .stat__value {
+    font-size: 19px;
+    overflow-wrap: anywhere;
+  }
+
+  .sfx-row {
+    gap: 10px;
+    padding: 10px 0;
+  }
+
+  .sfx-row .wl-btn {
+    min-height: 38px;
+  }
+
+  .sfx-row--range {
+    flex-wrap: wrap;
+  }
+
+  .sfx-row--range .sfx-range {
+    flex: 1 1 100%;
+    width: 100%;
+    height: 36px;
+  }
+
+  .sfx-row--notify {
+    flex-wrap: wrap;
+  }
+
+  .sfx-switch {
+    width: 48px;
+    height: 28px;
+  }
+
+  .sfx-switch__knob {
+    left: 4px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .sfx-switch--on .sfx-switch__knob {
+    left: 26px;
+  }
+
+  .sfx-grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
+  }
+
+  .sfx-chip {
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+
+  .settings__link {
+    min-height: 38px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .settings__content {
+    gap: 10px;
+    padding: 10px 8px;
+  }
+
+  .settings__nav {
+    padding: 5px 6px;
+  }
+
+  .settings__tab {
+    height: 36px;
+    padding: 0 10px;
+  }
+
+  .settings__card {
+    padding: 10px;
+  }
+
+  .wp-grid {
+    gap: 6px;
+  }
+
+  .wp-opt {
+    height: 46px;
+  }
+
+  .sfx-row--notify .wl-btn {
+    flex: 1 1 100%;
+  }
+
+  .profile {
+    align-items: flex-start;
+  }
+
+  .profile__avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 19px;
+  }
+
+  .check-item__title {
+    gap: 6px;
+  }
+
+  .check-item__fix .wl-btn {
+    width: 100%;
+  }
+
+  .settings__head h2 {
+    font-size: 16px;
+  }
+
+  .stat__value {
+    font-size: 17px;
+  }
+
+  .sfx-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 500px) {
+  .settings__nav {
+    overflow-x: auto;
+  }
+
+  .settings__tab {
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .settings__content {
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .settings__head h2 {
+    margin-bottom: 0;
+  }
+
+  .settings__card {
+    padding: 10px;
+  }
+}
+
 </style>

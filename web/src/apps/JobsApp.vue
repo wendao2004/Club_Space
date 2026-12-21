@@ -232,6 +232,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -241,10 +242,11 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
   flex: none;
-  height: 44px;
-  padding: 0 var(--space-2) 0 var(--space-3);
+  min-height: 44px;
+  padding: 4px var(--space-2) 4px var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -260,11 +262,13 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
+  white-space: nowrap;
 }
 
 .jobs__count {
   font-size: 12px;
   color: var(--text-tertiary);
+  white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------- 汇总条 */
@@ -286,6 +290,7 @@ onBeforeUnmount(() => {
 .jobs__error {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   flex: none;
   padding: var(--space-2) var(--space-3);
@@ -296,9 +301,10 @@ onBeforeUnmount(() => {
 }
 
 .jobs__error-text {
-  flex: 1;
+  flex: 1 1 140px;
   min-width: 0;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- 内容区 */
@@ -351,6 +357,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -364,12 +371,15 @@ onBeforeUnmount(() => {
 
 .job__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .job__name {
+  flex: 1;
+  min-width: 0;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text);
@@ -381,7 +391,8 @@ onBeforeUnmount(() => {
 .job__meta {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
   font-size: 11.5px;
   color: var(--text-tertiary);
 }
@@ -439,14 +450,17 @@ onBeforeUnmount(() => {
 .job__foot {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 6px var(--space-2);
   min-height: 24px;
 }
 
 .job__pct {
   flex: 1;
+  min-width: 0;
   font-size: 12px;
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .job__foot > span:first-child:not(.job__pct) {
@@ -456,6 +470,7 @@ onBeforeUnmount(() => {
 .job__dl {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: var(--space-1);
   height: 24px;
   padding: 0 var(--space-2);
@@ -483,6 +498,17 @@ onBeforeUnmount(() => {
   color: var(--danger);
   font-size: 12px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.job__error > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.job__error :deep(svg) {
+  flex: none;
+  margin-top: 2px;
 }
 
 .job__message {
@@ -490,5 +516,64 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: var(--text-secondary);
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- 窄屏（手机） */
+
+@media (max-width: 520px) {
+  .jobs__bar {
+    padding: 4px 6px 4px 8px;
+  }
+
+  .jobs__summary,
+  .jobs__error {
+    padding: 6px 8px;
+  }
+
+  .jobs__body {
+    padding: 8px;
+  }
+
+  .job {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .job__foot {
+    gap: 6px;
+  }
+}
+
+/* 触屏：下载产物是个 24px 的链接，手机上要能点得中 */
+@media (pointer: coarse), (hover: none) {
+  .job__dl {
+    height: auto;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .jobs__bar .wl-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* 横屏手机：压缩卡片的上下留白 */
+@media (max-height: 500px) {
+  .jobs__bar {
+    min-height: 40px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .jobs__body {
+    padding: 6px 8px;
+  }
+
+  .job {
+    gap: 6px;
+    padding: 8px 10px;
+  }
 }
 </style>

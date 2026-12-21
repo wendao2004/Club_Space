@@ -863,6 +863,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  min-width: 0;
 }
 
 .tools__topbar {
@@ -883,6 +884,7 @@ onBeforeUnmount(() => {
   flex: 1;
   display: flex;
   min-height: 0;
+  min-width: 0;
 }
 
 /* ---- 左侧列表 ---- */
@@ -1002,6 +1004,7 @@ onBeforeUnmount(() => {
 
 .head__title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -1025,6 +1028,7 @@ onBeforeUnmount(() => {
 
 .block__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
@@ -1157,6 +1161,7 @@ onBeforeUnmount(() => {
 
 .picker-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -1181,6 +1186,7 @@ onBeforeUnmount(() => {
 
 .browser__spaces {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
 }
 
@@ -1380,6 +1386,7 @@ onBeforeUnmount(() => {
 
 .tools__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -1389,6 +1396,7 @@ onBeforeUnmount(() => {
 
 .actions__hint {
   margin: 0;
+  min-width: 0;
   color: var(--text-tertiary);
   font-size: 12px;
 }
@@ -1396,5 +1404,113 @@ onBeforeUnmount(() => {
 .actions__btns {
   display: flex;
   gap: var(--space-2);
+}
+/* ---------------- 窄屏（手机 / 紧窄窗口） ---------------- */
+
+@media (max-width: 640px) {
+  .tools__topbar {
+    padding: 6px 12px;
+  }
+
+  .tools__scroll {
+    padding: 12px;
+  }
+
+  .tools__actions {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .actions__btns {
+    margin-left: auto;
+  }
+
+  .browser__list {
+    max-height: 45dvh;
+  }
+
+  .chip__name {
+    max-width: 150px;
+  }
+
+  .notice {
+    padding: 10px 12px;
+  }
+
+  .output {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .tools__topbar {
+    padding: 5px 10px;
+  }
+
+  .tools__scroll {
+    padding: 10px;
+  }
+
+  .tools__actions {
+    padding: 8px 10px;
+  }
+
+  .actions__btns {
+    flex: 1 1 100%;
+  }
+
+  .actions__btns .wl-btn {
+    flex: 1;
+  }
+
+  .chip__name {
+    max-width: 110px;
+  }
+
+  .browser__head {
+    padding: 6px 8px;
+  }
+
+  .browser__row {
+    padding: 8px;
+  }
+}
+
+@media (max-height: 500px) {
+  .tools__topbar {
+    padding: 4px 10px;
+  }
+
+  .tools__scroll {
+    padding: 10px 12px;
+  }
+
+  .tools__actions {
+    padding: 6px 12px;
+  }
+
+  .browser__list {
+    max-height: 32dvh;
+  }
+
+  .block {
+    margin-top: var(--space-4);
+  }
+}
+
+@media (pointer: coarse) {
+  .tool-item,
+  .browser__row {
+    min-height: 40px;
+  }
+
+  .check {
+    min-height: 40px;
+  }
+
+  .chip__x {
+    width: 28px;
+    height: 28px;
+  }
 }
 </style>

@@ -1351,4 +1351,279 @@ onMounted(() => {
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-popup);
 }
+
+/* ---------------------------------------------------------------- 响应式 */
+
+@media (max-width: 760px) {
+  .ops__tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ops__tab {
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 40px;
+    padding: 8px 12px;
+    white-space: nowrap;
+  }
+
+  .ops__body {
+    padding: 12px 10px;
+  }
+
+  .ops__body .wl-input,
+  .ops__body .wl-select,
+  .ops__modal .wl-input {
+    height: 38px;
+  }
+
+  .ops__bar .wl-icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .ops__section {
+    gap: 12px;
+  }
+
+  .ops__alert {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .ops__alert-text {
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  .ops__alert-text code {
+    word-break: break-all;
+  }
+
+  .ops__status {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .ops__status-head {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .ops__status-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ops__status-actions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .ops__disable {
+    padding: 10px;
+  }
+
+  .ops__disable .ops__row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ops__disable .ops__code {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  .ops__disable .ops__row .wl-btn {
+    flex: 1 1 auto;
+    min-height: 38px;
+  }
+
+  .ops__setup {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .ops__secret {
+    padding: 10px;
+    font-size: 15px;
+    letter-spacing: 1px;
+  }
+
+  .ops__row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ops__row .wl-input {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  .ops__row .wl-btn {
+    flex: 0 0 auto;
+    min-height: 38px;
+  }
+
+  .ops__url {
+    width: auto;
+    min-width: 0;
+  }
+
+  .ops__code {
+    width: 100%;
+    max-width: 220px;
+  }
+
+  .ops__security,
+  .ops__hint {
+    padding: 12px;
+  }
+
+  .ops__bullets {
+    padding-left: 18px;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+
+  .ops__opcard {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .ops__ophead {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .ops__opmeta {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+
+  .ops__opdesc {
+    overflow-wrap: anywhere;
+  }
+
+  .ops__params {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .ops__opactions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ops__opactions .wl-btn {
+    min-width: 120px;
+    min-height: 40px;
+  }
+
+  .ops__result {
+    gap: 10px;
+  }
+
+  .ops__streams {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .ops__pre {
+    max-height: 180px;
+    padding: 10px;
+    font-size: 11.5px;
+  }
+
+  .ops__modal {
+    padding: 8px;
+  }
+
+  .ops__modal-card {
+    max-height: 100%;
+    gap: 10px;
+    padding: 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ops__modal .ops__code {
+    width: 100%;
+    max-width: 180px;
+  }
+
+  .ops__actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ops__actions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 560px) {
+  .ops__body {
+    padding: 10px 8px;
+  }
+
+  .ops__opcard,
+  .ops__status,
+  .ops__setup,
+  .ops__security,
+  .ops__hint {
+    padding: 10px;
+  }
+
+  .ops__status-actions .wl-btn {
+    flex: 1 1 100%;
+  }
+
+  .ops__row .wl-btn {
+    flex: 1 1 auto;
+  }
+
+  .ops__modal-card {
+    width: 100%;
+    padding: 12px;
+  }
+
+  .ops__actions .wl-btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-height: 500px) {
+  .ops__tab {
+    min-height: 36px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .ops__body {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .ops__pre {
+    max-height: 120px;
+  }
+
+  .ops__modal {
+    padding: 6px;
+  }
+
+  .ops__modal-card {
+    max-height: 100%;
+    gap: 8px;
+    padding: 12px;
+    overflow-y: auto;
+  }
+}
+
 </style>

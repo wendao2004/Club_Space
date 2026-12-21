@@ -49,6 +49,10 @@ function start(): void {
     <p v-if="blocked" class="dk__warn">
       浏览器拦下了新标签页。允许本页弹窗，或直接访问 <code>/dead-kill/</code>。
     </p>
+    <p class="dk__note">
+      这是第一人称射击，需要键盘鼠标（WASD 移动、鼠标转头与开镜、指针锁）才能游玩；
+      手机和平板只能查看介绍，无法操作。
+    </p>
     <p class="dk__hint">
       WASD 移动 · 右键开镜 · R 换弹 · Shift 疾跑 · C 蹲下 · Esc 释放鼠标
     </p>
@@ -140,11 +144,45 @@ function start(): void {
   color: var(--danger);
 }
 
+.dk__note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  line-height: var(--lh);
+}
+
 .dk__hint {
   margin: 0;
   margin-top: auto;
   font-size: var(--fs-caption);
   color: var(--text-tertiary);
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .dk {
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .dk__title,
+  .dk__sub,
+  .dk__list,
+  .dk__warn {
+    overflow-wrap: anywhere;
+  }
+
+  .dk__go {
+    align-self: stretch;
+    min-height: 44px;
+  }
+
+  .dk__hint {
+    margin-top: var(--space-2);
+  }
 }
 </style>

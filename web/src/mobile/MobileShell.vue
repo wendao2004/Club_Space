@@ -18,6 +18,7 @@ import {
   fileKind,
   formatBytes,
   formatTime,
+  uploadFile,
   type FileEntry,
   type FileListing,
   type JobView,
@@ -109,6 +110,32 @@ const fileLoading = ref(false)
 const fileError = ref('')
 const parentId = ref<string | null>(null)
 const filesReady = ref(false)
+/** 移动端文件 Tab 的上传入口：以前只能看不能传，手机上想传个文件没地方点。 */
+const mobileFileInput = ref<HTMLInputElement | null>(null)
+const uploadingName = ref('')
+
+async function onMobileFilesPicked(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const files = [...(input.files ?? [])]
+  input.value = ''
+  if (files.length === 0) return
+  let done = 0
+  for (const file of files) {
+    uploadingName.value = file.name
+    try {
+      const result = await uploadFile(file, parentId.value, fileSpace.value)
+      done++
+      if (result.instant) ui.notify('info', '内容已存在，已秒传', file.name)
+    } catch (err) {
+      ui.notify('error', '上传失败', `${file.name}：${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  uploadingName.value = ''
+  if (done > 0) {
+    ui.notify('success', `已上传 ${done} 个文件`)
+    await loadFiles(parentId.value)
+  }
+}
 
 /** 文件夹在前、同类按名称排序，和桌面文件管理器保持一致。 */
 const sortedEntries = computed<FileEntry[]>(() => {
@@ -299,9 +326,27 @@ onBeforeUnmount(() => {
               私人
             </button>
           </div>
-          <button class="bar__btn" title="刷新" @click="reloadFiles">
-            <Icon name="refresh" :size="18" />
-          </button>
+          <div class="bar__actions">
+            <button
+              class="bar__btn"
+              :title="uploadingName ? `正在上传：${uploadingName}` : '上传到当前目录'"
+              :disabled="!!uploadingName"
+              @click="mobileFileInput?.click()"
+            >
+              <span v-if="uploadingName" class="wl-spinner" />
+              <Icon v-else name="upload" :size="18" />
+            </button>
+            <button class="bar__btn" title="刷新" :disabled="!!uploadingName" @click="reloadFiles">
+              <Icon name="refresh" :size="18" />
+            </button>
+            <input
+              ref="mobileFileInput"
+              type="file"
+              multiple
+              hidden
+              @change="onMobileFilesPicked"
+            />
+          </div>
         </div>
 
         <nav v-if="listing" class="crumbs wl-scroll" aria-label="路径">
@@ -514,13 +559,18 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   -webkit-overflow-scrolling: touch;
 }
 
 .pane {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 980px;
   min-height: 100%;
+  margin: 0 auto;
   padding: var(--space-4);
 }
 
@@ -536,7 +586,7 @@ onBeforeUnmount(() => {
 
 .apps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
   gap: var(--space-2);
 }
 
@@ -617,6 +667,13 @@ onBeforeUnmount(() => {
 .bar__title {
   font-size: var(--fs-title);
   font-weight: 600;
+}
+
+.bar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
 }
 
 .bar__btn {
@@ -984,6 +1041,8 @@ onBeforeUnmount(() => {
   align-items: stretch;
   height: calc(56px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   border-top: 1px solid var(--line-hair);
   background: var(--surface-raised);
   backdrop-filter: blur(30px) saturate(1.8);
@@ -1052,7 +1111,8 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
   flex: none;
   min-height: calc(56px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) var(--space-2) 0;
+  padding: env(safe-area-inset-top) calc(var(--space-2) + env(safe-area-inset-right)) 0
+    calc(var(--space-2) + env(safe-area-inset-left));
   border-bottom: 1px solid var(--line-hair);
   background: var(--surface-raised);
   backdrop-filter: blur(30px) saturate(1.8);
@@ -1089,7 +1149,8 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
   flex: none;
   margin: 0;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-2)
+    calc(var(--space-4) + env(safe-area-inset-left));
   background: var(--warning-soft);
   color: var(--warning);
   font-size: var(--fs-caption);
@@ -1100,5 +1161,75 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   position: relative;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* 全屏应用没有底部 Tab 兜底：输入栏/播放条贴着 Home 指示条时也要留出安全区 */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 宽屏平板 / 大屏手机横置：抽屉列数更宽，图标略大 */
+@media (min-width: 600px) {
+  .pane {
+    padding: var(--space-5);
+  }
+
+  .apps {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .apps__icon {
+    width: 58px;
+    height: 58px;
+  }
+}
+
+/* 手机横屏（高度很矮）：压缩上下壳层，把内容区让出来 */
+@media (max-height: 500px) {
+  .tabs {
+    height: calc(48px + env(safe-area-inset-bottom));
+  }
+
+  .tabs__item {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .tabs__label {
+    font-size: 11px;
+  }
+
+  .tabs__badge {
+    top: 2px;
+    left: calc(50% + 8px);
+  }
+
+  .app__bar {
+    min-height: calc(48px + env(safe-area-inset-top));
+  }
+
+  .pane {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .pane__title {
+    margin-bottom: var(--space-2);
+    font-size: 16px;
+  }
+
+  .apps {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  }
+
+  .apps__tile {
+    gap: 4px;
+    padding: 6px 4px;
+  }
+
+  .apps__icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+  }
 }
 </style>

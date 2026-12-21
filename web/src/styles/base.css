@@ -450,3 +450,75 @@ a:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------- 移动端 / 跨平台基础
+ *
+ * 手机与平板上的公共约束，写一次而不是每个应用各抄一遍：
+ *   - 动态视口单位：iOS Safari 地址栏收起/展开时 100vh 会多出一截或裁掉底部 Tab；
+ *   - 输入框 16px：iOS 对 <16px 的输入框聚焦时会自动放大页面（而且不会缩回来）；
+ *   - 点击高亮与双击缩放：应用化界面里不该出现蓝色闪块或误缩放；
+ *   - 粗指针下的最小触控尺寸；
+ *   - 横屏/刘海屏的 safe-area 交给各壳层与组件自己按需处理。
+ */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #app {
+    height: 100dvh;
+  }
+}
+
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+}
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (pointer: coarse) {
+  /* iOS 自动放大页面的阈值是 16px —— 只给触屏设备升字号，桌面保持紧凑字阶 */
+  input,
+  select,
+  textarea,
+  .wl-input,
+  .wl-select,
+  .wl-textarea {
+    font-size: 16px;
+  }
+
+  /* 触控目标至少 40px：36px 的图标键在手指下太容易点错 */
+  .wl-btn {
+    min-height: 36px;
+  }
+
+  .wl-icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+
+/* 细滚动条在触屏上不需要占位，但保留可滚动 */
+@media (pointer: coarse) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+}

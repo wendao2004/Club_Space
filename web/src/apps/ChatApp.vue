@@ -692,6 +692,32 @@ const rootEl = ref<HTMLElement | null>(null)
 const narrow = ref(false)
 const sidebarOpen = ref(true)
 let resizeObserver: ResizeObserver | null = null
+let focusScrollTimer: number | null = null
+
+/**
+ * 手机软键盘弹起时，让正在编辑的输入框（尤其是底部输入区）留在可视范围。
+ *
+ * iOS Safari 的 100dvh 不随键盘收缩，键盘只是盖在页面上；等到 focus 后布局稳定
+ * 再把输入框滚进可视区，Android / iOS 都会自己把 visual viewport 平移过去。
+ */
+function onComposerFocus(): void {
+  if (focusScrollTimer !== null) window.clearTimeout(focusScrollTimer)
+  focusScrollTimer = window.setTimeout(() => {
+    focusScrollTimer = null
+    composerEl.value?.scrollIntoView({ block: 'nearest' })
+  }, 300)
+}
+
+function onViewportResize(): void {
+  const active = document.activeElement
+  if (
+    active instanceof HTMLElement &&
+    rootEl.value?.contains(active) &&
+    (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')
+  ) {
+    active.scrollIntoView({ block: 'nearest' })
+  }
+}
 
 function applyNarrow(isNarrow: boolean): void {
   if (isNarrow === narrow.value) return
@@ -775,6 +801,7 @@ onMounted(() => {
     })
     resizeObserver.observe(rootEl.value)
   }
+  window.visualViewport?.addEventListener('resize', onViewportResize)
 })
 
 onBeforeUnmount(() => {
@@ -782,6 +809,11 @@ onBeforeUnmount(() => {
   // 只清理本组件自己的定时器与观察器。
   resizeObserver?.disconnect()
   resizeObserver = null
+  window.visualViewport?.removeEventListener('resize', onViewportResize)
+  if (focusScrollTimer !== null) {
+    window.clearTimeout(focusScrollTimer)
+    focusScrollTimer = null
+  }
   if (searchTimer !== null) {
     window.clearTimeout(searchTimer)
     searchTimer = null
@@ -1134,9 +1166,11 @@ onBeforeUnmount(() => {
                 v-model="draft"
                 class="wl-textarea chat__input selectable"
                 rows="1"
+                enterkeyhint="send"
                 placeholder="输入消息，Enter 发送，Shift+Enter 换行；群聊里输入 @ 可以点名"
                 @input="onDraftInput"
                 @keydown="onKeydown"
+                @focus="onComposerFocus"
                 @blur="mentionOpen = false"
               />
               <button
@@ -1160,7 +1194,7 @@ onBeforeUnmount(() => {
                 :key="candidate.id"
                 class="mention"
                 :class="{ 'mention--active': i === mentionIndex }"
-                @mousedown.prevent="pickMention(candidate)"
+                @pointerdown.prevent="pickMention(candidate)"
                 @mouseenter="mentionIndex = i"
               >
                 <span class="mention__name">{{ candidate.displayName }}</span>
@@ -1391,7 +1425,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
   color: var(--text);
   background: var(--surface-1);
 }
@@ -1445,6 +1481,8 @@ onBeforeUnmount(() => {
   bottom: 0;
   left: 0;
   z-index: 30;
+  width: min(260px, 86vw);
+  min-width: 0;
   box-shadow: var(--shadow-popup);
   transform: translateX(0);
   transition: transform var(--dur) var(--ease-out);
@@ -1778,8 +1816,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--space-2);
   flex: none;
-  height: 52px;
-  padding: 0 var(--space-3);
+  min-height: 52px;
+  padding: 4px var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -1911,6 +1949,8 @@ onBeforeUnmount(() => {
 }
 
 .msg__bubble {
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius);
@@ -1918,6 +1958,7 @@ onBeforeUnmount(() => {
   font-size: 13.5px;
   line-height: 1.5;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .msg__bubble--own {
@@ -1958,7 +1999,8 @@ onBeforeUnmount(() => {
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 
-.msg:hover .msg__actions {
+.msg:hover .msg__actions,
+.msg:focus-within .msg__actions {
   opacity: 1;
 }
 
@@ -1972,6 +2014,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
   color: inherit;
   text-decoration: none;
 }
@@ -1993,13 +2037,14 @@ onBeforeUnmount(() => {
 
 .msg__file-main {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
 
 .msg__file-name {
-  max-width: 260px;
+  max-width: min(260px, 60vw);
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
@@ -2017,7 +2062,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  min-width: 220px;
+  min-width: min(220px, 100%);
+  max-width: 100%;
 }
 
 .msg__edit-input {
@@ -2044,7 +2090,7 @@ onBeforeUnmount(() => {
 .chat__to-bottom {
   position: absolute;
   right: var(--space-4);
-  bottom: 104px;
+  bottom: calc(104px + env(safe-area-inset-bottom));
   z-index: 5;
   display: inline-flex;
   align-items: center;
@@ -2063,7 +2109,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: var(--space-2);
   flex: none;
+  min-width: 0;
   padding: var(--space-3);
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   background: var(--surface-2);
   border-top: 1px solid var(--border-subtle);
 }
@@ -2074,10 +2122,12 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .chat__input {
   flex: 1;
+  min-width: 0;
   min-height: 40px;
   max-height: 140px;
   resize: none;
@@ -2136,6 +2186,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: var(--space-4);
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   background: var(--surface-1);
 }
 
@@ -2144,6 +2195,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   width: min(420px, 100%);
   max-height: min(520px, 100%);
+  min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -2195,10 +2247,21 @@ onBeforeUnmount(() => {
 .chat__modal-foot {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   flex: none;
   padding: var(--space-3);
   border-top: 1px solid var(--border-subtle);
+}
+
+.chat__modal-foot .wl-input {
+  flex: 1 1 140px;
+  min-width: 0;
+  width: auto;
+}
+
+.chat__modal-foot .wl-btn {
+  flex: 0 0 auto;
 }
 
 .chat__modal-error {
@@ -2457,10 +2520,11 @@ onBeforeUnmount(() => {
   left: var(--space-3);
   z-index: 5;
   display: flex;
-  width: min(260px, 70%);
-  max-height: 220px;
+  width: min(260px, calc(100% - 24px));
+  max-height: min(220px, 40vh);
   flex-direction: column;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -2526,5 +2590,211 @@ onBeforeUnmount(() => {
 .member__check--on {
   border-color: var(--accent);
   background: var(--accent);
+}
+
+/* ---------------------------------------------------------------- 窄屏（手机）
+
+   侧栏在 <620px 已经切成浮层（narrow），这里继续收窄头栏/输入区/弹窗的内边距，
+   并让长消息、附件卡片和 @ 候选在 320px 宽下也不撑破容器。 */
+@media (max-width: 520px) {
+  .chat__head {
+    gap: 6px;
+    padding: 4px 8px;
+  }
+
+  .chat__members-btn {
+    padding: 0 8px;
+  }
+
+  .chat__side-head {
+    padding: 6px 8px;
+  }
+
+  .chat__offline {
+    margin: 6px 8px 0;
+    padding: 6px 10px;
+  }
+
+  .chat__list {
+    padding: 8px;
+  }
+
+  .chat__typing {
+    padding: 0 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat__composer {
+    gap: 6px;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .chat__to-bottom {
+    right: 8px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .msg__col {
+    max-width: min(560px, 82%);
+  }
+
+  .chat__mention {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: min(220px, 35vh);
+  }
+
+  .chat__modal {
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .chat__modal-card {
+    width: 100%;
+    max-height: 100%;
+    border-radius: var(--radius);
+  }
+
+  .chat__modal-head {
+    padding: 8px 8px 8px 12px;
+  }
+
+  .chat__tabs {
+    padding: 6px 8px 0;
+  }
+
+  .chat__tab {
+    height: auto;
+    min-height: 36px;
+    padding: 6px 8px;
+  }
+
+  .chat__modal-body {
+    padding: 6px;
+  }
+
+  .chat__modal-foot {
+    padding: 8px;
+  }
+}
+
+/* 横屏手机（高度很矮）：压缩头栏与输入区，把消息区留出来 */
+@media (max-height: 500px) {
+  .chat__head {
+    min-height: 44px;
+  }
+
+  .chat__list {
+    padding: 6px 8px;
+  }
+
+  .chat__composer {
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .chat__typing {
+    min-height: 14px;
+  }
+
+  .chat__input {
+    min-height: 36px;
+    max-height: 80px;
+  }
+
+  .chat__to-bottom {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+
+  .chat__modal {
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .chat__modal-card {
+    max-height: 100%;
+  }
+
+  .chat__modal-head {
+    padding: 6px 8px 6px 12px;
+  }
+
+  .chat__modal-body {
+    padding: 4px 6px;
+  }
+
+  .chat__modal-foot {
+    padding: 6px 8px;
+  }
+}
+
+/* 触屏设备：hover 才出现的消息操作在手机上永远摸不到，直接常显并给足触控尺寸；
+   触屏输入框 16px 防止 iOS 聚焦时自动放大页面。 */
+@media (pointer: coarse), (hover: none) {
+  .chat__search {
+    height: 36px;
+  }
+
+  .chat__search-input,
+  .chat__input {
+    font-size: 16px;
+  }
+
+  .chat__input {
+    min-height: 44px;
+  }
+
+  .chat__send {
+    width: 44px;
+    height: 44px;
+  }
+
+  .chat__tab {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .contact {
+    min-height: 48px;
+  }
+
+  .member {
+    min-height: 44px;
+  }
+
+  .mention {
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+
+  /* 常显操作条放到气泡下面，否则气泡会被三枚 36px 按钮挤成细条 */
+  .msg__line,
+  .msg--own .msg__line {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .msg__line {
+    align-items: flex-start;
+  }
+
+  .msg--own .msg__line {
+    align-items: flex-end;
+  }
+
+  .msg__col {
+    max-width: min(560px, 86%);
+  }
+
+  .msg__actions {
+    align-self: flex-end;
+    opacity: 1;
+  }
+
+  .msg__actions .wl-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
 }
 </style>

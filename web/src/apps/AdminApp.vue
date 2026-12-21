@@ -621,7 +621,8 @@ onMounted(() => {
                 {{ formatBytes(logicalBytes) }} —— 两者之差就是去重省下的空间。
               </p>
 
-              <table v-if="storage.byOwner.length" class="table">
+              <div v-if="storage.byOwner.length" class="table-wrap table-wrap--storage">
+              <table class="table">
                 <thead>
                   <tr>
                     <th>成员</th>
@@ -637,6 +638,7 @@ onMounted(() => {
                   </tr>
                 </tbody>
               </table>
+              </div>
 
               <template v-if="storage.topFiles.length">
                 <p class="card__meta">最大的文件（单文件不设上限，所以这里能看见"盘是怎么满的"）</p>
@@ -723,7 +725,8 @@ onMounted(() => {
             <span>暂无成员</span>
           </div>
 
-          <table v-else class="table">
+          <div v-else class="table-wrap table-wrap--members">
+          <table class="table">
             <thead>
               <tr>
                 <th>显示名</th>
@@ -789,6 +792,7 @@ onMounted(() => {
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
 
         <!-- ============================ 邀请码 ============================ -->
@@ -877,7 +881,8 @@ onMounted(() => {
             <span>还没有邀请码</span>
           </div>
 
-          <table v-else class="table">
+          <div v-else class="table-wrap table-wrap--invites">
+          <table class="table">
             <thead>
               <tr>
                 <th>邀请码</th>
@@ -930,6 +935,7 @@ onMounted(() => {
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
 
         <!-- ============================ 审计日志 ============================ -->
@@ -977,6 +983,7 @@ onMounted(() => {
               </button>
             </div>
 
+            <div class="table-wrap table-wrap--audit">
             <table class="table table--audit">
               <thead>
                 <tr>
@@ -1007,6 +1014,7 @@ onMounted(() => {
                 </tr>
               </tbody>
             </table>
+            </div>
 
             <div class="audit__foot">
               <button
@@ -1597,4 +1605,285 @@ onMounted(() => {
   color: var(--danger);
   font-size: 12.5px;
 }
+
+/* ---------------------------------------------------------------- 响应式 */
+
+.table-wrap {
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .table-wrap {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 760px) {
+  .admin__body {
+    flex-direction: column;
+  }
+
+  .admin__nav {
+    flex: none;
+    flex-direction: row;
+    width: 100%;
+    gap: 4px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin__tab {
+    flex: none;
+    height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .admin__content {
+    min-height: 0;
+    padding: 12px 10px;
+  }
+
+  .panel-title {
+    font-size: 15px;
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat {
+    min-width: 0;
+    padding: 10px;
+  }
+
+  .stat__value {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .card {
+    margin-top: 12px;
+    padding: 12px;
+  }
+
+  .card__head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .card__meta {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .card__meta .mono,
+  .verify__detail {
+    word-break: break-all;
+  }
+
+  .storagelist__row {
+    gap: 8px;
+  }
+
+  .storagelist__name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .admin__error {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+
+  .admin__error-body {
+    flex: 1 1 180px;
+  }
+
+  .table {
+    font-size: 12px;
+  }
+
+  .table th,
+  .table td {
+    padding: 8px 10px;
+  }
+
+  .table-wrap--storage .table {
+    min-width: 420px;
+  }
+
+  .table-wrap--members .table {
+    min-width: 760px;
+  }
+
+  .table-wrap--invites .table {
+    min-width: 700px;
+  }
+
+  .table-wrap--audit .table {
+    min-width: 720px;
+  }
+
+  .row-actions {
+    gap: 4px;
+  }
+
+  .wl-btn--xs {
+    height: auto;
+    min-height: 36px;
+    padding: 4px 10px;
+  }
+
+  .invite-new {
+    padding: 12px;
+  }
+
+  .invite-new__row {
+    flex-wrap: wrap;
+  }
+
+  .invite-new__code {
+    flex: 1 1 160px;
+    min-width: 0;
+    font-size: 15px;
+  }
+
+  .invite-new__row .wl-btn {
+    min-height: 38px;
+  }
+
+  .invite-form {
+    padding: 12px;
+  }
+
+  .invite-form__grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .invite-form :deep(.wl-input),
+  .invite-form :deep(.wl-select) {
+    height: 38px;
+  }
+
+  .invite-form__actions {
+    flex-wrap: wrap;
+  }
+
+  .invite-form__actions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .audit-head {
+    flex-wrap: wrap;
+  }
+
+  .audit-head .panel-title {
+    flex: 1 1 auto;
+  }
+
+  .audit-head .wl-btn,
+  .audit__foot .wl-btn {
+    min-height: 38px;
+  }
+
+  .dialog {
+    padding: 10px;
+  }
+
+  .dialog__panel {
+    width: min(380px, 100%);
+    max-height: 100%;
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dialog__title {
+    overflow-wrap: anywhere;
+  }
+
+  .dialog :deep(.wl-input),
+  .dialog :deep(.wl-select) {
+    height: 38px;
+  }
+
+  .dialog__actions {
+    flex-wrap: wrap;
+  }
+
+  .dialog__actions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin__content {
+    padding: 10px 8px;
+  }
+
+  .stat-grid {
+    gap: 6px;
+  }
+
+  .stat {
+    padding: 9px 10px;
+  }
+
+  .card {
+    padding: 10px;
+  }
+
+  .invite-form {
+    padding: 10px;
+  }
+
+  .invite-form__actions .wl-btn {
+    flex: 1 1 100%;
+  }
+
+  .dialog {
+    padding: 6px;
+  }
+
+  .dialog__panel {
+    padding: 14px;
+  }
+}
+
+@media (max-height: 500px) {
+  .admin__content {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .dialog {
+    padding: 6px;
+  }
+
+  .dialog__panel {
+    max-height: 100%;
+    padding: 12px 14px;
+    overflow-y: auto;
+  }
+
+  .dialog__title {
+    margin-bottom: 10px;
+  }
+
+  .dialog__actions {
+    margin-top: 10px;
+  }
+}
+
 </style>

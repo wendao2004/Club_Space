@@ -602,6 +602,7 @@ function isMine(debt: LedgerDebt): boolean {
 }
 
 .debt__who {
+  min-width: 0;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -649,4 +650,96 @@ function isMine(debt: LedgerDebt): boolean {
   font-size: var(--fs-caption);
   color: var(--text-tertiary);
 }
+
+/* ---------------------------------------------------------------- 响应式 */
+
+@media (max-width: 420px) {
+  .sum {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .sum__stats {
+    gap: 8px;
+  }
+
+  .stat {
+    flex: 1 1 calc(50% - 4px);
+    padding: 10px;
+  }
+
+  .stat__value {
+    font-size: 19px;
+  }
+
+  .sec {
+    padding: 10px;
+  }
+
+  .sec__head {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .sec__hint {
+    margin-left: 0;
+  }
+
+  .cat__head {
+    gap: 6px;
+  }
+
+  .cat__amount {
+    font-size: 12.5px;
+  }
+
+  .cat__count {
+    width: auto;
+    min-width: 34px;
+    font-size: 11px;
+  }
+
+  .month {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label vals'
+      'bar bar';
+    gap: 4px 8px;
+  }
+
+  .month__label {
+    grid-area: label;
+  }
+
+  .month__vals {
+    grid-area: vals;
+    justify-self: end;
+  }
+
+  .month__bar {
+    grid-area: bar;
+  }
+
+  .debt {
+    padding: 8px 10px;
+  }
+
+  .debt__top,
+  .debt__line {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .debt__amount {
+    margin-left: auto;
+  }
+}
+
+@media (max-height: 500px) {
+  .sum {
+    gap: 8px;
+    padding: 10px;
+  }
+}
+
 </style>

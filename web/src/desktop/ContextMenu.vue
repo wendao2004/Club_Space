@@ -167,4 +167,13 @@ onBeforeUnmount(() => {
   margin: var(--space-1) var(--space-2);
   background: var(--line-hair);
 }
+@media (pointer: coarse) {
+  .ctx {
+    min-width: 200px;
+  }
+
+  .ctx__item {
+    height: 40px;
+  }
+}
 </style>

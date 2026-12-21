@@ -298,6 +298,7 @@ watch(
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -305,7 +306,7 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 44px;
+  min-height: 44px;
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line-hair);
   flex: none;
@@ -315,6 +316,7 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
 }
@@ -345,6 +347,11 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+}
+
+.opt-row .wl-input {
+  min-width: 0;
 }
 
 .opt-idx {
@@ -378,6 +385,8 @@ watch(
 
 .wl-input--auto {
   width: auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* ---------------- 筛选与列表 */
@@ -392,6 +401,7 @@ watch(
 
 .list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: var(--space-3);
   display: flex;
@@ -406,6 +416,7 @@ watch(
 }
 
 .card {
+  min-width: 0;
   border: 1px solid var(--line-hair);
   border-radius: 10px;
   padding: var(--space-3);
@@ -426,7 +437,9 @@ watch(
 }
 
 .card-title {
+  min-width: 0;
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .card-desc {
@@ -434,12 +447,14 @@ watch(
   font-size: 12px;
   color: var(--text-secondary);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .card-meta {
   margin: 0;
   font-size: 11px;
   color: var(--text-tertiary);
+  overflow-wrap: anywhere;
 }
 
 /* ---------------- 选项 */
@@ -455,6 +470,7 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
   padding: 7px 10px;
   border: 1px solid var(--line-hair);
   border-radius: 8px;
@@ -525,9 +541,140 @@ watch(
   white-space: nowrap;
 }
 
+/* 窄屏 / 矮窗口：表单自身可滚动，避免选项一多就把投票列表挤出屏幕 */
+@media (max-width: 700px), (max-height: 500px) {
+  .compose {
+    max-height: 60%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 @media (max-width: 520px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    padding: 4px 8px;
+  }
+
+  .bar .wl-btn {
+    padding: 0 10px;
+  }
+
+  .compose {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .compose-row {
+    flex-wrap: wrap;
+  }
+
+  .compose-row .spacer {
+    display: none;
+  }
+
+  .compose-row > .wl-btn--primary {
+    margin-left: auto;
+  }
+
+  .filter {
+    padding: 6px 8px;
+  }
+
+  .list {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .card {
+    padding: 10px;
+  }
+
+  .card-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .card-head .spacer {
+    flex: 1 1 0;
+  }
+
+  .card-title {
+    flex: 1 1 120px;
+  }
+
+  .opt {
+    padding: 8px 10px;
+  }
+
+  /* 窄屏下选项文案允许折行，不再单行截断 */
+  .opt-text {
+    overflow: visible;
+    line-height: 1.45;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .opt-voters {
     display: none;
+  }
+}
+
+/* 触屏：选项行与表单控件给足点击高度 */
+@media (pointer: coarse), (hover: none) {
+  .opt {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .compose .wl-input,
+  .compose-row .wl-btn,
+  .bar .wl-btn,
+  .filter .wl-btn {
+    min-height: 40px;
+  }
+
+  .compose-row .wl-icon-btn,
+  .opt-row .wl-icon-btn,
+  .bar .wl-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+    height: 40px;
+  }
+
+  .check {
+    min-height: 40px;
+    font-size: 13px;
+  }
+}
+
+/* 横屏手机：再压缩顶栏与表单留白 */
+@media (max-height: 500px) {
+  .bar {
+    min-height: 40px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .compose {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+
+  .filter {
+    padding: 4px 8px;
+  }
+
+  .list {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .card {
+    gap: 6px;
+    padding: 8px 10px;
   }
 }
 </style>

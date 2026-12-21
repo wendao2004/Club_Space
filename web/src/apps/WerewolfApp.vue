@@ -1511,4 +1511,298 @@ function chatTime(at: number): string {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius);
 }
+
+/* ================================================================
+   跨平台响应式（窄屏手机 / 平板 / 横屏矮屏）
+   ================================================================ */
+
+/* 防止长房名 / 长投票名单把弹性行撑出视口 */
+.ww__head {
+  flex-wrap: wrap;
+}
+.ww__head > div {
+  min-width: 0;
+}
+.ww__sub {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.ww__create {
+  flex-wrap: wrap;
+}
+.seat {
+  min-width: 0;
+}
+.seat__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat__votes {
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
+  text-align: center;
+  line-height: 1.35;
+}
+.actionbar {
+  flex-wrap: wrap;
+}
+.over__panel {
+  max-width: calc(100% - 24px);
+}
+
+@media (max-width: 760px) {
+  .ww {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .ww__head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .ww__head-actions {
+    flex-wrap: wrap;
+  }
+
+  .ww__head-actions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .ww__create {
+    width: 100%;
+  }
+
+  .ww__create input.wl-input {
+    flex: 1 1 160px;
+    width: auto;
+    min-width: 0;
+  }
+
+  .ww__create .wl-input {
+    min-width: 0;
+  }
+
+  .ww__create .wl-btn {
+    min-height: 40px;
+  }
+
+  .ww__create-hint {
+    margin-top: 4px;
+    text-align: left;
+  }
+
+  .rooms {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+  }
+
+  .ww__banner {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ww__banner-side {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+
+  .ww__banner-hint {
+    white-space: normal;
+  }
+
+  .ww__head-actions .wl-btn {
+    min-height: 40px;
+  }
+
+  /*
+   * 房间主体：手机上改为整块纵向滚动（座位 → 日志 → 身份/板子/发言），
+   * 而不是把 1fr + 290px 两栏硬塞进 320~430px。
+   */
+  .ww__body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .board {
+    flex: none;
+    min-height: 0;
+  }
+
+  .seats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .seat {
+    padding: 8px 6px;
+  }
+
+  .seat__no {
+    font-size: 16px;
+  }
+
+  .seat__kick {
+    min-height: 28px;
+    padding: 2px 8px;
+  }
+
+  .log {
+    flex: none;
+    max-height: 150px;
+    min-height: 60px;
+  }
+
+  .side {
+    flex: none;
+    overflow: visible;
+  }
+
+  .chat__list {
+    max-height: 180px;
+  }
+
+  .chat__input .wl-input {
+    height: 40px;
+  }
+
+  .chat__input .wl-btn {
+    min-height: 40px;
+  }
+
+  .actionbar {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .actionbar__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12.5px;
+  }
+
+  .actionbar__picked {
+    font-size: 11.5px;
+  }
+
+  .actionbar .wl-btn {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+
+  .over__panel {
+    padding: 20px 16px;
+  }
+
+  .phasefx__title {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 560px) {
+  .ww__create input.wl-input {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .ww__create .ww__count,
+  .ww__create .ww__bots {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .ww__create .wl-btn {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 350px) {
+  .seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 手机横屏 / 窗口矮：压缩座位与留白，棋盘区自身可滚 */
+@media (max-height: 500px) {
+  .ww {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .ww__title {
+    font-size: 15px;
+    margin-bottom: 2px;
+  }
+
+  .seats {
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 6px;
+  }
+
+  .seat {
+    padding: 6px 4px;
+    gap: 1px;
+  }
+
+  .seat__no {
+    font-size: 15px;
+  }
+
+  .seat__name {
+    font-size: 11px;
+  }
+
+  .seat__dead,
+  .seat__off,
+  .seat__bot,
+  .seat__me,
+  .seat__pack,
+  .seat__votes {
+    font-size: 10px;
+    padding: 0 4px;
+  }
+
+  .board {
+    overflow-y: auto;
+  }
+
+  .log {
+    min-height: 60px;
+  }
+
+  .card {
+    padding: 8px 10px;
+  }
+
+  .chat__list {
+    max-height: 110px;
+  }
+
+  .actionbar {
+    padding: 6px 10px;
+  }
+
+  .actionbar .wl-btn {
+    min-height: 40px;
+  }
+
+  .over__panel {
+    padding: 16px 20px;
+  }
+
+  .phasefx__title {
+    font-size: 24px;
+  }
+}
 </style>

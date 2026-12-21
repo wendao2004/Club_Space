@@ -811,6 +811,14 @@ onBeforeUnmount(() => {
   font-size: 15px;
   font-weight: 600;
   color: var(--text);
+  min-width: 0;
+}
+
+.bar-title .selectable {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .banner {
@@ -897,6 +905,8 @@ onBeforeUnmount(() => {
 }
 
 .room-title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 14px;
   font-weight: 600;
   overflow: hidden;
@@ -1056,9 +1066,12 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
+  min-width: 0;
 }
 
 .opp-name {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
   overflow: hidden;
@@ -1126,7 +1139,9 @@ onBeforeUnmount(() => {
 
 .card-backs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
+  max-width: 100%;
 }
 
 .card-back {
@@ -1195,6 +1210,7 @@ onBeforeUnmount(() => {
 
 .card-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
 }
 
@@ -1537,6 +1553,282 @@ onBeforeUnmount(() => {
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- 窄屏（手机 / 平板竖屏） */
+
+@media (max-width: 760px) {
+  /* 内容超高（如结算 + 手牌同时在屏）时整页可滚，别把操作区裁在视口外 */
+  .ddz {
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ddz .bar {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    padding: 6px 8px;
+  }
+
+  .bar-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  .ddz .bar .spacer {
+    display: none;
+  }
+
+  /* 状态文字单独占一行，别跟标题/徽标抢 320px */
+  .status-text {
+    order: 20;
+    flex: 1 1 100%;
+    white-space: normal;
+    font-size: 12px;
+  }
+
+  .body {
+    padding: 10px;
+  }
+
+  .room-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .room-card {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .room-action .wl-btn {
+    min-height: 40px;
+  }
+
+  .result-bar {
+    margin: 8px 8px 0;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .result-counts {
+    flex-basis: 100%;
+  }
+
+  .result-bar .wl-btn {
+    min-height: 40px;
+  }
+
+  .banner--inline {
+    margin: 8px 8px 0;
+  }
+
+  .table-top {
+    padding: 8px 8px 0;
+    gap: 8px;
+  }
+
+  .opponent {
+    padding: 8px;
+    border-radius: var(--radius-sm);
+  }
+
+  .opp-head {
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .opp-head .wl-badge {
+    padding: 0 5px;
+    font-size: 10px;
+  }
+
+  .opp-num {
+    font-size: 18px;
+  }
+
+  .card-back {
+    width: 9px;
+    height: 14px;
+  }
+
+  .table-mid {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .mid-label {
+    width: 44px;
+    font-size: 11px;
+  }
+
+  .card--play {
+    width: 34px;
+    height: 48px;
+    font-size: 17px;
+  }
+
+  .card--bottom {
+    width: 34px;
+    height: 48px;
+    font-size: 17px;
+  }
+
+  /*
+   * 手牌和操作区分两行：桌面上并排时操作区（max-width 360）会把 390px 宽的
+   * 手牌区挤成 0，手机上必须先手牌、后操作。
+   */
+  .table-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 6px 8px 10px;
+  }
+
+  .my-area {
+    flex: none;
+    width: 100%;
+  }
+
+  .hand {
+    padding: 18px 6px 6px;
+  }
+
+  .actions {
+    max-width: none;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .actions .wl-btn {
+    min-height: 40px;
+  }
+
+  .wait-text {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .ddz .bar {
+    padding: 6px;
+  }
+
+  .table-top {
+    padding: 6px 6px 0;
+  }
+
+  .table-mid {
+    padding: 6px;
+  }
+
+  .table-bottom {
+    padding: 6px 6px 8px;
+  }
+
+  .actions .wl-btn {
+    padding: 0 10px;
+  }
+
+  .result-bar {
+    margin: 6px 6px 0;
+    padding: 8px;
+  }
+}
+
+/* 手机横屏：牌桌横向放得下，但高度矮 —— 压缩上下两条，把高度让给桌面 */
+@media (max-height: 500px) {
+  .ddz .bar {
+    padding: 4px 8px;
+    gap: 4px 6px;
+  }
+
+  .result-bar {
+    margin: 4px 8px 0;
+    padding: 6px 8px;
+  }
+
+  .result-title {
+    font-size: 14px;
+  }
+
+  .table-top {
+    padding: 6px 8px 0;
+    gap: 8px;
+  }
+
+  .opponent {
+    padding: 6px 8px;
+  }
+
+  .opp-head {
+    margin-bottom: 2px;
+  }
+
+  .opp-count {
+    margin-bottom: 2px;
+    font-size: 11px;
+  }
+
+  .opp-num {
+    font-size: 16px;
+  }
+
+  .card-backs {
+    display: none;
+  }
+
+  .opp-turn {
+    margin-top: 2px;
+  }
+
+  .table-mid {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .card--play {
+    width: 32px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .hand {
+    padding: 12px 6px 4px;
+  }
+
+  .card--hand {
+    width: 44px;
+    height: 62px;
+    font-size: 20px;
+  }
+
+  .card--hand + .card--hand {
+    margin-left: -16px;
+  }
+
+  .card--hand:hover {
+    transform: translateY(-6px);
+  }
+
+  .card--hand.is-selected {
+    transform: translateY(-10px);
+  }
+
+  .card--hand.is-selected:hover {
+    transform: translateY(-12px);
+  }
+
+  .table-bottom {
+    padding: 4px 8px 6px;
+  }
+
+  .actions .wl-btn {
+    min-height: 36px;
   }
 }
 </style>

@@ -22,23 +22,58 @@ const auth = useAuth()
 const ui = useUi()
 
 const width = ref(window.innerWidth)
+const height = ref(window.innerHeight)
+const coarse = ref(false)
 
-/** 断点取 820px：再窄下去窗口化布局会挤成一团，不如切移动壳。 */
-const isMobile = computed(() => width.value < 820)
+/**
+ * 断点取 820px，但触屏设备不能只看宽度：
+ * 手机横屏常见 844×390、平板竖屏 768×1024、平板横屏 1024×768 ——
+ * 只看宽度会让手机横屏突然跳回 Windows 窗口桌面壳（窗口被挤爆、状态丢失），
+ * 也会让平板横屏卡在一个拖不动的小窗口里。所以：
+ *   - 宽度 < 820：手机竖屏/小平板，切移动壳
+ *   - 主指针是粗指针（触屏）且短边 < 1100：横屏手机、iPad/安卓平板、
+ *     二合一设备的平板模式也走移动壳；带触控板/鼠标的笔记本主指针是 fine，仍用桌面壳
+ * 触屏笔记本的主指针是鼠标（fine），宽度够时仍用桌面壳。
+ */
+const isMobile = computed(
+  () => width.value < 820 || (coarse.value && Math.min(width.value, height.value) < 1100),
+)
+
+let coarseQuery: MediaQueryList | null = null
+
+function updateViewport(): void {
+  width.value = window.innerWidth
+  height.value = window.innerHeight
+  coarse.value = coarseQuery?.matches ?? false
+  ui.mobile = isMobile.value
+}
 
 function onResize(): void {
-  width.value = window.innerWidth
+  updateViewport()
+}
+
+function onOrientationChange(): void {
+  // 某些 iOS 版本旋转后 innerWidth 要过一帧才更新
+  window.setTimeout(updateViewport, 100)
+  updateViewport()
 }
 
 onMounted(async () => {
   ui.initTheme()
-  ui.mobile = isMobile.value
+  coarseQuery = window.matchMedia?.('(pointer: coarse)') ?? null
+  coarseQuery?.addEventListener?.('change', onResize)
+  updateViewport()
   window.addEventListener('resize', onResize)
+  window.addEventListener('orientationchange', onOrientationChange)
   await auth.load()
-  ui.mobile = isMobile.value
+  updateViewport()
 })
 
-onBeforeUnmount(() => window.removeEventListener('resize', onResize))
+onBeforeUnmount(() => {
+  coarseQuery?.removeEventListener?.('change', onResize)
+  window.removeEventListener('resize', onResize)
+  window.removeEventListener('orientationchange', onOrientationChange)
+})
 </script>
 
 <template>

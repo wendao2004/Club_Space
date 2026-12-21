@@ -119,6 +119,8 @@ const rootEl = ref<HTMLElement | null>(null)
 /** 宽窗口（>=900px）时右侧常驻统计面板；窄窗口收进抽屉。 */
 const narrow = ref(false)
 const drawerOpen = ref(false)
+/** 手机端筛选器默认收起，避免工具栏吃掉大半屏；桌面端始终展示。 */
+const filtersOpen = ref(false)
 let observer: ResizeObserver | null = null
 
 function applyWidth(width: number): void {
@@ -1204,9 +1206,25 @@ onBeforeUnmount(() => {
             {{ ledger.eventSummary.event.status === 'closed' ? '已封账' : '进行中' }}
           </span>
         </span>
+        <button
+          v-if="view === 'entries'"
+          class="wl-btn toolbar__filter-toggle"
+          :class="{ 'wl-btn--primary': filtersOpen }"
+          type="button"
+          :aria-expanded="filtersOpen"
+          title="展开或收起筛选条件"
+          @click="filtersOpen = !filtersOpen"
+        >
+          <Icon name="search" :size="14" />
+          <span>筛选</span>
+        </button>
       </div>
 
-      <div v-if="view === 'entries'" class="toolbar__filters">
+      <div
+        v-if="view === 'entries'"
+        class="toolbar__filters"
+        :class="{ 'toolbar__filters--collapsed': !filtersOpen }"
+      >
         <label class="filter filter--search">
           <Icon name="search" :size="14" />
           <input
@@ -1467,6 +1485,7 @@ onBeforeUnmount(() => {
               </p>
 
               <h3 class="evsec">按分类</h3>
+              <div class="evtable-wrap">
               <table class="evtable">
                 <thead>
                   <tr>
@@ -1490,8 +1509,10 @@ onBeforeUnmount(() => {
                   </tr>
                 </tbody>
               </table>
+              </div>
 
               <h3 class="evsec">按人（垫付 / 应分摊 / 还欠）</h3>
+              <div class="evtable-wrap">
               <table class="evtable">
                 <thead>
                   <tr>
@@ -1515,8 +1536,10 @@ onBeforeUnmount(() => {
                   </tr>
                 </tbody>
               </table>
+              </div>
 
               <h3 class="evsec">逐笔明细</h3>
+              <div class="evtable-wrap">
               <table class="evtable">
                 <thead>
                   <tr>
@@ -1557,6 +1580,7 @@ onBeforeUnmount(() => {
                   </tr>
                 </tbody>
               </table>
+              </div>
             </template>
           </template>
 
@@ -3814,6 +3838,535 @@ onBeforeUnmount(() => {
 .ledger .tag {
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
+}
+
+/* ---------------------------------------------------------------- 响应式 */
+
+.toolbar__filter-toggle {
+  display: none;
+}
+
+.evtable-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 760px) {
+  .ledger .toolbar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .toolbar__top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .toolbar__heading {
+    flex: 1 1 160px;
+  }
+
+  .toolbar__actions {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .toolbar__actions .wl-btn {
+    min-height: 36px;
+  }
+
+  .toolbar__views {
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .toolbar__views::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar__views > * {
+    flex: none;
+  }
+
+  .toolbar__crumb {
+    white-space: nowrap;
+  }
+
+  .toolbar__filter-toggle {
+    display: inline-flex;
+    min-height: 36px;
+  }
+
+  .ledger .seg {
+    flex: none;
+  }
+
+  .toolbar__filters {
+    gap: 8px;
+    max-height: 46vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 2px;
+  }
+
+  .toolbar__filters--collapsed {
+    display: none;
+  }
+
+  .ledger .filter--search {
+    flex: 1 1 100%;
+    max-width: none;
+    min-width: 0;
+    height: 36px;
+  }
+
+  .ledger .rchips {
+    flex: 1 1 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .ledger .rchip {
+    flex: 1 0 auto;
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .filtersep {
+    display: none;
+  }
+
+  .filter {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+  }
+
+  .filter__date {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 36px;
+  }
+
+  .ledger .filter__select {
+    flex: 1 1 calc(33.333% - 6px);
+    min-width: 88px;
+    width: auto;
+    min-height: 36px;
+  }
+
+  .check {
+    min-height: 36px;
+  }
+
+  .todochip {
+    height: auto;
+    min-height: 36px;
+    padding: 4px 10px;
+  }
+
+  .toolbar__filters > .wl-btn {
+    margin-left: auto;
+    min-height: 36px;
+  }
+
+  .ledger .main__scroll {
+    padding: 10px;
+  }
+
+  .ledger .entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'lead amount'
+      'main main'
+      'actions actions';
+    gap: 6px 10px;
+    padding: 10px 12px;
+    min-height: 0;
+  }
+
+  .entry__lead {
+    grid-area: lead;
+  }
+
+  .entry__main {
+    grid-area: main;
+  }
+
+  .entry__amount {
+    grid-area: amount;
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  .ledger .entry__actions {
+    grid-area: actions;
+    flex-wrap: wrap;
+    gap: 6px;
+    opacity: 1;
+  }
+
+  .ledger .entry__action {
+    height: auto;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .entry__line {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .entry__title {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  .entry__meta {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .main__foot {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 8px 10px;
+  }
+
+  .totals,
+  .main__footmeta {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .ledger .stats--drawer {
+    width: min(360px, 92%);
+    max-width: 92%;
+  }
+
+  .panel {
+    width: min(420px, 100%);
+    max-width: 100%;
+  }
+
+  .panel__body {
+    padding: 12px;
+  }
+
+  .overlay {
+    padding: 10px;
+  }
+
+  .overlay--right {
+    padding: 0;
+  }
+
+  .overlay :deep(.modal) {
+    width: min(460px, 100%);
+    max-height: 100%;
+  }
+
+  .overlay :deep(.modal--sm) {
+    width: min(380px, 100%);
+  }
+
+  .overlay :deep(.modal--picker) {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+  }
+
+  .overlay :deep(.wl-input),
+  .overlay :deep(.wl-select) {
+    height: 38px;
+  }
+
+  .overlay :deep(.wl-btn) {
+    min-height: 36px;
+  }
+
+  .modal__head {
+    padding: 8px 8px 8px 12px;
+  }
+
+  .modal__body {
+    padding: 12px;
+  }
+
+  .modal__foot {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .modal__footbtns {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .modal__footbtns .wl-btn {
+    min-height: 38px;
+  }
+
+  .ledger .seg__btn {
+    min-height: 36px;
+    height: auto;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .attach {
+    align-items: flex-start;
+  }
+
+  .chip__name,
+  .att__name,
+  .picker__name {
+    min-width: 0;
+  }
+
+  .att,
+  .split-item {
+    flex-wrap: wrap;
+  }
+
+  .split-item__who {
+    flex: 1 1 100%;
+  }
+
+  .split-item__amt {
+    margin-left: 22px;
+  }
+
+  .split-item__state {
+    margin-right: auto;
+  }
+
+  .split-item__btn {
+    height: auto;
+    min-height: 36px;
+    padding: 4px 10px;
+  }
+
+  .split-toggle {
+    min-height: 36px;
+  }
+
+  .split__head,
+  .split__row {
+    flex-wrap: wrap;
+  }
+
+  .split__row .check {
+    flex: 1 1 140px;
+  }
+
+  .split__amount {
+    flex: 1 1 100px;
+    width: 110px;
+  }
+
+  .split__list {
+    max-height: 180px;
+  }
+
+  .picker__bar,
+  .picker__crumb {
+    overflow-x: auto;
+  }
+
+  .picker__crumb {
+    flex-wrap: nowrap;
+  }
+
+  .picker__crumb-item {
+    flex: none;
+    min-height: 36px;
+  }
+
+  .picker__item {
+    min-height: 40px;
+  }
+
+  .evhead {
+    flex-wrap: wrap;
+  }
+
+  .evhead .wl-btn {
+    min-height: 38px;
+  }
+
+  .evcards {
+    grid-template-columns: 1fr;
+  }
+
+  .evcard {
+    padding: 12px;
+  }
+
+  .evcard__name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .evcard__money {
+    gap: 6px;
+  }
+
+  .evcard__m-num {
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .evtotals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .evtotal {
+    padding: 10px 12px;
+  }
+
+  .evtotal__num {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .evactions {
+    gap: 8px;
+  }
+
+  .evactions .wl-btn {
+    flex: 1 1 auto;
+    min-height: 38px;
+  }
+
+  .evtable {
+    min-width: 440px;
+  }
+
+  .evtable th,
+  .evtable td {
+    padding: 7px 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .toolbar__heading {
+    flex: 1 1 100%;
+  }
+
+  .toolbar__actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .toolbar__actions .wl-btn {
+    flex: 1 1 auto;
+  }
+
+  .ledger .filter__select {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+  }
+
+  .toolbar__filters > .wl-btn {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .overlay {
+    padding: 6px;
+  }
+
+  .overlay--right {
+    padding: 0;
+  }
+
+  .panel {
+    width: 100%;
+  }
+
+  .modal__footbtns {
+    width: 100%;
+  }
+
+  .modal__footbtns .wl-btn {
+    flex: 1 1 0;
+  }
+
+  .split__row .check {
+    flex: 1 1 100%;
+  }
+
+  .split__amount {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
+@media (max-height: 500px) {
+  .ledger .toolbar {
+    gap: 6px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .toolbar__filter-toggle {
+    display: inline-flex;
+    min-height: 36px;
+  }
+
+  .toolbar__filters {
+    max-height: 52vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .toolbar__filters--collapsed {
+    display: none;
+  }
+
+  .ledger .main__scroll {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .overlay {
+    padding: 6px;
+  }
+
+  .overlay--right {
+    padding: 0;
+  }
+
+  .overlay :deep(.modal),
+  .overlay :deep(.modal--picker) {
+    max-height: 100%;
+  }
+
+  .overlay :deep(.modal--picker) {
+    height: 100%;
+  }
+
+  .modal__body {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .split__list {
+    max-height: 120px;
+  }
 }
 
 </style>

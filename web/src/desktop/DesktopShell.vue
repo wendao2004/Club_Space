@@ -128,9 +128,16 @@ function onGlobalPointerDown(event: PointerEvent): void {
   closeStart()
 }
 
+let clampTimer = 0
+function onViewportResize(): void {
+  window.clearTimeout(clampTimer)
+  clampTimer = window.setTimeout(() => windows.clampToViewport(), 120)
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleHotkey)
   window.addEventListener('pointerdown', onGlobalPointerDown)
+  window.addEventListener('resize', onViewportResize)
   // 待办角标：进桌面（= 登录后）拉一次，之后靠窗口聚焦 / 重连 / 各模块写操作刷新。
   // 没有轮询 —— 这几条待办都是 COUNT 查询，为角标准备一个每秒的心跳不划算。
   todos.start()
@@ -155,6 +162,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleHotkey)
   window.removeEventListener('pointerdown', onGlobalPointerDown)
+  window.removeEventListener('resize', onViewportResize)
+  window.clearTimeout(clampTimer)
   todos.stop()
 })
 </script>

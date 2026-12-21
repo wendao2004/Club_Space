@@ -669,18 +669,25 @@ onUnmounted(() => {
 
 <style scoped>
 .de {
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: 100%;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
   background: var(--surface-0);
 }
 
 .de__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  row-gap: 6px;
   flex: none;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line-hair);
   background: var(--surface-1);
@@ -692,6 +699,7 @@ onUnmounted(() => {
 }
 
 .de__name {
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 28%;
   overflow: hidden;
@@ -699,6 +707,15 @@ onUnmounted(() => {
   white-space: nowrap;
   font-size: var(--fs-body);
   font-weight: 600;
+}
+
+.de__bar > .wl-badge,
+.de__group,
+.de__level,
+.de__bar > .wl-icon-btn,
+.de__bar > .wl-btn,
+.de__divider {
+  flex: none;
 }
 
 .de__spacer {
@@ -778,9 +795,11 @@ onUnmounted(() => {
 
 .de__scroll {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: var(--space-4);
   display: flex;
   justify-content: center;
@@ -789,6 +808,7 @@ onUnmounted(() => {
 /* 一张"纸"的感觉来自宽度与留白，而不是伪造分页 */
 .de__paper {
   width: min(760px, 100%);
+  min-width: 0;
   min-height: 100%;
   padding: var(--space-6);
   background: var(--surface-1);
@@ -876,12 +896,17 @@ onUnmounted(() => {
   margin: 6px 0 0;
   color: var(--text-tertiary);
   white-space: pre-wrap;
+  word-break: break-word;
   max-height: 80px;
   overflow: hidden;
 }
 
 .de__tableWrap {
+  max-width: 100%;
   margin: var(--space-2) 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .de__table {
@@ -907,6 +932,7 @@ onUnmounted(() => {
 
 .de__tableOps {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: 4px;
 }
@@ -922,5 +948,111 @@ onUnmounted(() => {
   border-top: 1px dashed var(--line-hair);
   font-size: var(--fs-caption);
   color: var(--text-tertiary);
+}
+
+/* ================================================================
+   响应式适配：手机 / 平板 / 横屏
+   - 顶栏工具随宽度换行，文件名可收缩；
+   - 纸张在窄屏收窄边距，表格区独立横向滚动（不带动整页）；
+   - 触屏把格式按钮与文字放大，减少误触与 iOS 聚焦缩放。
+   ================================================================ */
+
+@media (max-width: 760px) {
+  .de__bar {
+    gap: 6px;
+    padding: var(--space-2);
+  }
+
+  .de__spacer {
+    display: none;
+  }
+
+  .de__name {
+    flex: 1 1 80px;
+    max-width: 42%;
+  }
+
+  .de__divider {
+    display: none;
+  }
+
+  .de__fmt {
+    width: 34px;
+    height: 34px;
+  }
+
+  .de__bar > .wl-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .de__level {
+    width: 86px;
+    height: 34px;
+  }
+
+  .de__scroll {
+    padding: var(--space-2);
+  }
+
+  .de__paper {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .de__conflictText {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+}
+
+@media (pointer: coarse), (any-pointer: coarse) {
+  .de__fmt {
+    width: 36px;
+    height: 36px;
+  }
+
+  .de__bar > .wl-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .de__level {
+    height: 36px;
+  }
+
+  .de__bar > .wl-btn,
+  .de__tableOps .wl-btn {
+    min-height: 36px;
+  }
+
+  .de__text,
+  .de__td {
+    font-size: 16px;
+  }
+
+  .de__td {
+    min-height: 32px;
+  }
+}
+
+/* 手机横屏（高度很矮）：压缩顶栏与纸张留白 */
+@media (max-height: 500px) {
+  .de__bar {
+    row-gap: 4px;
+    padding: 4px var(--space-2);
+  }
+
+  .de__scroll {
+    padding: var(--space-2);
+  }
+
+  .de__paper {
+    padding: var(--space-3);
+  }
+
+  .de__conflictText {
+    flex-basis: 100%;
+    min-width: 0;
+  }
 }
 </style>

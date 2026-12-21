@@ -315,7 +315,9 @@ function relativeTime(ts: number): string {
   display: flex;
   height: 100%;
   min-height: 0;
+  min-width: 0;
   position: relative;
+  overflow: hidden;
 }
 
 .side {
@@ -324,7 +326,9 @@ function relativeTime(ts: number): string {
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line-hair);
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 .side-head {
@@ -343,6 +347,7 @@ function relativeTime(ts: number): string {
 
 .side-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: var(--space-2);
   display: flex;
@@ -411,19 +416,29 @@ function relativeTime(ts: number): string {
 .canvas-bar {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line-hair);
 }
 
 .canvas-name {
+  min-width: 0;
+  max-width: 100%;
   font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .canvas {
+  position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 /* Excalidraw 期望撑满父容器 */
@@ -438,8 +453,11 @@ function relativeTime(ts: number): string {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
   color: var(--text-tertiary);
   font-size: 13px;
+  text-align: center;
 }
 
 .canvas-empty p {
@@ -451,8 +469,75 @@ function relativeTime(ts: number): string {
 }
 
 @media (max-width: 640px) {
+  /* 窄屏改为上下布局：白板墙封顶一条，画布拿满宽度，避免 160px 侧栏把
+     画布和 Excalidraw 工具条挤到看不见。 */
+  .wb-app {
+    flex-direction: column;
+  }
+
   .side {
-    width: 160px;
+    width: 100%;
+    max-height: min(34%, 220px);
+    border-right: 0;
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  .side-head {
+    padding: 6px 10px;
+  }
+
+  .side-list {
+    padding: 6px;
+  }
+
+  .canvas-wrap {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .canvas-bar {
+    padding: 6px 10px;
+  }
+
+  .canvas-name {
+    max-width: calc(100% - 88px);
+  }
+}
+
+/* 横屏手机高度很矮：白板墙回到左侧窄列，把高度全部让给画布。 */
+@media (max-width: 640px) and (max-height: 500px) and (orientation: landscape) {
+  .wb-app {
+    flex-direction: row;
+  }
+
+  .side {
+    width: 152px;
+    max-height: none;
+    height: auto;
+    border-right: 1px solid var(--line-hair);
+    border-bottom: 0;
+  }
+
+  .canvas-name {
+    max-width: 100%;
+  }
+}
+
+@media (max-height: 500px) {
+  .side-head {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .canvas-bar {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .canvas-empty {
+    gap: var(--space-1);
+    padding: var(--space-2);
+    font-size: 12px;
   }
 }
 </style>

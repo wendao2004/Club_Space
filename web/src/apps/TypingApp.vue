@@ -264,7 +264,7 @@ function removeWrong(wordStr: string): void {
     <header class="bar">
       <div class="bar-title"><Icon name="text" :size="18" />打字背单词</div>
       <div class="spacer" />
-      <button v-if="mode === 'practice'" class="wl-btn wl-btn--sm" @click="blind = !blind">
+      <button v-if="mode === 'practice'" class="wl-btn wl-btn--sm bar__mode" @click="blind = !blind">
         {{ blind ? '默写中：看中文打 （Ctrl+V 切换）' : '对照模式：显示英文（Ctrl+V 切默写）' }}
       </button>
       <button class="wl-icon-btn" :disabled="loading" title="刷新" @click="loadAll()">
@@ -377,18 +377,22 @@ function removeWrong(wordStr: string): void {
 
 <style scoped>
 .typing-app {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 .bar {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  height: 44px;
-  padding: 0 var(--space-3);
+  flex-wrap: wrap;
+  gap: 4px var(--space-2);
+  min-height: 44px;
+  padding: 4px var(--space-3);
   border-bottom: 1px solid var(--line-hair);
   flex: none;
 }
@@ -396,9 +400,21 @@ function removeWrong(wordStr: string): void {
 .bar-title {
   display: flex;
   align-items: center;
+  flex: none;
   gap: var(--space-2);
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.bar__mode {
+  height: auto;
+  max-width: 100%;
+  min-height: var(--ctl-h, 32px);
+  padding: 4px 10px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
 }
 
 .spacer {
@@ -409,8 +425,12 @@ function removeWrong(wordStr: string): void {
 
 .home {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: var(--space-3);
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -418,11 +438,12 @@ function removeWrong(wordStr: string): void {
 
 .dicts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: var(--space-3);
 }
 
 .dict-card {
+  min-width: 0;
   border: 1px solid var(--line-hair);
   border-radius: 10px;
   padding: var(--space-3);
@@ -444,11 +465,13 @@ function removeWrong(wordStr: string): void {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
   padding: 5px 10px;
   border: 1px solid var(--line-hair);
   border-radius: 8px;
   background: var(--surface-2);
   font-size: 12px;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -466,13 +489,20 @@ function removeWrong(wordStr: string): void {
 }
 
 .chapter-pos {
+  flex: none;
   color: var(--text-tertiary);
   font-size: 11px;
+}
+
+.chapter-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------- 错题本 */
 
 .wrong {
+  min-width: 0;
   border: 1px solid var(--line-hair);
   border-radius: 10px;
   padding: var(--space-3);
@@ -482,6 +512,7 @@ function removeWrong(wordStr: string): void {
 .wrong-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   font-size: 13px;
   margin-bottom: var(--space-2);
@@ -491,12 +522,15 @@ function removeWrong(wordStr: string): void {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   padding: 4px 0;
 }
 
 .wrong-word {
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .wrong-meta {
@@ -518,6 +552,10 @@ function removeWrong(wordStr: string): void {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   cursor: text;
 }
 
@@ -530,14 +568,25 @@ function removeWrong(wordStr: string): void {
   border-bottom: 1px solid var(--line-hair);
 }
 
+.p-head .wl-btn {
+  flex: none;
+}
+
 .p-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   font-size: 12px;
   color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .p-stat {
+  flex: none;
   font-size: 12px;
   color: var(--text-tertiary);
+  white-space: nowrap;
 }
 
 .p-progress {
@@ -562,9 +611,12 @@ function removeWrong(wordStr: string): void {
 }
 
 .p-phonetic {
+  max-width: 100%;
   font-size: 16px;
   color: var(--text-tertiary);
   font-family: monospace;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .p-phonetic--hidden {
@@ -611,12 +663,16 @@ function removeWrong(wordStr: string): void {
 }
 
 .p-meaning {
+  max-width: 100%;
   font-size: 15px;
   color: var(--text-secondary);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .p-input {
-  width: min(420px, 90%);
+  width: min(420px, 100%);
+  min-width: 0;
   padding: 10px 14px;
   font-size: 16px;
   text-align: center;
@@ -634,9 +690,14 @@ function removeWrong(wordStr: string): void {
 .p-hint {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
   font-size: 11px;
+  line-height: 1.45;
   color: var(--text-tertiary);
+  text-align: center;
 }
 
 .p-hint-wrong {
@@ -648,15 +709,18 @@ function removeWrong(wordStr: string): void {
 .mask {
   position: absolute;
   inset: 0;
-  background: rgb(0 0 0 / 0.35);
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10;
+  padding: 12px;
+  background: rgb(0 0 0 / 0.35);
 }
 
 .result {
-  width: min(380px, 90%);
+  width: min(380px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
   background: var(--surface-1);
   border: 1px solid var(--line-hair);
   border-radius: 12px;
@@ -676,8 +740,146 @@ function removeWrong(wordStr: string): void {
 
 .result-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   justify-content: center;
   margin-top: var(--space-3);
+}
+
+/* ---------------------------------------------------------------- 窄屏（手机） */
+
+@media (max-width: 520px) {
+  .bar {
+    gap: 4px 6px;
+    padding: 4px 8px;
+  }
+
+  .bar__mode {
+    flex: 1 1 140px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .home {
+    gap: 8px;
+    padding: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .dicts {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .dict-card,
+  .wrong {
+    padding: 10px;
+  }
+
+  .practice {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .p-head {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    padding: 6px 8px;
+  }
+
+  .p-head .spacer {
+    display: none;
+  }
+
+  .p-title {
+    flex: 1 1 0;
+  }
+
+  .p-stat {
+    font-size: 11px;
+  }
+
+  .p-stage {
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .p-word {
+    max-width: 100%;
+  }
+
+  .p-char {
+    font-size: 32px;
+  }
+
+  .p-word--long .p-char {
+    font-size: 16px;
+  }
+
+  .p-meaning {
+    font-size: 14px;
+  }
+
+  .result {
+    padding: 12px;
+  }
+}
+
+/* 触屏：章节按钮给足点击高度，输入框保持 16px */
+@media (pointer: coarse), (hover: none) {
+  .chapter {
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .wrong-row {
+    min-height: 40px;
+  }
+
+  .p-head .wl-btn,
+  .result-actions .wl-btn {
+    min-height: 40px;
+  }
+
+  .p-input {
+    min-height: 44px;
+  }
+}
+
+/* 横屏手机：压紧练习页上下留白 */
+@media (max-height: 500px) {
+  .bar {
+    min-height: 40px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .home {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .p-head {
+    padding: 4px 8px;
+  }
+
+  .p-stage {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .p-char {
+    font-size: 30px;
+  }
+
+  .p-word--long .p-char {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 360px) {
+  .p-stage {
+    justify-content: flex-start;
+  }
 }
 </style>

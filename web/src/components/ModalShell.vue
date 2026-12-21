@@ -252,4 +252,18 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-popup);
 }
+
+@media (max-width: 640px) {
+  .wl-modal {
+    padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+      calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .wl-modal__panel--card {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
 </style>
