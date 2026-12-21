@@ -1094,38 +1094,210 @@ export interface UploadProgress {
   /** 文件已被跳过（秒传命中） */
   instant: boolean
   /** 阶段说明，用于界面提示 */
-  phase: 'hashing' | 'uploading' | 'finalizing' | 'done'
+  phase: 'hashing' | 'uploading' | 'finalizing' | 'done' | 'retrying'
+  /** phase === 'retrying' 时的重试计数 */
+  retry?: { attempt: number; max: number }
 }
 
-const CHUNK_SIZE = 4 * 1024 * 1024 // 4MB
+export interface UploadOptions {
+  /** 取消上传（不动服务端会话，下次同一文件仍可续传）。 */
+  signal?: AbortSignal
+}
+
+/** 分片大小。4MB 兼顾请求数与失败重传代价；重传会从服务端确认的 offset 继续。 */
+const UPLOAD_CHUNK_SIZE = 4 * 1024 * 1024
+/** 超过这个大小不做客户端预哈希：用户要等整份读完才能开始传，体验很差；服务端仍会完整校验。 */
+const CLIENT_HASH_LIMIT = 64 * 1024 * 1024
+const CLIENT_HASH_CHUNK = 2 * 1024 * 1024
+const MAX_UPLOAD_RETRIES = 4
+const CONTROL_TIMEOUT_MS = 30_000
+const CHUNK_TIMEOUT_MS = 120_000
+const COMPLETE_TIMEOUT_MS = 10 * 60_000
+
+function abortError(): Error {
+  const err = new Error('上传已取消')
+  err.name = 'AbortError'
+  return err
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw abortError()
+}
+
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError())
+      return
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      window.clearTimeout(timer)
+      reject(abortError())
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+function isRetryableUploadError(err: unknown): boolean {
+  if (err instanceof Error && err.name === 'AbortError') return false
+  if (!(err instanceof ApiError)) return true
+  return (
+    err.status === 0 ||
+    err.status === 408 ||
+    err.status === 425 ||
+    err.status === 429 ||
+    err.status >= 500
+  )
+}
 
 /**
- * 计算文件 sha256。
+ * 一次上传 HTTP 请求：独立超时、可选外部取消、把网络错误归成 ApiError(0)。
+ * 不复用 request()：流式请求需要自己的 2 分钟/10 分钟超时，并且要在 401 时
+ * 走同一个会话过期出口。
+ */
+async function uploadRequestOnce<T>(
+  path: string,
+  init: RequestInit,
+  options: { timeoutMs: number; signal?: AbortSignal },
+): Promise<T> {
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = window.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, options.timeoutMs)
+  const onAbort = (): void => controller.abort()
+  if (options.signal?.aborted) controller.abort()
+  else options.signal?.addEventListener('abort', onAbort, { once: true })
+
+  try {
+    let response: Response
+    try {
+      response = await fetch(path, { ...init, signal: controller.signal, credentials: 'same-origin' })
+    } catch {
+      if (options.signal?.aborted) throw abortError()
+      if (timedOut) throw new ApiError(408, '请求超时')
+      throw new ApiError(0, '网络中断')
+    }
+
+    const contentType = response.headers.get('content-type') ?? ''
+    let payload: unknown = null
+    if (contentType.includes('application/json')) {
+      try {
+        payload = await response.json()
+      } catch {
+        payload = null
+      }
+    } else {
+      try {
+        payload = await response.text()
+      } catch {
+        payload = null
+      }
+    }
+
+    if (!response.ok) {
+      if (response.status === 401 && !path.startsWith('/api/auth/')) unauthorizedHandler?.()
+      let message = `请求失败（${response.status}）`
+      if (payload && typeof payload === 'object' && 'error' in payload) {
+        const raw = (payload as { error?: unknown }).error
+        if (typeof raw === 'string' && raw) message = raw
+      } else if (typeof payload === 'string' && payload && contentType.includes('text/plain')) {
+        message = payload.slice(0, 200)
+      }
+      throw new ApiError(response.status, message, payload)
+    }
+    return payload as T
+  } finally {
+    window.clearTimeout(timer)
+    options.signal?.removeEventListener('abort', onAbort)
+  }
+}
+
+async function uploadWithRetries<T>(
+  fn: () => Promise<T>,
+  options: {
+    signal?: AbortSignal
+    retries?: number
+    onRetry?: (attempt: number, max: number, err: unknown) => void
+  } = {},
+): Promise<T> {
+  const max = options.retries ?? MAX_UPLOAD_RETRIES
+  let attempt = 0
+  for (;;) {
+    try {
+      return await fn()
+    } catch (err) {
+      throwIfAborted(options.signal)
+      if (!isRetryableUploadError(err) || attempt >= max) throw err
+      attempt++
+      options.onRetry?.(attempt, max, err)
+      const delay = Math.min(8000, 400 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 200)
+      await sleepWithSignal(delay, options.signal)
+    }
+  }
+}
+
+/**
+ * 计算文件 sha256（用于秒传与上传后校验）。
  *
- * 一次性把整个文件读进内存会在上传大文件时直接把浏览器标签页搞崩，所以
- * 按 4MB 分块喂给 SubtleCrypto —— 它内部维护状态，不需要我们把文件读完。
- * 代价是只有安全上下文（HTTPS 或 localhost）才有 crypto.subtle，这也是
- * 本项目坚持内网 HTTPS 的原因之一。
+ * 用 hash-wasm 的增量实现按块喂数据：不会把整个文件读进内存，也不会在手机上
+ * 因为 32-64MB 的 arrayBuffer 被系统杀掉。超过 CLIENT_HASH_LIMIT 的文件直接
+ * 跳过客户端预哈希，立即开始上传；完整性仍由服务端 complete 时对整份文件
+ * 算 sha256 保证。
  */
 export async function hashFile(
   file: File,
   onProgress?: (done: number, total: number) => void,
 ): Promise<string | null> {
-  if (!globalThis.crypto?.subtle) return null
+  if (file.size > CLIENT_HASH_LIMIT) return null
   try {
-    const total = file.size
+    const { createSHA256 } = await import('hash-wasm')
+    const hasher = await createSHA256()
+    hasher.init()
     let done = 0
-    // 分块喂给 digest 需要自己实现增量：SubtleCrypto 没有流式接口，
-    // 所以这里退化成"小于 64MB 才算 hash"，更大的文件直接跳过秒传检测。
-    if (total > 64 * 1024 * 1024) return null
-    const buffer = await file.arrayBuffer()
-    done = total
-    onProgress?.(done, total)
-    const digest = await crypto.subtle.digest('SHA-256', buffer)
-    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    if (file.size === 0) {
+      return hasher.digest('hex')
+    }
+    while (done < file.size) {
+      const end = Math.min(done + CLIENT_HASH_CHUNK, file.size)
+      const chunk = new Uint8Array(await file.slice(done, end).arrayBuffer())
+      hasher.update(chunk)
+      done = end
+      onProgress?.(done, file.size)
+    }
+    return hasher.digest('hex')
   } catch {
     return null
   }
+}
+
+interface InitUploadResponse {
+  uploadId: string
+  offset: number
+  instant: boolean
+  nodeId: string | null
+}
+
+interface UploadStatusResponse {
+  uploadId: string
+  offset: number
+  name: string
+  status: string
+  nodeId?: string | null
+  mime?: string | null
+}
+
+function uploadFailureMessage(err: unknown, offset: number, total: number): string {
+  const base = err instanceof Error && err.message ? err.message : '上传失败'
+  if (offset > 0 && offset < total) {
+    return `${base}。已上传 ${formatBytes(offset)} / ${formatBytes(total)}，点击「重试」会从断点继续`
+  }
+  return `${base}。已自动重试多次仍失败，请检查网络后点击「重试」`
 }
 
 export async function uploadFile(
@@ -1133,67 +1305,215 @@ export async function uploadFile(
   parentId: string | null,
   space: 'shared' | 'private',
   onProgress?: (progress: UploadProgress) => void,
+  options: UploadOptions = {},
 ): Promise<{ nodeId: string; instant: boolean }> {
   const total = file.size
-  onProgress?.({ uploaded: 0, total, percent: 0, instant: false, phase: 'hashing' })
-  const sha256 = await hashFile(file, (done) =>
-    onProgress?.({
-      uploaded: done,
-      total,
-      percent: total ? Math.round((done / total) * 5) : 0,
-      instant: false,
-      phase: 'hashing',
-    }),
-  )
+  const signal = options.signal
+  throwIfAborted(signal)
 
-  const init = await request<{ uploadId: string; offset: number; instant: boolean; nodeId: string | null }>(
-    '/api/uploads',
-    { json: { parentId, name: file.name, size: total, sha256: sha256 ?? undefined, space } },
-  )
-
-  if (init.instant) {
-    onProgress?.({ uploaded: total, total, percent: 100, instant: true, phase: 'done' })
-    return { nodeId: init.nodeId!, instant: true }
+  let sha256: string | null = null
+  if (total > 0 && total <= CLIENT_HASH_LIMIT) {
+    onProgress?.({ uploaded: 0, total, percent: 0, instant: false, phase: 'hashing' })
+    sha256 = await hashFile(file, (done) =>
+      onProgress?.({
+        uploaded: done,
+        total,
+        percent: Math.round((done / total) * 5),
+        instant: false,
+        phase: 'hashing',
+      }),
+    )
+  } else {
+    onProgress?.({ uploaded: 0, total, percent: 0, instant: false, phase: 'uploading' })
   }
+  throwIfAborted(signal)
 
-  let offset = init.offset
-  if (offset > 0) {
-    // 断点续传：从服务端已收到的偏移继续
+  const reportUploading = (uploaded: number): void => {
     onProgress?.({
-      uploaded: offset,
+      uploaded,
       total,
-      percent: Math.round((offset / total) * 100),
+      percent: total > 0 ? Math.min(100, Math.round((uploaded / total) * 100)) : 100,
       instant: false,
       phase: 'uploading',
     })
   }
+  const reportRetry = (attempt: number, max: number, uploaded: number): void => {
+    onProgress?.({
+      uploaded,
+      total,
+      percent: total > 0 ? Math.min(100, Math.round((uploaded / total) * 100)) : 0,
+      instant: false,
+      phase: 'retrying',
+      retry: { attempt, max },
+    })
+  }
+
+  const initSession = (): Promise<InitUploadResponse> =>
+    uploadWithRetries(
+      () =>
+        uploadRequestOnce<InitUploadResponse>(
+          '/api/uploads',
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ parentId, name: file.name, size: total, sha256: sha256 ?? undefined, space }),
+          },
+          { timeoutMs: CONTROL_TIMEOUT_MS, signal },
+        ),
+      { signal, onRetry: (attempt, max) => reportRetry(attempt, max, 0) },
+    )
+
+  let session = await initSession()
+  if (session.instant) {
+    onProgress?.({ uploaded: total, total, percent: 100, instant: true, phase: 'done' })
+    return { nodeId: session.nodeId!, instant: true }
+  }
+
+  let uploadId = session.uploadId
+  let offset = Math.max(0, Math.min(session.offset, total))
+  if (offset > 0) reportUploading(offset)
+  let chunkRetries = 0
 
   while (offset < total) {
-    const slice = file.slice(offset, Math.min(offset + CHUNK_SIZE, total))
-    const buffer = await slice.arrayBuffer()
-    const result = await request<{ received: number }>(
-      `/api/uploads/${init.uploadId}/chunk?offset=${offset}`,
-      {
-        method: 'PUT',
-        headers: { 'content-type': 'application/octet-stream' },
-        body: buffer,
-      },
-    )
-    offset = result.received
-    onProgress?.({
-      uploaded: offset,
-      total,
-      percent: Math.round((offset / total) * 100),
-      instant: false,
-      phase: 'uploading',
-    })
+    throwIfAborted(signal)
+    const end = Math.min(offset + UPLOAD_CHUNK_SIZE, total)
+    let buffer: ArrayBuffer
+    try {
+      buffer = await file.slice(offset, end).arrayBuffer()
+    } catch {
+      throw new ApiError(0, '读取本地文件失败，文件可能已被移动或修改，请重新选择文件上传')
+    }
+    throwIfAborted(signal)
+
+    try {
+      const result = await uploadRequestOnce<{ received: number }>(
+        `/api/uploads/${encodeURIComponent(uploadId)}/chunk?offset=${offset}`,
+        {
+          method: 'PUT',
+          headers: { 'content-type': 'application/octet-stream' },
+          body: buffer,
+        },
+        { timeoutMs: CHUNK_TIMEOUT_MS, signal },
+      )
+      if (typeof result.received !== 'number' || result.received <= offset || result.received > total) {
+        throw new ApiError(0, '服务端返回了异常的分片进度')
+      }
+      offset = result.received
+      chunkRetries = 0
+      reportUploading(offset)
+    } catch (err) {
+      throwIfAborted(signal)
+      const statusCode = err instanceof ApiError ? err.status : 0
+      let resynced = false
+
+      // 404：上传会话被清理（如服务重启/超过 6 小时）；409：偏移漂移或另一路
+      // 写入已经推进了进度。先问服务端当前状态，再决定是跳到新 offset、重开会话，
+      // 还是确认"其实已经完成"。
+      if (statusCode === 404 || statusCode === 409) {
+        try {
+          const info = await uploadRequestOnce<UploadStatusResponse>(
+            `/api/uploads/${encodeURIComponent(uploadId)}`,
+            { method: 'GET' },
+            { timeoutMs: CONTROL_TIMEOUT_MS, signal },
+          )
+          if (info.status === 'completed' && info.nodeId) {
+            reportUploading(total)
+            onProgress?.({ uploaded: total, total, percent: 100, instant: false, phase: 'done' })
+            return { nodeId: info.nodeId, instant: false }
+          }
+          if (info.status !== 'open') {
+            const fresh = await initSession()
+            if (fresh.instant) {
+              onProgress?.({ uploaded: total, total, percent: 100, instant: true, phase: 'done' })
+              return { nodeId: fresh.nodeId!, instant: true }
+            }
+            uploadId = fresh.uploadId
+            offset = Math.max(0, Math.min(fresh.offset, total))
+            chunkRetries = 0
+            resynced = true
+            reportUploading(offset)
+          } else {
+            const next = Math.max(0, Math.min(info.offset, total))
+            if (next !== offset) {
+              offset = next
+              chunkRetries = 0
+              resynced = true
+              reportUploading(offset)
+            }
+          }
+        } catch (statusErr) {
+          throwIfAborted(signal)
+          if (statusErr instanceof ApiError && statusErr.status === 404) {
+            const fresh = await initSession()
+            if (fresh.instant) {
+              onProgress?.({ uploaded: total, total, percent: 100, instant: true, phase: 'done' })
+              return { nodeId: fresh.nodeId!, instant: true }
+            }
+            uploadId = fresh.uploadId
+            offset = Math.max(0, Math.min(fresh.offset, total))
+            chunkRetries = 0
+            resynced = true
+            reportUploading(offset)
+          }
+        }
+      }
+      if (resynced) continue
+
+      if (!isRetryableUploadError(err) || chunkRetries >= MAX_UPLOAD_RETRIES) {
+        if (isRetryableUploadError(err)) {
+          throw new ApiError(0, uploadFailureMessage(err, offset, total))
+        }
+        throw err
+      }
+      chunkRetries++
+      reportRetry(chunkRetries, MAX_UPLOAD_RETRIES, offset)
+      const delay = Math.min(8000, 400 * 2 ** (chunkRetries - 1)) + Math.floor(Math.random() * 200)
+      await sleepWithSignal(delay, signal)
+    }
   }
 
   onProgress?.({ uploaded: total, total, percent: 100, instant: false, phase: 'finalizing' })
-  const done = await request<{ nodeId: string }>(`/api/uploads/${init.uploadId}/complete`, {
-    method: 'POST',
-    json: {},
-  })
+  let done: { nodeId: string }
+  try {
+    done = await uploadWithRetries(
+      () =>
+        uploadRequestOnce<{ nodeId: string }>(
+          `/api/uploads/${encodeURIComponent(uploadId)}/complete`,
+          { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+          { timeoutMs: COMPLETE_TIMEOUT_MS, signal },
+        ),
+      { signal, onRetry: (attempt, max) => reportRetry(attempt, max, total) },
+    )
+  } catch (err) {
+    throwIfAborted(signal)
+    // complete 已经幂等：若是 409（会话被并发清理），尝试从会话状态拿回结果。
+    if (err instanceof ApiError && err.status === 409) {
+      try {
+        const info = await uploadRequestOnce<UploadStatusResponse>(
+          `/api/uploads/${encodeURIComponent(uploadId)}`,
+          { method: 'GET' },
+          { timeoutMs: CONTROL_TIMEOUT_MS, signal },
+        )
+        if (info.status === 'completed' && info.nodeId) {
+          done = { nodeId: info.nodeId }
+          onProgress?.({ uploaded: total, total, percent: 100, instant: false, phase: 'done' })
+          return { nodeId: done.nodeId, instant: false }
+        }
+      } catch {
+        // 走统一失败提示
+      }
+    }
+    if (
+      err instanceof ApiError &&
+      err.status >= 400 &&
+      err.status < 500 &&
+      err.status !== 408 &&
+      err.status !== 429
+    ) {
+      throw err
+    }
+    throw new ApiError(err instanceof ApiError ? err.status : 0, uploadFailureMessage(err, total, total))
+  }
   onProgress?.({ uploaded: total, total, percent: 100, instant: false, phase: 'done' })
   return { nodeId: done.nodeId, instant: false }
 }

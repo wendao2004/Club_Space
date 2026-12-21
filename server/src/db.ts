@@ -1080,6 +1080,18 @@ function migrate(database: DatabaseSync): void {
           ON music_playlist_items(playlist_id, added_at);
       `)
     },
+
+    // ---- v26: 上传完成幂等结果（响应丢失后重试 complete 能拿回同一个 nodeId） ----
+    (d) => {
+      const cols = d.prepare("PRAGMA table_info('uploads')").all() as Array<{ name: string }>
+      const names = new Set(cols.map((c) => c.name))
+      if (!names.has('result_node_id')) {
+        d.exec(`ALTER TABLE uploads ADD COLUMN result_node_id TEXT;`)
+      }
+      if (!names.has('result_mime')) {
+        d.exec(`ALTER TABLE uploads ADD COLUMN result_mime TEXT;`)
+      }
+    },
   ]
 
   // 版本号必须在**拿到写锁之后**重读，锁外那一次只是"要不要进锁"的快速判断。

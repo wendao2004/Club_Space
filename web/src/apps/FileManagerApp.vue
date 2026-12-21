@@ -76,6 +76,10 @@ interface UploadTask {
   id: string
   name: string
   size: number
+  /** 保留原 File：失败后可原地重试/续传，不用用户重新选文件。 */
+  file: File
+  destId: string | null
+  space: 'shared' | 'private'
   progress: UploadProgress | null
   state: 'uploading' | 'done' | 'failed'
   error?: string
@@ -233,15 +237,42 @@ function canModify(entry: FileEntry): boolean {
  * targetFolder 用于"把文件拖到某个文件夹图块上"——直接传到那个目录里，
  * 而不是当前目录。不传就往当前目录传。
  */
+async function runUploadTask(task: UploadTask): Promise<boolean> {
+  task.state = 'uploading'
+  task.error = undefined
+  try {
+    const result = await uploadFile(task.file, task.destId, task.space, (progress) => {
+      task.progress = progress
+    })
+    task.state = 'done'
+    task.progress = {
+      uploaded: task.size,
+      total: task.size,
+      percent: 100,
+      instant: result.instant,
+      phase: 'done',
+    }
+    return true
+  } catch (err) {
+    task.state = 'failed'
+    task.error = err instanceof ApiError ? err.message : err instanceof Error ? err.message : '上传失败'
+    return false
+  }
+}
+
 async function uploadFiles(files: FileList | File[], targetFolder?: FileEntry): Promise<void> {
   const list = [...files]
   if (list.length === 0) return
   const destId = targetFolder?.id ?? parentId.value
+  const uploadSpace = space.value
 
   const tasks: UploadTask[] = list.map((file, index) => ({
     id: `${Date.now()}-${index}`,
     name: file.name,
     size: file.size,
+    file,
+    destId,
+    space: uploadSpace,
     progress: null,
     state: 'uploading',
   }))
@@ -250,20 +281,11 @@ async function uploadFiles(files: FileList | File[], targetFolder?: FileEntry): 
   let succeeded = 0
   let instantCount = 0
 
-  for (let i = 0; i < list.length; i++) {
-    const file = list[i]!
-    const task = tasks[i]!
-    try {
-      const result = await uploadFile(file, destId, space.value, (progress) => {
-        task.progress = progress
-        if (progress.instant) instantCount += 1
-      })
-      task.state = 'done'
+  for (const task of tasks) {
+    const ok = await runUploadTask(task)
+    if (ok) {
       succeeded++
-      void result
-    } catch (err) {
-      task.state = 'failed'
-      task.error = err instanceof ApiError ? err.message : '上传失败'
+      if (task.progress?.instant) instantCount += 1
     }
   }
 
@@ -272,17 +294,34 @@ async function uploadFiles(files: FileList | File[], targetFolder?: FileEntry): 
     const where = targetFolder ? `到「${targetFolder.name}」` : ''
     ui.notify('success', `已上传 ${succeeded} 个文件${where}${instantNote}`)
     // 只有传到当前目录才需要刷新列表；传到别的文件夹里，当前列表没变化
-    if (!targetFolder) await load()
+    if (!targetFolder && uploadSpace === space.value) await load()
   }
   const failedTasks = tasks.filter((t) => t.state === 'failed')
   if (failedTasks.length > 0) {
     ui.notify('error', `${failedTasks.length} 个文件上传失败`, failedTasks[0]?.error)
   }
 
-  // 全部结束后清掉任务条（成功的立刻消失，失败的留 6 秒让人看到原因）
+  // 成功的任务条 3 秒后收起；失败的和仍在重试中的保留，用户可以点「重试」接着传
   window.setTimeout(() => {
-    uploads.value = uploads.value.filter((t) => t.state === 'failed')
+    uploads.value = uploads.value.filter((t) => t.state !== 'done')
   }, 3000)
+}
+
+/** 重试一个失败任务：服务端仍保留上传会话时会从已收偏移续传。 */
+async function retryUploadTask(task: UploadTask): Promise<void> {
+  if (task.state === 'uploading') return
+  const ok = await runUploadTask(task)
+  if (!ok) return
+  ui.notify('success', '上传成功', task.name)
+  if (task.destId === parentId.value && task.space === space.value) await load()
+  window.setTimeout(() => {
+    uploads.value = uploads.value.filter((t) => t.id !== task.id)
+  }, 2500)
+}
+
+function dismissUploadTask(task: UploadTask): void {
+  if (task.state === 'uploading') return
+  uploads.value = uploads.value.filter((t) => t.id !== task.id)
 }
 
 function onFileInputChange(event: Event): void {
@@ -1052,12 +1091,33 @@ watch(
           <template v-else-if="task.progress?.instant">内容已存在，已秒传</template>
           <template v-else-if="task.progress?.phase === 'finalizing'">正在校验…</template>
           <template v-else-if="task.progress?.phase === 'hashing'">正在计算校验和…</template>
+          <template v-else-if="task.progress?.phase === 'retrying'">
+            网络中断，正在重试（{{ task.progress.retry?.attempt ?? 1 }}/{{ task.progress.retry?.max ?? 4 }}）…
+          </template>
           <template v-else-if="task.progress">
             {{ formatBytes(task.progress.uploaded) }} / {{ formatBytes(task.progress.total) }}
             （{{ task.progress.percent }}%）
           </template>
           <template v-else>准备中…</template>
         </span>
+        <button
+          v-if="task.state === 'failed'"
+          class="wl-btn wl-btn--sm upload__retry"
+          type="button"
+          title="从断点继续上传"
+          @click="retryUploadTask(task)"
+        >
+          重试
+        </button>
+        <button
+          v-if="task.state === 'failed'"
+          class="wl-icon-btn upload__dismiss"
+          type="button"
+          title="移除这条失败记录"
+          @click="dismissUploadTask(task)"
+        >
+          <Icon name="close" :size="13" />
+        </button>
         <div v-if="task.state === 'uploading'" class="upload__bar">
           <div
             class="upload__fill"
@@ -1577,6 +1637,18 @@ watch(
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+.upload__retry {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+}
+
+.upload__dismiss {
+  width: 28px;
+  height: 28px;
+  flex: none;
 }
 
 .upload__bar {

@@ -157,6 +157,14 @@ async function main() {
       '听歌房歌单表已建（v25 的内容真的执行了）',
       tables.join(', '),
     )
+
+    // v26：上传完成幂等结果列
+    const uploadCols = db.prepare("PRAGMA table_info('uploads')").all().map((c) => c.name)
+    assert(
+      uploadCols.includes('result_node_id') && uploadCols.includes('result_mime'),
+      '上传完成结果列已加（v26 的内容真的执行了）',
+      uploadCols.join(', '),
+    )
   } finally {
     db.close()
   }

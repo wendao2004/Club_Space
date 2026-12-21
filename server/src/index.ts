@@ -1361,14 +1361,17 @@ app.post('/api/uploads/:id/complete', async (req) => {
   // 空间跟着上传会话走（v10 起会话自己记着 space）：?space= 一律忽略。
   const result = await completeUpload(id, user.id)
 
-  audit({
-    actorId: user.id,
-    actorIp: actorIp(req),
-    category: 'file',
-    action: 'upload',
-    target: result.nodeId,
-    payload: { name: upload.name, size: upload.declared_size, mime: result.mime },
-  })
+  // 幂等重放不再写第二条审计：同一个节点只该有一条 upload 记录。
+  if (!result.replayed) {
+    audit({
+      actorId: user.id,
+      actorIp: actorIp(req),
+      category: 'file',
+      action: 'upload',
+      target: result.nodeId,
+      payload: { name: upload.name, size: upload.declared_size, mime: result.mime },
+    })
+  }
   return result
 })
 
@@ -1377,7 +1380,15 @@ app.get('/api/uploads/:id', async (req) => {
   const { id } = req.params as { id: string }
   const upload = getUpload(id)
   if (!upload || upload.user_id !== user.id) throw new HttpError(404, '上传会话不存在')
-  return { uploadId: upload.id, offset: upload.received, name: upload.name, status: upload.status }
+  return {
+    uploadId: upload.id,
+    offset: upload.received,
+    name: upload.name,
+    status: upload.status,
+    // 客户端在网络抖动后用它确认"到底完成没有"；完成过就不用重传。
+    nodeId: upload.result_node_id,
+    mime: upload.result_mime,
+  }
 })
 
 app.delete('/api/uploads/:id', async (req) => {

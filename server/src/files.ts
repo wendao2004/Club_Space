@@ -9,10 +9,10 @@
  * 能少一个常驻进程就少一个。协议层自己做「offset 连续性校验 + 已收字节记账」，
  * 前端按同样的语义切片即可，将来要换 tusd 也不必改数据模型。
  */
-import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { mkdir, open, readFile, rename, rm, stat, statfs, truncate, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { MIN_FREE_BYTES, STORAGE_DIR, resolveStoragePath } from './config.ts'
 import { getDb, newId, now, transaction } from './db.ts'
@@ -371,6 +371,9 @@ export interface UploadSession {
   error: string | null
   /** v10 起：这次上传选定的空间。complete 以它为准，不再信调用方传进来的值。 */
   space: Space
+  /** v26：complete 成功后的节点与类型，用于响应丢失后的幂等重试。 */
+  result_node_id: string | null
+  result_mime: string | null
   created_at: number
   updated_at: number
 }
@@ -451,6 +454,72 @@ export async function assertDiskSpace(neededBytes: number): Promise<void> {
         `可以先清理一些旧文件，或者把文件传到别的空间。`,
     )
   }
+}
+
+/**
+ * 同一个上传会话的串行锁。
+ *
+ * 分片写入是「读 received → 写文件 → 更新数据库」三步；两个并发请求（双开标签页、
+ * 客户端重试与旧请求赛跑）同时读到同一个 received 时，两个分片会写进同一位置，
+ * 文件内容被覆盖而数据库只前进一次。文件写入本身也是异步的，Node 单线程挡不住
+ * 这种交错 —— 所以按上传 id 排队，complete / abort 也共用这把锁，避免一边搬运
+ * 临时文件一边还有分片在写。
+ */
+const uploadLocks = new Map<string, Promise<void>>()
+
+function withUploadLock<T>(uploadId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = uploadLocks.get(uploadId) ?? Promise.resolve()
+  const run = previous.then(fn)
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  )
+  uploadLocks.set(uploadId, tail)
+  void tail.then(() => {
+    if (uploadLocks.get(uploadId) === tail) uploadLocks.delete(uploadId)
+  })
+  return run
+}
+
+async function ensureUploadFile(path: string): Promise<void> {
+  try {
+    const handle = await open(path, 'r+')
+    await handle.close()
+  } catch {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, Buffer.alloc(0))
+  }
+}
+
+/**
+ * 把磁盘上的 .part 与数据库里的 received 对齐。
+ *
+ * 崩溃窗口：写完分片但还没来得及更新 uploads.received 时进程挂了，磁盘会比
+ * 数据库多出半截/整片字节。旧实现直接返回 min(onDisk, received) 让客户端从
+ * received 续传，随后 `'a'` 追加却落在多出来的字节后面，文件中间凭空多出
+ * 一段重复数据，最终校验和必错。这里以数据库为准：多出来的截掉，少了的
+ * 回退到磁盘真实长度。
+ */
+async function reconcileUploadFile(upload: UploadSession): Promise<number> {
+  await ensureUploadFile(upload.tmp_path)
+  const actual = await fileSize(upload.tmp_path)
+  const trusted = Math.max(0, Math.min(upload.received, upload.declared_size))
+  if (actual > trusted) {
+    await truncate(upload.tmp_path, trusted)
+    return trusted
+  }
+  if (actual < trusted) {
+    getDb().prepare('UPDATE uploads SET received = ?, updated_at = ? WHERE id = ?').run(actual, now(), upload.id)
+    return actual
+  }
+  return trusted
+}
+
+async function abortUploadUnlocked(upload: UploadSession): Promise<void> {
+  await rm(upload.tmp_path, { force: true })
+  getDb()
+    .prepare("UPDATE uploads SET status = 'aborted', updated_at = ? WHERE id = ?")
+    .run(now(), upload.id)
 }
 
 export async function initUpload(input: {
@@ -547,14 +616,20 @@ export async function initUpload(input: {
   await assertDiskSpace(input.size)
 
   if (pending) {
-    const onDisk = await fileSize(pending.tmp_path)
-    return { uploadId: pending.id, offset: Math.min(onDisk, pending.received), instant: false, nodeId: null }
+    return withUploadLock(pending.id, async () => {
+      const current = getUpload(pending.id)
+      if (!current || current.status !== 'open') {
+        throw new HttpError(409, '上一次上传会话已结束，请重新选择文件')
+      }
+      const offset = await reconcileUploadFile(current)
+      return { uploadId: current.id, offset, instant: false, nodeId: null }
+    })
   }
 
   const id = newId('up')
   const tmpPath = join(STORAGE_DIR, 'tmp', `${id}.part`)
   await mkdir(join(STORAGE_DIR, 'tmp'), { recursive: true })
-  await createWriteStream(tmpPath, { flags: 'w' }).close()
+  await writeFile(tmpPath, Buffer.alloc(0))
 
   getDb()
     .prepare(
@@ -599,30 +674,61 @@ export async function appendChunk(
   offset: number,
   chunk: Buffer,
 ): Promise<{ received: number }> {
-  const upload = getUpload(uploadId)
-  if (!upload) throw new HttpError(404, '上传会话不存在')
-  if (upload.user_id !== userId) throw new HttpError(403, '无权操作该上传')
-  if (upload.status !== 'open') throw new HttpError(409, `上传已 ${upload.status}`)
-  if (offset !== upload.received) {
-    throw new HttpError(409, `分片偏移不匹配：期望 ${upload.received}，收到 ${offset}`)
-  }
-  if (upload.received + chunk.length > upload.declared_size) {
-    throw new HttpError(400, '写入超出声明的文件大小')
-  }
+  return withUploadLock(uploadId, async () => {
+    const upload = getUpload(uploadId)
+    if (!upload) throw new HttpError(404, '上传会话不存在')
+    if (upload.user_id !== userId) throw new HttpError(403, '无权操作该上传')
+    if (upload.status !== 'open') throw new HttpError(409, `上传已 ${upload.status}`)
 
-  await new Promise<void>((resolve, reject) => {
-    const stream = createWriteStream(upload.tmp_path, { flags: 'a' })
-    stream.on('error', reject)
-    stream.on('finish', () => resolve())
-    stream.end(chunk)
+    // 先把磁盘与数据库对齐（见 reconcileUploadFile），再按数据库的进度判断偏移。
+    const expected = await reconcileUploadFile(upload)
+
+    // 幂等重试：客户端可能已经把分片发成功，但响应在网络上丢了，于是拿同一个
+    // offset 再发一遍。只要磁盘上那一段字节完全相同，就当成功返回当前进度，
+    // 而不是 409 把一次本来成功（或需要续传）的上传变成失败。
+    if (offset < expected) {
+      if (offset >= 0 && offset + chunk.length <= expected) {
+        const handle = await open(upload.tmp_path, 'r')
+        try {
+          const existing = Buffer.alloc(chunk.length)
+          const { bytesRead } = await handle.read(existing, 0, chunk.length, offset)
+          if (bytesRead === chunk.length && timingSafeEqual(existing, chunk)) {
+            return { received: expected }
+          }
+        } finally {
+          await handle.close()
+        }
+      }
+      throw new HttpError(409, `分片偏移不匹配：期望 ${expected}，收到 ${offset}`)
+    }
+    if (offset > expected) {
+      throw new HttpError(409, `分片偏移不匹配：期望 ${expected}，收到 ${offset}`)
+    }
+    if (expected + chunk.length > upload.declared_size) {
+      throw new HttpError(400, '写入超出声明的文件大小')
+    }
+
+    // 用 r+ 按绝对位置写入：即使上次崩溃留下了多余的尾部（已截断），也不会
+    // 像 O_APPEND 那样追加到错误位置；写入失败时数据库不前进，下次续传重发。
+    const handle = await open(upload.tmp_path, 'r+')
+    try {
+      let written = 0
+      while (written < chunk.length) {
+        const { bytesWritten } = await handle.write(chunk, written, chunk.length - written, expected + written)
+        if (!bytesWritten) throw new Error('写入分片失败')
+        written += bytesWritten
+      }
+    } finally {
+      await handle.close()
+    }
+
+    const received = expected + chunk.length
+    getDb()
+      .prepare('UPDATE uploads SET received = ?, updated_at = ? WHERE id = ?')
+      .run(received, now(), uploadId)
+
+    return { received }
   })
-
-  const received = upload.received + chunk.length
-  getDb()
-    .prepare('UPDATE uploads SET received = ?, updated_at = ? WHERE id = ?')
-    .run(received, now(), uploadId)
-
-  return { received }
 }
 
 function createFileNode(input: {
@@ -669,6 +775,8 @@ function createFileNode(input: {
 export interface CompleteUploadResult {
   nodeId: string
   mime: string
+  /** 这次请求是不是重放（之前已经完成过，直接返回同一结果）。 */
+  replayed?: boolean
 }
 
 /**
@@ -686,91 +794,91 @@ export async function completeUpload(
   uploadId: string,
   userId: string,
 ): Promise<CompleteUploadResult> {
-  const upload = getUpload(uploadId)
-  if (!upload) throw new HttpError(404, '上传会话不存在')
-  if (upload.user_id !== userId) throw new HttpError(403, '无权操作该上传')
-  if (upload.status !== 'open') throw new HttpError(409, `上传已 ${upload.status}`)
+  return withUploadLock(uploadId, async () => {
+    const upload = getUpload(uploadId)
+    if (!upload) throw new HttpError(404, '上传会话不存在')
+    if (upload.user_id !== userId) throw new HttpError(403, '无权操作该上传')
 
-  // ⚠️ 空间以**上传会话**为准（v10 起会话自己记着 space），绝不从调用方/query 取。
-  // 曾经这里信调用方传进来的 space，而前端完成上传时不带 ?space= —— 于是
-  // 往个人空间传的文件被建成共享空间节点：传进私人子目录的，两个空间里都列不出来。
-  const space: Space = upload.space
+    // 幂等：complete 已经把节点建好、响应却在网络上丢了，客户端重试时必须
+    // 拿回同一个 nodeId，而不是 409 / 再建一份。结果在 v26 里落库。
+    if (upload.status === 'completed') {
+      if (upload.result_node_id) {
+        return {
+          nodeId: upload.result_node_id,
+          mime: upload.result_mime ?? 'application/octet-stream',
+          replayed: true,
+        }
+      }
+      throw new HttpError(409, '上传已完成')
+    }
+    if (upload.status !== 'open') throw new HttpError(409, `上传已 ${upload.status}`)
 
-  const actualSize = await fileSize(upload.tmp_path)
-  if (actualSize !== upload.declared_size) {
-    // 大小不符时要把临时文件清掉。之前这里只是抛错，
-    // 留下的 .part 文件再也没人管 —— 而"声明 4GB 然后乱传分片"正是一条
-    // 不需要任何漏洞就能写满 NAS 磁盘的路径。
-    await discardUpload(uploadId)
-    throw new HttpError(
-      400,
-      `文件大小不符：声明 ${upload.declared_size} 字节，实际收到 ${actualSize} 字节`,
-    )
-  }
+    // ⚠️ 空间以**上传会话**为准（v10 起会话自己记着 space），绝不从调用方/query 取。
+    // 曾经这里信调用方传进来的 space，而前端完成上传时不带 ?space= —— 于是
+    // 往个人空间传的文件被建成共享空间节点：传进私人子目录的，两个空间里都列不出来。
+    const space: Space = upload.space
 
-  // 读前 64KB 判类型。认不出来也会给 octet-stream —— 任何格式都能传。
-  //
-  // 这里原来是 4KB，够认图片/PDF，但**不够认 OOXML**：docx/xlsx/pptx 是 zip
-  // 容器，嗅探靠在前若干字节里找 `word/` `xl/` `ppt/` 这些条目名；首条目大
-  // 一点（Word 导出时常带一大段 [Content_Types].xml 或嵌入字体）就会落到
-  // 笼统的 application/zip，于是文件管理器双击它时不知道用哪个应用打开。
-  // 线上真的出现过一份这样的 docx。64KB 覆盖正常 OOXML 的条目表，代价只是
-  // 每次上传多读 60KB。
-  const head = await readHead(upload.tmp_path, 64 * 1024)
-  const mime = classifyUpload(head)
+    const actualSize = await fileSize(upload.tmp_path)
+    if (actualSize !== upload.declared_size) {
+      await abortUploadUnlocked(upload)
+      throw new HttpError(
+        400,
+        `文件大小不符：声明 ${upload.declared_size} 字节，实际收到 ${actualSize} 字节`,
+      )
+    }
 
-  const sha256 = await hashFile(upload.tmp_path)
-  if (upload.declared_sha256 && upload.declared_sha256 !== sha256) {
-    await discardUpload(uploadId)
-    throw new HttpError(400, '文件校验和不符，传输过程中可能被损坏，请重传')
-  }
+    // 读前 64KB 判类型。认不出来也会给 octet-stream —— 任何格式都能传。
+    const head = await readHead(upload.tmp_path, 64 * 1024)
+    const mime = classifyUpload(head)
 
-  await ensureBlobDir(sha256)
-  const target = blobPath(sha256)
-  const alreadyThere = (await fileSize(target)) === actualSize
+    const sha256 = await hashFile(upload.tmp_path)
+    if (upload.declared_sha256 && upload.declared_sha256 !== sha256) {
+      await abortUploadUnlocked(upload)
+      throw new HttpError(400, '文件校验和不符，传输过程中可能被损坏，请重传')
+    }
 
-  if (alreadyThere) {
-    // 并发或重复上传了同一份内容，直接丢掉临时文件复用已有 blob
-    await rm(upload.tmp_path, { force: true })
-  } else {
-    await rename(upload.tmp_path, target)
-  }
+    await ensureBlobDir(sha256)
+    const target = blobPath(sha256)
+    const alreadyThere = (await fileSize(target)) === actualSize
 
-  // ⚠️ retainBlob 与 createFileNode 必须在同一个事务里。
-  //
-  // 否则会出现这种泄漏：init 时通过了同名检查，但 complete 之前别处
-  // （另一个上传完成 / 新建目录 / 工具产物）创建了同名节点，于是
-  // retainBlob 先把 refs +1，紧接着 createFileNode 抛 409 ——
-  // 结果是 refs=1 而没有任何节点引用它，这份内容**永远不会被释放**，
-  // blob 文件永久滞留在磁盘上。
-  const node = transaction(() => {
-    retainBlob(sha256, actualSize)
-    return createFileNode({
-      parentId: upload.parent_id,
-      ownerId: userId,
-      space,
-      name: upload.name,
-      size: actualSize,
-      sha256,
-      mime,
+    if (alreadyThere) {
+      await rm(upload.tmp_path, { force: true })
+    } else {
+      await rename(upload.tmp_path, target)
+    }
+
+    // ⚠️ retainBlob、createFileNode 与 uploads 状态更新必须在同一个事务里。
+    // 否则会出现 refs 泄漏，或者节点建好了、upload 仍停在 open，重试时再建一份。
+    const node = transaction(() => {
+      retainBlob(sha256, actualSize)
+      const created = createFileNode({
+        parentId: upload.parent_id,
+        ownerId: userId,
+        space,
+        name: upload.name,
+        size: actualSize,
+        sha256,
+        mime,
+      })
+      getDb()
+        .prepare(
+          "UPDATE uploads SET status = 'completed', result_node_id = ?, result_mime = ?, updated_at = ? WHERE id = ?",
+        )
+        .run(created.id, mime, now(), uploadId)
+      return created
     })
+
+    return { nodeId: node.id, mime }
   })
-
-  getDb()
-    .prepare("UPDATE uploads SET status = 'completed', updated_at = ? WHERE id = ?")
-    .run(now(), uploadId)
-
-  return { nodeId: node.id, mime }
 }
 
 /** 放弃一次上传，删掉临时文件。 */
 export async function discardUpload(uploadId: string): Promise<void> {
-  const upload = getUpload(uploadId)
-  if (!upload) return
-  await rm(upload.tmp_path, { force: true })
-  getDb()
-    .prepare("UPDATE uploads SET status = 'aborted', updated_at = ? WHERE id = ?")
-    .run(now(), uploadId)
+  return withUploadLock(uploadId, async () => {
+    const upload = getUpload(uploadId)
+    if (!upload || upload.status !== 'open') return
+    await abortUploadUnlocked(upload)
+  })
 }
 
 async function readHead(path: string, length: number): Promise<Uint8Array> {
