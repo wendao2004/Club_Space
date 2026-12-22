@@ -13,6 +13,7 @@
   - 退出（`Ctrl+Q`）
 - 热更新：启动 4 秒后自动检查当前服务器 `/api/client/update`；有新版本时自动弹出本地更新窗口，下载并校验 minisign 签名后静默安装、自动重启。更新源就是当前连接的 NAS（外网/局域网入口都支持；客户端内置社团内网根 CA 公钥证书用于更新请求 TLS 校验，不关闭证书验证）
 - 支持网页内 `window.open` 弹出新窗口（预览/独立页面）与 HTML5 拖拽上传（`dragDropEnabled: false`）。
+- 文件下载：主窗口内下载统一弹出系统「另存为」对话框，默认目录为项目根目录（`client/src-tauri` 上两级，即仓库根）；可修改目录/文件名或取消。取消不落盘，写入失败会弹窗提示并向页面派发 `wl-download-finished` 事件（`detail: { url, path, success }`）。安装到其他机器且项目根不存在时回退到系统下载目录。
 - 图标由 `web/public/icon.svg` 生成（Windows `.ico` / macOS `.icns` / 移动端资源）。
 
 ## 构建 Windows 安装包
