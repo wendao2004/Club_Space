@@ -1,6 +1,6 @@
 [package]
 name = "club-space-client"
-version = "0.1.3"
+version = "0.1.4"
 description = "社团空间桌面客户端"
 authors = ["wendao2004"]
 edition = "2021"
