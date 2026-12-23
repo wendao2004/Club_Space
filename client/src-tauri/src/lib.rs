@@ -1,9 +1,11 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+#[cfg(desktop)]
+use tauri::webview::DownloadEvent;
 #[cfg(desktop)]
 use tauri_plugin_updater::UpdaterExt;
 
@@ -258,6 +260,217 @@ fn open_update_window(app: &AppHandle) {
     }
 }
 
+// ---------------------------------------------------------------- 下载
+
+/// 项目根目录：`client/src-tauri` 的上两级（即仓库根）。
+/// 仅本机构建/开发时存在；安装到其他机器时由 `default_download_dir` 回退。
+#[cfg(desktop)]
+fn project_root_dir() -> Option<PathBuf> {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = manifest_dir.parent()?.parent()?;
+    root.is_dir().then(|| root.to_path_buf())
+}
+
+#[cfg(desktop)]
+fn default_download_dir(app: &AppHandle) -> PathBuf {
+    if let Some(root) = project_root_dir() {
+        return root;
+    }
+    app.path()
+        .download_dir()
+        .unwrap_or_else(|_| std::env::temp_dir())
+}
+
+/// 清洗下载建议文件名，避免路径穿越、非法字符和 Windows 尾随点/空格。
+#[cfg(desktop)]
+fn sanitize_file_name(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| match c {
+            '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    let trimmed = cleaned
+        .trim()
+        .trim_end_matches(|c| c == '.' || c == ' ')
+        .trim();
+    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        "download".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+#[cfg(desktop)]
+fn suggested_file_name(url: &url::Url, current: &Path) -> String {
+    if let Some(name) = current.file_name().and_then(|n| n.to_str()) {
+        let sanitized = sanitize_file_name(name);
+        if !sanitized.is_empty() {
+            return sanitized;
+        }
+    }
+    if let Some(segment) = url.path_segments().and_then(|mut s| s.next_back()) {
+        if !segment.is_empty() {
+            return sanitize_file_name(segment);
+        }
+    }
+    "download".to_string()
+}
+
+#[cfg(desktop)]
+fn prepare_destination(path: PathBuf) -> Result<PathBuf, String> {
+    if path.as_os_str().is_empty() {
+        return Err("保存路径为空".into());
+    }
+    if !path.is_absolute() {
+        return Err("保存路径必须是绝对路径".into());
+    }
+    if path.is_dir() {
+        return Err(format!("保存路径是一个文件夹：{}", path.display()));
+    }
+    match path.file_name() {
+        Some(name) if !name.to_string_lossy().trim().is_empty() => {}
+        _ => return Err("保存路径缺少文件名".into()),
+    }
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("无法创建保存目录 {}：{e}", parent.display()))?;
+        }
+    }
+    Ok(path)
+}
+
+/// 每次下载都弹出系统「另存为」对话框：默认项目根目录，可改目录/文件名或取消。
+/// `Ok(None)` 表示用户取消，调用方应拒绝本次下载。
+#[cfg(desktop)]
+fn prompt_download_path(
+    app: &AppHandle,
+    url: &url::Url,
+    current: &Path,
+) -> Result<Option<PathBuf>, String> {
+    let default_dir = default_download_dir(app);
+    fs::create_dir_all(&default_dir)
+        .map_err(|e| format!("无法创建默认下载目录 {}：{e}", default_dir.display()))?;
+    let file_name = suggested_file_name(url, current);
+    let picked = rfd::FileDialog::new()
+        .set_title("选择下载文件的保存路径")
+        .set_directory(default_dir.as_path())
+        .set_file_name(file_name.as_str())
+        .save_file();
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    let absolute = if path.is_absolute() {
+        path
+    } else {
+        default_dir.join(path)
+    };
+    prepare_destination(absolute).map(Some)
+}
+
+#[cfg(desktop)]
+fn show_error_dialog(app: &AppHandle, title: &str, message: &str) {
+    eprintln!("{title}：{message}");
+    // rfd 的 MessageDialog 在 Linux xdg-portal 后端不可用，那里退回页面 alert。
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    {
+        let _ = app;
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title(title)
+            .set_description(message)
+            .show();
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let Some(main) = app.get_webview_window("main") else {
+            return;
+        };
+        let text = format!("{title}：{message}");
+        let literal = serde_json::to_string(&text).unwrap_or_else(|_| "\"下载失败\"".to_string());
+        let _ = main.eval(format!("window.alert({literal});"));
+    }
+}
+
+#[cfg(desktop)]
+fn report_download_finished(app: &AppHandle, url: &url::Url, path: Option<&Path>, success: bool) {
+    let payload = serde_json::json!({
+        "url": url.as_str(),
+        "path": path.map(|p| p.to_string_lossy().to_string()),
+        "success": success,
+    });
+    if let Some(main) = app.get_webview_window("main") {
+        let script = format!(
+            "window.dispatchEvent(new CustomEvent('wl-download-finished', {{ detail: {} }}));",
+            payload
+        );
+        let _ = main.eval(script);
+    }
+    if success {
+        match path {
+            Some(path) => eprintln!("下载完成：{} -> {}", url, path.display()),
+            None => eprintln!("下载完成：{url}"),
+        }
+    } else {
+        eprintln!("下载失败：{url}");
+        show_error_dialog(
+            app,
+            "下载失败",
+            "文件没有保存成功，请检查网络连接、保存路径是否可写以及磁盘空间后重试。",
+        );
+    }
+}
+
+/// 主窗口的下载事件：Requested 选路径，Finished 做完成/失败反馈。
+#[cfg(desktop)]
+fn handle_download(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
+    match event {
+        DownloadEvent::Requested { url, destination } => {
+            let current = destination.clone();
+            match prompt_download_path(app, &url, &current) {
+                Ok(Some(path)) => {
+                    *destination = path;
+                    true
+                }
+                Ok(None) => {
+                    eprintln!("已取消下载：{url}");
+                    false
+                }
+                Err(err) => {
+                    show_error_dialog(app, "无法保存下载", &err);
+                    false
+                }
+            }
+        }
+        DownloadEvent::Finished { url, path, success } => {
+            report_download_finished(app, &url, path.as_deref(), success);
+            true
+        }
+        _ => true,
+    }
+}
+
+fn create_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("社团空间")
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(480.0, 360.0)
+        .center()
+        .resizable(true)
+        .disable_drag_drop_handler();
+    #[cfg(desktop)]
+    let builder = builder
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Allow)
+        .on_download({
+            let app = app.clone();
+            move |_webview, event| handle_download(&app, event)
+        });
+    builder.build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -309,6 +522,9 @@ pub fn run() {
             _ => {}
         })
         .setup(|app| {
+            // 主窗口在配置里留空、改为这里创建：只有这样才能挂上 on_download。
+            create_main_window(app.handle())?;
+
             // 启动后静默检查一次更新：有新版本时弹本地更新窗口，而不是打断页面。
             #[cfg(desktop)]
             {
