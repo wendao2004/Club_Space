@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="assets/esp32sim-logo-icon.png"><meta property="og:title" content="esp32sim — run real ESP32 firmware in your browser"><meta property="og:description" content="Unmodified ESP32, S3, C3, C6, P4 and S31 firmware booting through the real mask ROM and bootloader, in this tab."><meta property="og:type" content="website"><meta property="og:url" content="https://mikroverk.github.io/esp32sim/run.html"><meta property="og:image" content="https://mikroverk.github.io/esp32sim/assets/social-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="esp32sim: real ESP32 firmware in your browser, an emulated touch panel and Linux booting on an ESP32-S3"><meta name="twitter:card" content="summary_large_image"><script src="run-inline-1.js"></script><script src="run-inline-2.js"></script><title>esp32sim — ESP32 模拟器</title>
+<style>
+  :root { --bg:#f4f4f5; --pcb:#efe9d8; --mod:#1d1f22; --mod2:#2b2e33; --fg:#1b1d20; --dim:#6b7280; --acc:#0ea5e9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif; }
+  header { display:flex; gap:14px; align-items:center; padding:10px 18px; background:#fff; border-bottom:1px solid #e5e7eb; }
+  header h1 { font-size:15px; margin:0; font-weight:650; } .st { color:var(--dim); font-size:13px; }
+  main { display:grid; grid-template-columns: 620px 1fr; gap:18px; padding:18px; }
+  /* ---------- Atech 14: modules seated on the board ----------
+     The board is a 3 x 6 grid of port cells (one cell = 1/3 of the width, 1/6 of the height).
+     Modules sit on their ports at true relative size: a button is one cell, the Rotator and
+     Speaker are two cells square and overhang the board edge as they do on the hardware, and
+     the screen is one cell wide by two tall. Free ports keep showing the board. */
+  .boardwrap { display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .stage { position:relative; width:min(520px, 92vw); aspect-ratio:13 / 18; display:grid; place-items:center; }
+  .board {
+    position:absolute; left:25.6%; top:0; width:74.4%; height:100%;
+    background:url(assets/atech/board.webp) center/100% 100% no-repeat; border-radius:3.5%/1.9%;
+  }
+  html[data-theme="light"] .board { background-image:url(assets/atech/board_white.webp); }
+  @media (prefers-color-scheme: light) { html:not([data-theme="dark"]) .board { background-image:url(assets/atech/board_white.webp); } }
+  /* positions are percentages of the stage: the board occupies its right 74.4% */
+  .mod { position:absolute; background-size:100% 100%; background-repeat:no-repeat;
+         filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+  .mod.knob   { left:0.9%;  top:0.6%;  width:49.6%; height:32.1%; background-image:url(assets/atech/knob.webp); cursor:grab; touch-action:none; }
+  .mod.spk    { left:0.9%;  top:67.3%; width:49.6%; height:32.1%; background-image:url(assets/atech/speaker.webp); }
+  .mod.btn    { left:25.6%; width:24.8%; height:16.1%; background-image:url(assets/atech/button.webp); }
+  .mod.btn1   { top:33.6%; }
+  .mod.btn2   { top:50.3%; }
+  .mod.grid7  { left:50.4%; top:0.6%;  width:24.8%; height:16.1%; background-image:url(assets/atech/neopixel_grid.webp); }
+  .mod.usbc   { left:50.4%; top:83.4%; width:24.8%; height:16.1%; background-image:url(assets/atech/usbc.webp); }
+  .mod.disp   { left:75.1%; top:0.6%;  width:24.8%; height:32.1%; background-image:url(assets/atech/screen.webp); }
+  .mod.grid11 { left:75.1%; top:33.6%; width:24.8%; height:16.1%; background-image:url(assets/atech/neopixel_grid.webp); }
+  /* the screen window inside the bezel, where the 160 x 80 TFT is shown upright */
+  .disp .scr { position:absolute; left:16.3%; top:20.8%; width:63.9%; height:62.5%; }
+  .disp canvas { width:100%; height:100%; display:block; image-rendering:pixelated; background:#05070a; }
+  /* the diffuser: nine pixels lighting it from behind */
+  .lgrid .cells {
+    position:absolute; left:6%; top:6%; width:88%; height:88%;
+    display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:3%;
+    mix-blend-mode:screen;
+  }
+  .lgrid i { display:block; border-radius:16%; background:#000; filter:blur(0.6px); transition:background .06s linear; }
+  /* the ring sits on the rotator's light guide; the pointer is machined into the cap */
+  .knob .ring { position:absolute; left:15.2%; top:15.2%; width:69.6%; height:69.6%; mix-blend-mode:screen; pointer-events:none; }
+  .knob .cap { position:absolute; left:36%; top:36%; width:28%; height:28%; border-radius:50%; }
+  .knob .mark {
+    position:absolute; left:50%; top:9%; width:4.5%; height:33%; margin-left:-2.25%;
+    border-radius:3px; background:linear-gradient(#ffffff,#b9c2cc);
+    box-shadow:0 0 7px rgba(255,255,255,.55); transform-origin:50% 124%;
+  }
+  .btn .cell { position:absolute; inset:0; border-radius:12%; cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
+  .btn .cell:active, .btn .cell.down { transform:translateY(1.5%) scale(.985); background:rgba(0,0,0,.22); }
+  .boardwrap meter { width:min(520px, 92vw); height:6px; }
+  /* ---------- right pane ---------- */
+  .right { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .card { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:12px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .tabs button { background:#f3f4f6; border:1px solid #e5e7eb; border-radius:8px; padding:6px 12px; cursor:pointer; }
+  .tabs button.on { background:#111; color:#fff; border-color:#111; }
+  #console { background:#0b0d10; color:#e6e6e6; border-radius:8px; height:420px; overflow:auto; padding:10px; font:12px/1.35 ui-monospace,Menlo,monospace; white-space:pre-wrap; word-break:break-all; }
+  #console .evt { color:#34d399; } #console .sim { color:#f59e0b; } #console .in { color:var(--acc); }
+  #console:focus { outline:2px solid var(--acc); outline-offset:1px; }
+  #console .cur { background:#e6e6e6; color:#0b0d10; }
+  input[type=text] { flex:1; min-width:260px; border:1px solid #e5e7eb; border-radius:8px; padding:7px 10px; font-family:ui-monospace,Menlo,monospace; }
+  button.act { background:#fff; border:1px solid #d1d5db; border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button.act:hover { border-color:var(--acc); }
+  #tftbig { width:480px; height:240px; image-rendering:pixelated; background:#000; border-radius:6px; border:3px solid #222; }
+  .boardbtn { display:inline-block; padding:6px 14px; border-radius:8px; background:#d9d9dc; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); cursor:pointer; user-select:none; font-weight:600; }
+  .boardbtn.down { box-shadow: inset 0 2px 0 rgba(0,0,0,.35); transform: translateY(2px); }
+  #lcd.round { border-radius: 50% !important; }
+  .motecard { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border:1px solid #e5e7eb; border-radius:10px; margin-right:12px; }
+  .led { display:inline-block; width:18px; height:18px; border-radius:50%; background:#222; border:2px solid #555; margin-left:12px; }
+  .chips button { font-size:12px; padding:4px 10px; }
+.bare .boardwrap, .bare #tftcard, .bare #presets, .bare #presets + *, .bare .actions { display: none; }
+.bare main { grid-template-columns: 1fr; }
+.bare .right { max-width: 1100px; }
+#term { display:none; background:#0b0d10; border-radius:8px; padding:8px; height:436px; overflow:auto; }
+  /* A bare board can carry several panels: one canvas each, side by side and wrapping when the
+     window is narrow. Slot 0 is #lcd, so the rotate control and touch input keep working. */
+  .lcdrow { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin-top: 8px; }
+  .lslot { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+  .lslot .lcap { font-size: 11px; line-height: 1.3; color: #6b7280; }
+  .lslot .lcap:empty { display: none; }
+</style><link rel="stylesheet" href="vendor/xterm/xterm.css"><link rel="stylesheet" href="workbench.css"><script src="zh-cn-esp32sim.js" defer></script><script src="zh-cn.js" data-app="esp32sim" defer></script></head>
+<body>
+<script src="emu.js"></script>
+<script src="vendor/xterm/xterm.js"></script>
+<header><h1>ESP32 emulator</h1><span class="st" id="status">connecting…</span><span style="flex:1"></span>
+  <span class="st" id="stat"></span><button class="act" id="audioBtn">🔇 enable audio</button></header>
+<main>
+  <section class="boardwrap">
+    <div class="stage"><div class="board" id="board"></div>
+      <div class="mod knob" id="knob" title="Knob V1.1 - ports 1+2">
+        <canvas class="ring" id="ring" width="240" height="240"></canvas>
+        <div class="cap"><div class="mark" id="mark"></div></div>
+      </div>
+      <div class="mod btn btn1" id="btn1" title="Button V1.1 - port 3"><div class="cell" data-pin="17"></div></div>
+      <div class="mod btn btn2" id="btn2" title="Button V1.1 - port 4"><div class="cell" data-pin="16"></div></div>
+      <div class="mod spk" title="Speaker V1.1 - ports 5+6"></div>
+
+      <div class="mod lgrid grid7" id="grid7" title="Light V1.1 - port 7"><div class="cells"></div></div>
+      <div class="mod usbc" title="USBC V1.1 - port 8"></div>
+
+      <div class="mod disp" title="Screen V1.1 - ports 9+10"><div class="scr"><canvas id="tft" width="80" height="160"></canvas></div></div>
+      <div class="mod lgrid grid11" id="grid11" title="Light V1.1 - port 11"><div class="cells"></div></div>
+    </div>
+    <meter id="vu" min="0" max="1" value="0" title="speaker output"></meter>
+    <div class="st">wheel / drag on the knob to turn &middot; click the cap or press Space to push it &middot; &larr;/&rarr; keys turn</div>
+  </section>
+
+  <section class="right">
+    <div class="card" id="lcdpanel" style="display:none">
+      <div class="row"><strong>Panel</strong><span class="st" id="lcdstat">ST7701S 480×480 over the RGB bus — click/drag to touch</span><span class="st" id="lcdstate"></span><span style="flex:1"></span><label class="st">rotate <select id="lcdrot"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label></div>
+      <div class="lcdrow" id="lcdrow">
+        <div class="lslot"><div class="lcap" id="lcdcap0"></div>
+          <canvas id="lcd" width="480" height="480" style="margin-top:0;border-radius:12px;background:#000;cursor:crosshair;touch-action:none"></canvas>
+        </div>
+      </div>
+      <div class="row" id="lcdextras" style="display:none;margin-top:8px"><span class="boardbtn" id="lcdboot" data-pin="9">BOOT</span><span class="st">press to switch all-channel / single-channel scan</span><span class="led" id="lcdled" title="WS2812"></span><span class="st">WS2812</span></div>
+      <div class="row" id="mosaicobuttons" style="display:none;margin-top:8px"><span class="boardbtn" data-pin="7">AI button (GPIO 7)</span><span class="boardbtn" data-pin="61">Boot key (GPIO 61)</span><span class="st">click = single press, hold = long press</span><span class="led" id="mosaicomotor" title="vibration motor (GPIO 8)"></span><span class="st">vibration motor</span></div>
+      <div class="row" id="tdbuttons" style="display:none;margin-top:8px"><span class="boardbtn" data-pin="0">left (GPIO 0)</span><span class="boardbtn" data-pin="35">right (GPIO 35)</span><span class="st">the board's two buttons</span></div>
+      <div class="row" id="tc001buttons" style="display:none;margin-top:8px"><span class="boardbtn" data-pin="26">left (GPIO 26)</span><span class="boardbtn" data-pin="27">select (GPIO 27)</span><span class="boardbtn" data-pin="14">right (GPIO 14)</span><span class="st">the clock's three buttons</span></div>
+      <div class="row" id="amoled175buttons" style="display:none;margin-top:8px"><span class="boardbtn" data-pin="0">BOOT (GPIO 0)</span><span class="boardbtn" data-power="key">PWR</span><label class="st"><input type="checkbox" id="amoled175usb"> USB power</label><label class="st"><input type="checkbox" id="amoled175bat" checked> battery</label><label class="st"><input type="number" id="amoled175mv" value="3900" min="0" max="8191" style="width:5em"> mV</label><label class="st"><input type="number" id="amoled175pct" value="60" min="0" max="100" style="width:4em"> %</label></div>
+      <div class="row" id="stopwatchbuttons" style="display:none;margin-top:8px"><span class="boardbtn" data-pin="2">A (GPIO 2)</span><span class="boardbtn" data-pin="1">B (GPIO 1)</span></div>
+    </div>
+    <div class="card" id="xiaocard" style="display:none">
+      <div class="row"><strong>Seeed XIAO ESP32‑C6</strong><span class="st">the user LED on GPIO 15 (low active: the pin sinks the current) and the BOOT button on GPIO 9</span></div>
+      <div class="row" id="xiaoextras" style="margin-top:8px"><span class="led" id="xiaoled" title="user LED (GPIO 15)"></span><span class="st">user LED</span><span class="boardbtn" data-pin="9">BOOT</span><span class="st">press to hold the boot button (GPIO 9, active low)</span></div>
+    </div>
+    <div class="card" id="netpanel" style="display:none">
+      <div class="row"><strong>Network</strong><span class="st" id="netstat">two emulated ESP32-C6 motes on one 802.15.4 medium</span></div>
+      <div class="row" id="netnodes" style="margin-top:8px"></div>
+    </div>
+    <div class="card" id="campanel" style="display:none">
+      <div class="row"><strong>Camera</strong><span class="st" id="camwhat">what the OV5640 sees — a picture file or your webcam (frames go to the DVP port at 10 fps)</span></div>
+      <div class="row" style="gap:8px;align-items:center;margin-top:6px">
+        <input type="file" id="camfile" accept="image/*"><button class="act" id="camwebcam">📷 use webcam</button><button class="act" id="camstop" style="display:none">stop webcam</button>
+        <span class="st" id="camstat"></span><meter id="vu2" min="0" max="1" value="0" style="width:120px" title="speaker"></meter><span class="st">speaker</span>
+      </div>
+      <canvas id="camcanvas" width="320" height="240" style="margin-top:8px;border-radius:6px;background:#111;max-width:100%"></canvas>
+      <video id="camvideo" autoplay playsinline muted style="display:none"></video>
+    </div>
+    <div class="card" id="tftcard"><div class="row"><strong>Display (readable)</strong><span class="st">ST7735 160×80, decoded from the bit‑banged SPI</span></div><canvas id="tftbig" width="160" height="80"></canvas></div>
+    <div class="card">
+      <div class="row tabs"><strong>Console</strong>
+        <button class="on chiptab" data-src="usb">USB‑CDC (Serial)</button><button class="chiptab" data-src="uart0">UART0 (ROM/bootloader)</button><button class="chiptab" data-src="term">Terminal (UART0, xterm.js)</button><button class="chiptab" data-src="all">both</button><button data-src="node0" class="nodetab" style="display:none">node 1</button><button data-src="node1" class="nodetab" style="display:none">node 2</button><button data-src="all" class="nodetab" style="display:none">both consoles</button><button data-src="uart0+c6" class="c6tab" style="display:none">both chips</button><button data-src="c6" class="c6tab" style="display:none">ESP32‑C6 (co‑processor)</button>
+        <span style="flex:1"></span><button class="act" id="clear">clear</button></div>
+      <div id="console" tabindex="0" title="click, then type: keys go to the console shown"></div>
+      <div id="term"></div>
+      <div class="row" style="margin-top:4px"><span class="st" id="keyhint">click the console and type — keys go straight to the UART (Enter, Backspace, arrows, Ctrl‑C…); paste works too</span></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="line" placeholder='a line for the console; Enter sends it'/><button class="act" id="send">send to USB‑CDC</button></div>
+      <div class="row chips" id="presets" style="margin-top:6px"><span class="st">actions:</span></div>
+    </div>
+  </section>
+</main>
+<script src="touch-input.js"></script>
+<script src="cardputer-input.js"></script>
+<script src="terminal.js"></script>
+<script src="workbench.js"></script>
+<script src="netmon.js"></script>
+<script src="gpiotrace.js"></script>
+<script src="run-inline-3.js"></script>
+</body></html>

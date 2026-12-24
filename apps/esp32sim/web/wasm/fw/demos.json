@@ -1,0 +1,117 @@
+[
+ {
+  "fw": "linux",
+  "title": "ESP32-S3 运行 Linux 6.11",
+  "note": "在 ESP32-S3 上启动真实 Linux 内核；串口登录 root，密码 changeme123，可运行 bash、vi、top 等命令"
+ },
+ {
+  "fw": "linux-login",
+  "title": "…脚本自动登录并执行 uname -a",
+  "note": "同一份系统镜像；脚本在 24 秒时自动输入账号密码并运行 uname -a"
+ },
+ {
+  "fw": "linux-term",
+  "title": "…在完整终端中运行（xterm.js）",
+  "note": "同一份系统镜像，脚本自动登录；在 VT100 终端中显示颜色、光标、行编辑和全屏程序，可试 ls --color、top、vi"
+ },
+ {
+  "fw": "hello",
+  "title": "IDF hello_world",
+  "note": "从 mask ROM 启动，打印 Hello world!，随后由看门狗触发重启并循环"
+ },
+ {
+  "fw": "panel",
+  "title": "Touch-LCD-4B 能源面板",
+  "note": "基于 LVGL 的 480×480 彩色触摸屏：可左右滑动切换页面、点击开关方块；最后一页带 SID 音乐播放器"
+ },
+ {
+  "fw": "panel-sid",
+  "title": "…自动播放 SID 播放器",
+  "note": "同一固件，脚本在 5.5 秒时滑到 SID 页面并按下播放"
+ },
+ {
+  "fw": "pocket-tank",
+  "title": "Pocket Tank · 大模型水族箱",
+  "note": "Waveshare 1.8 寸 AMOLED 上的水族箱演示：设备端 4-bit 小模型决定每条鱼的行为；可触摸屏幕或在输入框执行 feed 6、shadow 等指令"
+ },
+ {
+  "fw": "c3-hello",
+  "title": "ESP32-C3 · hello_world（RISC-V）",
+  "note": "单核 RV32IMC 处理器，仅串口控制台；真实 mask ROM 经 bootloader 启动 FreeRTOS 应用"
+ },
+ {
+  "fw": "c6-hello",
+  "title": "ESP32-C6 · hello_world（RISC-V）",
+  "note": "单核 RV32IMAC 处理器，仅串口控制台；真实 mask ROM 经 bootloader 启动 FreeRTOS 应用"
+ },
+ {
+  "fw": "c6-energy-scan",
+  "title": "ESP32-C6 · 802.15.4 能量扫描仪",
+  "note": "Waveshare ESP32-C6-LCD-1.47：在 ST7789 上绘制 11–26 信道频谱，按下 BOOT 切换单信道模式，WS2812 随扫描闪烁"
+ },
+ {
+  "fw": "c6-contiki",
+  "title": "ESP32-C6 · Contiki-NG",
+  "note": "在 ESP32-C6 上以原生 ESP-IDF 应用运行 Contiki-NG：自带调度器、CSMA 与 802.15.4 协议栈，每 5 秒广播一次"
+ },
+ {
+  "fw": "c6-contiki-net",
+  "title": "…两个节点共用同一无线介质",
+  "note": "两个 C6 节点在同一 802.15.4 介质上运行，彼此能听到对方的广播，可观察确定性碰撞行为"
+ },
+ {
+  "fw": "c6-rpl-net",
+  "title": "…RPL/IPv6 网络：根节点与客户端",
+  "note": "两个 C6 节点：节点 1 是 Contiki-NG 的 rpl-udp 服务端（DAG 根），节点 2 是客户端，加入网络后定时发送 UDP 请求与接收响应"
+ },
+ {
+  "fw": "c6-wifi",
+  "title": "ESP32-C6 · WiFi 工作站与网络面板",
+  "note": "裸 C6 运行工作站固件：扫描发现两个可连接 AP 与三个周边网络，完成 WPA2 关联、DHCP 获取地址并 ping 网关；可在网络面板查看并导出 pcap"
+ },
+ {
+  "fw": "p4-c6-hosted",
+  "title": "ESP32-P4 + ESP32-C6 · 通过协处理器联网",
+  "note": "模拟两颗芯片：P4 通过 SDIO 连接 C6，由 ESP-Hosted 完成 WiFi 联网并获得 IP；网络面板显示 C6 工作站的以太网帧"
+ },
+ {
+  "fw": "p4-lcd35-synth",
+  "title": "ESP32-P4 · Scintilla 合成器（3.5 寸触摸屏）",
+  "note": "Waveshare ESP32-P4 3.5 寸屏上的 Elka Synthex 整数版合成器：ST7796 + LVGL 界面、FT5x06 触摸、ES8311 音频；开启声音后可弹奏"
+ },
+ {
+  "fw": "orrery",
+  "title": "ORRERY · Cardputer ADV 乐队",
+  "note": "M5Stack Cardputer ADV 上的音乐演示：两台 ARP 2600、节奏机、磁带延迟与混响；开启声音后按空格键演奏"
+ },
+ {
+  "fw": "s31-mosaico",
+  "title": "ESP32-S31 · ESP-Mosaico 指南针（LVGL）",
+  "note": "最新 ESP32-S31 双核 320 MHz 运行在 ESP-Mosaico 开发板上：圆形 CO5300 屏幕、CST9220 触摸、AI 键与运动传感器"
+ },
+ {
+  "fw": "tdisplay-schematik",
+  "title": "Schematik T-Display · 经典 ESP32（Arduino）",
+  "note": "经典 ESP32 上的 Arduino 演示：在 T-Display 屏幕上显示字样和动画，可点击屏幕或按键交互"
+ },
+ {
+  "fw": "c6-xiao",
+  "title": "ESP32-C6 · Seeed Studio XIAO",
+  "note": "Seeed XIAO ESP32-C6 开发板：用户 LED 在 GPIO 15 上闪烁，BOOT 键接 GPIO 9，脚本会在 2 秒时模拟按下"
+ },
+ {
+  "fw": "tdisplay-prices",
+  "title": "LilyGO TTGO T-Display · 分时电价（MicroPython）",
+  "note": "经典 ESP32 运行原版 MicroPython v1.29.0 及纯 Python 分时电价界面，无需 WiFi，启动即绘制示例数据"
+ },
+ {
+  "fw": "atech",
+  "title": "Atech 14 口口袋合成器",
+  "note": "14 口扩展板上的 Arduino 固件：ST7735 屏幕、WS2812 灯环、旋钮与按键、SID 芯片合成器；脚本会自动演奏"
+ },
+ {
+  "fw": "atech-sid",
+  "title": "…C64 SID 点唱机",
+  "note": "同一固件启用 cRSID：完整模拟 C64 的 6502、SID、CIA、VIC，可播放真实 .sid 曲目"
+ }
+]

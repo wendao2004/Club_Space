@@ -242,6 +242,21 @@ export const APPS: AppDef[] = [
     component: () => import('@/apps/TypingApp.vue'),
   },
   {
+    // 浏览器内 ESP32 模拟器（移植自 mikroverk/esp32sim，MIT）。纯静态 WASM 应用，
+    // 由服务端 STATIC_APPS 按 /esp32sim/ 托管；固件只在浏览器本地运行。
+    id: 'esp32sim',
+    name: 'ESP32 模拟器',
+    icon: 'cpu',
+    description: '浏览器里跑真实 ESP32 / S3 / C3 / C6 / P4 固件与示例，无需硬件',
+    tint: '#1c2a6b',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '工具',
+    defaultSize: { w: 1180, h: 780 },
+    minSize: { w: 640, h: 460 },
+    component: () => import('@/apps/Esp32SimApp.vue'),
+  },
+  {
     id: 'whiteboard',
     name: '白板',
     icon: 'whiteboard',

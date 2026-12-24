@@ -151,6 +151,12 @@ const ONLINE_TESTS = [
     // 在数据目录的 updates/ 下放测试清单与安装包
     passDataDir: true,
   },
+  { name: 'esp32sim-test', label: 'ESP32 模拟器静态应用（资源/演示清单/隔离）' },
+  {
+    name: 'esp32sim-browser-test',
+    label: 'ESP32 模拟器真实浏览器（桌面入口 + WASM 启动）',
+    needsWebBuild: true,
+  },
   { name: 'ratelimit-test', label: '速率限制（真打满阈值）' },
   // 第二步登录的限流曾经是**全站单桶**：匿名者打满它就能让所有人（含管理员）
   // 登不进去。这个测试用 node:http 的 localAddress 从 127.0.0.x 发请求，
@@ -313,7 +319,7 @@ function validateOnly() {
 
 function wanted(test) {
   // --skip-ui 跳过所有"起真浏览器"的套件（它们慢，且依赖本机装了 Chrome/Edge）
-  if (skipUi && (test.name === 'ui-smoke-test' || test.name === 'open-file-test' || test.name === 'video-seek-test')) {
+  if (skipUi && ['ui-smoke-test', 'open-file-test', 'video-seek-test', 'esp32sim-browser-test'].includes(test.name)) {
     return false
   }
   if (only && !only.includes(test.name)) return false

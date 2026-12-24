@@ -1,0 +1,408 @@
+
+const $ = s => document.querySelector(s);
+const con = $('#console'); let ws, view = 'usb', netInit = false, boardName = null; const lines = [];   // {src, text}
+let audioCtx = null, playHead = 0, audioLead = 0.06, underruns = 0, ctxRate = 44100, knobAngle = 0, ringLeds = new Array(12).fill([0,0,0]);
+const tft = $('#tft').getContext('2d'), tftbig = $('#tftbig').getContext('2d'), ringC = $('#ring').getContext('2d');
+// Light Grid V1.1 modules, one 3x3 of cells each, keyed by the port they sit in.
+const lgrids = {};
+for (const id of ['7', '11']) {
+  const cells = $('#grid' + id)?.querySelector('.cells'); if (!cells) continue;
+  lgrids[id] = Array.from({length: 9}, () => cells.appendChild(document.createElement('i')));
+}
+function drawGrid(id, leds) {
+  const cells = lgrids[id]; if (!cells) return;
+  leds.forEach((c, i) => {
+    if (!cells[i]) return;
+    // the module's driver caps brightness at 20% (51/255): on the board that reads as full
+    // saturation through the diffuser, so scale by 5 — a colour's ratios stay what the firmware set
+    const [r, g, b] = c.map(v => Math.min(255, v * 5)), on = r + g + b > 0;
+    cells[i].style.background = on ? `rgb(${r},${g},${b})` : '#15171a';
+    cells[i].style.boxShadow = on ? `0 0 14px 4px rgba(${r},${g},${b},.55)` : 'inset 0 0 0 1px #000';
+  });
+  // the grid sits behind one diffuser: what is lit tints the whole module
+  const sum = leds.reduce((a, c) => [a[0] + c[0], a[1] + c[1], a[2] + c[2]], [0, 0, 0]), n = leds.filter(c => c[0] + c[1] + c[2] > 0).length;
+  const mod = $('#grid' + id); if (mod) mod.style.background = n ? `rgba(${Math.min(255, sum[0] / n * 5)},${Math.min(255, sum[1] / n * 5)},${Math.min(255, sum[2] / n * 5)},${0.12 + 0.03 * n})` : '';
+}
+
+// ---- a real terminal on UART0 (terminal.js); the plain console tabs stay a line log
+const terminal = window.installTerminal($('#term'), send);
+function showTerm(on) { $('#term').style.display = on ? 'block' : 'none'; con.style.display = on ? 'none' : ''; $('#line').parentElement.style.display = on ? 'none' : ''; $('#keyhint').textContent = on ? 'a VT100 terminal on UART0 — click it and type; the guest can run `stty cols 100 rows 30` to match' : 'click the console and type — keys go straight to the UART (Enter, Backspace, arrows, Ctrl‑C…); paste works too';
+  if (on) terminal.show(lines.filter(l => l.src === terminal.src).map(l => l.text), ((addSerial.buf || {})[terminal.src] || '').replace(/\r$/, '')); }
+function render() {
+  if (view === 'term') return;
+  con.textContent = '';
+  for (const l of lines) {
+    // `uart0+c6`: several sources, each line tagged with its own
+    const many = view === 'all' || view.includes('+');
+    if (!many ? l.src !== view : view !== 'all' && !view.split('+').includes(l.src)) continue;
+    const d = document.createElement('span');
+    d.className = l.text.startsWith('SIM:') ? 'sim' : l.text.startsWith('{"type":"event"') ? 'evt' : l.text.startsWith('> ') ? 'in' : '';
+    d.textContent = (many ? `[${l.src === 'uart0' && view.includes('+') ? 'p4' : l.src}] ` : '') + l.text + '\n'; con.appendChild(d);
+  }
+  const src = keySrc(), partial = ((addSerial.buf || {})[src] || '').replace(/\r$/, '');   // the prompt is a line without its newline
+  if (partial || document.activeElement === con) { const d = document.createElement('span'); d.textContent = partial; con.appendChild(d); const c = document.createElement('span'); c.className = 'cur'; c.textContent = ' '; con.appendChild(c); }
+  con.scrollTop = con.scrollHeight;
+}
+// A terminal's line editing on the unterminated line: backspace rubs out a character, a
+// carriage return with more text after it restarts the line; a trailing one is kept, it may be
+// the first half of a CR LF still in flight.
+function editLine(s) {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\x08') out = out.slice(0, -1);
+    else if (ch === '\r') { if (i === s.length - 1) return out + '\r'; out = ''; }
+    else out += ch;
+  }
+  return out;
+}
+function addSerial(src, data) {
+  // split into lines, keep partial line per source. Escape sequences are dropped after the join: one split
+  // across two chunks (`ESC[?20` + `04l`) matches in neither half, and an unfinished one waits in the buffer.
+  addSerial.buf = addSerial.buf || {}; let b = ((addSerial.buf[src] || '') + data).replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Z0-9]|\x1b[=>]/g, '');
+  const parts = b.split('\n');
+  addSerial.buf[src] = editLine(parts.pop());
+  for (const p of parts) { lines.push({src, text: p.replace(/\r$/, '')}); }
+  while (lines.length > 2000) lines.shift();
+  render();
+}
+let link = null;   // the transport: a WebSocket to a native emulator, or the wasm worker (emu.js)
+function linkSend(d, timing) { if (link) link.send(d, timing); }
+function send(o) { linkSend(JSON.stringify(o)); }
+let cardputerInput;
+const defaultLcdCaption = $('#lcdstat').textContent;
+function leaveCardputer(notify) {
+  cardputerInput?.setActive(false, notify);
+  $('#lcdpanel').style.display = 'none';
+  $('#lcdstat').textContent = defaultLcdCaption;
+  const lcd = $('#lcd');
+  lcdRaw.width = 0;
+  lcd.width = 0;
+  Object.assign(lcd.style, {width: '', height: '', cursor: ''});
+}
+window.addEventListener('esp32sim-board-replacing', () => { if (boardName === 'cardputer-adv') leaveCardputer(true); });
+
+// Panel frames decode into lcdRaw at the controller's size and are painted onto #lcd rotated
+// clockwise by lcdRotation: a firmware that draws landscape into a portrait panel (pocket-tank)
+// reads upright. Touch maps back through panelPoint (touch-input.js), so the guest never sees it.
+// The rotation comes from ?rotate=, else the run's --display-rotate, else the demo manifest's
+// display_rotate, else the board's usual one (PANEL_ROTATE), else 0, and the selector in the
+// panel's header changes it live.
+const lcdRaw = document.createElement('canvas');
+let lcdRotation = 0;
+// A bare board can show more than one panel at once: each slot gets its own canvas in one row.
+// Slot 0 is the long-standing #lcd (rotate + touch act on it); the rest are plain canvases sized
+// from the frames the emulator sends as type 6, captioned by its {"t":"panel"} announcements.
+const lcdSlots = [{ raw: lcdRaw, canvas: $('#lcd'), cap: $('#lcdcap0'), rotation: () => lcdRotation }];
+function lcdSlot(i) {
+  while (lcdSlots.length <= i) {
+    const box = document.createElement('div'); box.className = 'lslot';
+    const cap = document.createElement('div'); cap.className = 'lcap';
+    const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
+    canvas.style.cssText = 'border-radius:12px;background:#000;display:block';
+    box.append(cap, canvas); $('#lcdrow').appendChild(box);
+    lcdSlots.push({ raw: document.createElement('canvas'), canvas, cap, rotation: () => 0 });
+  }
+  return lcdSlots[i];
+}
+function paintSlot(slot) {
+  const w = slot.raw.width, h = slot.raw.height, c = slot.canvas;
+  if (!w || !h) return;
+  const deg = slot.rotation(), quarter = deg === 90 || deg === 270;
+  const cw = quarter ? h : w, ch = quarter ? w : h;
+  if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+  const scale = Math.min(w, h) <= 240 ? 2 : 1;   // a 128×64 glass is unreadable at 1:1
+  c.style.width = (cw * scale) + 'px'; c.style.height = (ch * scale) + 'px';
+  const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.save();
+  if (deg === 90) { ctx.translate(cw, 0); ctx.rotate(Math.PI / 2); }
+  else if (deg === 180) { ctx.translate(cw, ch); ctx.rotate(Math.PI); }
+  else if (deg === 270) { ctx.translate(0, ch); ctx.rotate(-Math.PI / 2); }
+  ctx.drawImage(slot.raw, 0, 0); ctx.restore();
+}
+// Type 6: [6][slot][w lo][w hi][h lo][h hi][RGB565…] — every panel after the first.
+function drawIndexedFrame(buf) {
+  const dv = new DataView(buf), index = dv.getUint8(1);
+  const w = dv.getUint16(2, true), h = dv.getUint16(4, true);
+  if (!w || !h) return;
+  const slot = lcdSlot(index);
+  if (slot.raw.width !== w || slot.raw.height !== h) { slot.raw.width = w; slot.raw.height = h; }
+  const rctx = slot.raw.getContext('2d'), im = rctx.createImageData(w, h), d = im.data;
+  for (let i = 0; i < w * h; i++) { const p = dv.getUint16(6 + i * 2, true); d[i*4] = (p >> 11) * 255 / 31; d[i*4+1] = ((p >> 5) & 63) * 255 / 63; d[i*4+2] = (p & 31) * 255 / 31; d[i*4+3] = 255; }
+  rctx.putImageData(im, 0, 0); paintSlot(slot);
+  $('#lcdpanel').style.display = '';
+}
+// what the panel header says once a frame has arrived, and the rotation that reads upright for a
+// board's usual firmware (the T-Display is used landscape, MADCTL MV|MX: its top is the glass's right edge)
+const PANEL_TEXT = { cyd: 'ILI9341 320×240 over SPI, XPT2046 touch — click the screen to tap', 'waveshare-c6-lcd147': 'ST7789 172×320 over SPI2 + GDMA', 'ttgo-tdisplay': 'ST7789 135×240 over VSPI', 'ulanzi-tc001': '256 WS2812, 32×8, on GPIO 32 via RMT', stopwatch: 'CO5300 468×466 QSPI · CST820 touch' };
+const PANEL_ROTATE = { 'ttgo-tdisplay': 270 };
+// One LED is one pixel of the 32×8 matrix: the canvas itself is drawn 16× (512×128), since the
+// workbench shows a canvas at its own size and CSS scaling alone would leave the clock 32×8
+const PANEL_SCALE = { 'ulanzi-tc001': 16 };
+function paintLcd() {
+  const c = $('#lcd'), w = lcdRaw.width, h = lcdRaw.height; if (!w || !h) return;
+  const k = PANEL_SCALE[boardName] || 1, quarter = lcdRotation === 90 || lcdRotation === 270, cw = (quarter ? h : w) * k, ch = (quarter ? w : h) * k;
+  if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; const s = k === 1 && Math.min(w, h) <= 240 ? 2 : 1; c.style.width = (cw * s) + 'px'; c.style.height = (ch * s) + 'px'; }
+  const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.save();
+  if (lcdRotation === 90) { ctx.translate(cw, 0); ctx.rotate(Math.PI / 2); }
+  else if (lcdRotation === 180) { ctx.translate(cw, ch); ctx.rotate(Math.PI); }
+  else if (lcdRotation === 270) { ctx.translate(0, ch); ctx.rotate(-Math.PI / 2); }
+  ctx.drawImage(lcdRaw, 0, 0, w * k, h * k); ctx.restore();
+}
+function setLcdRotation(deg) {
+  deg = [0, 90, 180, 270].includes(+deg) ? +deg : 0;
+  lcdRotation = deg; $('#lcdrot').value = String(deg); paintLcd();
+}
+function drawFrame(buf) {
+  const dv = new DataView(buf); const w = dv.getUint16(1, true), h = dv.getUint16(3, true);
+  if (w > 160 || (boardName && boardName !== 'atech14')) {   // a panel, not the Atech TFT
+    const c = $('#lcd'); if (c.style.display === 'none') { c.style.display = ''; $('#lcdstat').textContent = PANEL_TEXT[boardName] || $('#lcdstat').textContent; }   // the first frame: the firmware drives it after all
+    if (lcdRaw.width !== w || lcdRaw.height !== h) { lcdRaw.width = w; lcdRaw.height = h; }
+    const rctx = lcdRaw.getContext('2d'); const im = rctx.createImageData(w, h); const d = im.data;
+    for (let i = 0; i < w * h; i++) { const p = dv.getUint16(5 + i * 2, true); d[i*4] = (p >> 11) * 255 / 31; d[i*4+1] = ((p >> 5) & 63) * 255 / 63; d[i*4+2] = (p & 31) * 255 / 31; d[i*4+3] = 255; }
+    rctx.putImageData(im, 0, 0); paintLcd(); return;
+  }
+  const img = tftbig.createImageData(w, h); const px = img.data;
+  for (let i = 0; i < w * h; i++) { const p = dv.getUint16(5 + i * 2, true);
+    px[i*4] = (p >> 11) * 255 / 31; px[i*4+1] = ((p >> 5) & 63) * 255 / 63; px[i*4+2] = (p & 31) * 255 / 31; px[i*4+3] = 255; }
+  tftbig.putImageData(img, 0, 0);
+  // physical panel: portrait, content rotated 90° (as on the real module)
+  tft.save(); tft.clearRect(0, 0, 80, 160); tft.translate(0, 160); tft.rotate(-Math.PI / 2); tft.drawImage($('#tftbig'), 0, 0); tft.restore();
+}
+// The ring arrives in physical order, position 0 at 12 o'clock counting counter-clockwise: the
+// board model undoes the Knob V1.1's chain interleave (esp32s3 board, KNOB_RING_PHYSICAL).
+// A single WS2812 as a dot: the hue at full strength, the brightness as the glow. Firmware often
+// runs these at a few percent (the IDF blink example's 16/255 is plainly visible on a board),
+// and painting that value literally is a dot nobody can see.
+function paintLed(el, r, g, b) {
+  const m = Math.max(r, g, b);
+  if (m === 0) { el.style.background = '#222'; el.style.boxShadow = 'none'; return; }
+  const k = 255 / m, glow = Math.min(1, 0.35 + m / 255);
+  el.style.background = `rgb(${r * k | 0},${g * k | 0},${b * k | 0})`;
+  el.style.boxShadow = `0 0 ${6 + 10 * glow}px ${2 * glow}px rgba(${r * k | 0},${g * k | 0},${b * k | 0},${glow.toFixed(2)})`;
+}
+function drawRing() {
+  const c = ringC, cx = 120, cy = 120, R = 100; c.clearRect(0, 0, 240, 240);
+  // The firmware runs the ring at 20% brightness (50/255); through the light guide that is a
+  // saturated colour with a near-white core at the pointer, and everything lit bleeds faintly
+  // around the whole ring. Scale by 5 so the ratios stay what the firmware set.
+  const scaled = ringLeds.map(l => (l || [0, 0, 0]).map(v => Math.min(255, v * 5)));
+  let bleed = [0, 0, 0], peak = 0;
+  for (const l of scaled) { const s = l[0] + l[1] + l[2]; if (s > peak) { peak = s; bleed = l; } }
+  const lit = peak > 0;
+  c.beginPath(); c.arc(cx, cy, R, 0, 2 * Math.PI); c.strokeStyle = lit ? `rgba(${bleed[0]},${bleed[1]},${bleed[2]},.30)` : '#111'; c.lineWidth = 16; c.stroke();
+  for (let p = 0; p < 12; p++) {
+    const a = -Math.PI / 2 - p * Math.PI / 6, x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+    const [r, g, b] = scaled[p] || [0, 0, 0]; const s = r + g + b, on = s > 0;
+    if (on) { c.shadowColor = `rgb(${r},${g},${b})`; c.shadowBlur = 18; }
+    c.beginPath(); c.arc(x, y, 7, 0, 2 * Math.PI);
+    c.fillStyle = on ? `rgb(${r},${g},${b})` : (lit ? `rgba(${bleed[0]},${bleed[1]},${bleed[2]},.35)` : '#2a2d31'); c.fill();
+    c.shadowBlur = 0;
+    // the brightest LED overexposes at its centre, as on the board
+    if (on && s === peak) { c.beginPath(); c.arc(x, y, 3.5, 0, 2 * Math.PI); c.fillStyle = `rgba(255,255,255,.75)`; c.fill(); }
+  }
+}
+function drawCamPreview(buf) {
+  const b = new Uint8Array(buf); const w = b[1] | (b[2] << 8), h = b[3] | (b[4] << 8); const c = $('#camcanvas'); if (!c) return;
+  const ctx = c.getContext('2d'); const img = ctx.createImageData(w, h); const d = img.data;
+  for (let i = 0, j = 5; i < w * h * 4; i += 4, j += 3) { d[i] = b[j]; d[i + 1] = b[j + 1]; d[i + 2] = b[j + 2]; d[i + 3] = 255; }
+  c.width = w; c.height = h; ctx.putImageData(img, 0, 0); const st = $('#camstat'); if (st && !st.textContent) st.textContent = 'picture from --cam-image';
+}
+function playAudio(buf) {
+  // [2][rate u32 le][int16le samples]: the rate is whatever the firmware programmed the I2S clock to
+  const rate = new DataView(buf).getUint32(1, true);
+  const n = (buf.byteLength - 5) / 2; if (n <= 0 || rate < 3000) return;
+  const i16 = new Int16Array(buf.slice(5)); let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(i16[i]));
+  $('#vu').value = Math.min(1, peak / 4000); const vu2 = $('#vu2'); if (vu2) vu2.value = Math.min(1, peak / 4000);
+  if (!audioCtx) return;
+  const ab = audioCtx.createBuffer(1, n, rate); const ch = ab.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = i16[i] / 32768 * 8;   // firmware output is quiet (double volume scaling): boost 8x for monitoring
+  const src = audioCtx.createBufferSource(); src.buffer = ab; src.connect(audioCtx.destination);
+  const now = audioCtx.currentTime;
+  if (playHead < now + 0.01) {              // underrun: the emulator fell behind (busy firmware) — grow the buffer, up to 400 ms
+    underruns++; audioLead = Math.min(0.4, audioLead * 1.5); playHead = now + audioLead;
+  } else if (playHead > now + audioLead + 0.5) { playHead = now + audioLead; }   // runaway after a catch-up burst: drop the excess
+  src.start(playHead); playHead += n / rate;
+}
+// The line box's example and the tab title follow what is running: a demo manifest's line_hint
+// or the board's own protocol (the Atech synth takes JSON actions), and the demo's name from the
+// page's demo list (emu.js) or else the header the board sets.
+function lineHint(board) {
+  const demo = window.EmuLink && window.EmuLink.lineHint;
+  return demo || (board === 'atech14' ? '{"action":"set_note","value":"5"}' : '输入一行发送到控制台，按 Enter 发送');
+}
+function syncTitle() {
+  const demo = window.EmuLink && window.EmuLink.demoTitle;
+  document.title = demo ? demo + ' · esp32sim' : document.querySelector('h1').textContent;
+}
+// The CO5300's display state, which every `stat` carries as [on, sleeping, brightness] (no field
+// for other panels): a caption in the panel's header, and the picture dimmed by the 0x51 value.
+// Frames are already black while the display is off or the panel asleep, and the frame comes
+// with the state: the panel's change counter counts those turns as well as the drawing. The
+// dimming is the page's alone, so frames and --tft-png stay undimmed. 0x53 is not modeled: a firmware that never writes 0x51 keeps its reset value, 0, and
+// shows black here.
+let panelStateText = null;
+function panelState(state) {
+  const known = Array.isArray(state) && state.length === 3;
+  const text = known ? `display ${state[0] ? 'on' : 'off'} · ${state[1] ? 'asleep' : 'awake'} · brightness ${state[2]}` : '';
+  if (text === panelStateText) return;
+  panelStateText = text;
+  $('#lcdstate').textContent = text;
+  const brightness = known ? Math.min(Math.max(+state[2] || 0, 0), 255) : 255;
+  $('#lcd').style.filter = brightness < 255 ? `brightness(${+(brightness / 255).toFixed(3)})` : '';
+}
+function handleMessage(data) {
+    if (data instanceof ArrayBuffer) { const t = new Uint8Array(data)[0]; if (t === 1) drawFrame(data); else if (t === 2) playAudio(data); else if (t === 4) drawCamPreview(data); else if (t === 6) drawIndexedFrame(data); else if (t === 5 && window.NetMon) window.NetMon.frame(data); return; }
+    const m = JSON.parse(data);
+    if (m.t === 'board') {
+      if (boardName === 'cardputer-adv' && m.name !== 'cardputer-adv') leaveCardputer();
+      window.dispatchEvent(new CustomEvent('esp32sim-board', { detail: m.name }));
+    }
+    if (m.t === 'serial') { if (m.src === terminal.src) terminal.write(m.data); addSerial(m.src, m.data); }
+    else if (m.t === 'emu') addSerial('usb', m.msg + '\n');
+    else if (m.t === 'board') { boardName = m.name; setLcdRotation(new URLSearchParams(location.search).get('rotate') ?? m.display_rotate ?? (window.EmuLink && window.EmuLink.displayRotate) ?? PANEL_ROTATE[m.name] ?? 0); document.body.classList.toggle('bare', m.name !== 'atech14'); $('#line').placeholder = lineHint(m.name); if (m.name === 'atech14') { document.querySelector('h1').textContent = 'ESP32‑S3 emulator — Atech 14‑port board'; } else if (m.name === 'esp32c3') { document.querySelector('h1').textContent = 'ESP32‑C3 emulator — RISC-V, console only'; } else if (m.name === 'esp32c6') { document.querySelector('h1').textContent = 'ESP32‑C6 emulator — RISC-V, console only'; } else if (m.name === 'waveshare-c6-lcd147') { document.querySelector('h1').textContent = 'ESP32‑C6 emulator — Waveshare ESP32‑C6‑LCD‑1.47'; $('#lcdpanel').style.display = ''; $('#lcdstat').textContent = 'ST7789 172×320 over SPI2 + GDMA — nothing drawn yet: this firmware has not written the display'; $('#lcd').style.display = 'none'; $('#lcdextras').style.display = ''; } else if (m.name === 'xiao-esp32c6') { document.querySelector('h1').textContent = 'ESP32‑C6 emulator — Seeed Studio XIAO ESP32‑C6'; $('#xiaocard').style.display = ''; } else if (m.name === 'ttgo-tdisplay') { document.querySelector('h1').textContent = 'ESP32 emulator — LilyGO TTGO T-Display'; $('#lcdpanel').style.display = ''; $('#lcdstat').textContent = 'ST7789 135×240 over VSPI — nothing drawn yet: this firmware has not written the display'; $('#lcd').style.display = 'none'; $('#tdbuttons').style.display = ''; document.querySelector(`.tabs button[data-src="${window.EmuLink && window.EmuLink.terminal ? 'term' : 'uart0'}"]`).click(); } else if (m.name === 'cyd') { document.querySelector('h1').textContent = 'ESP32 emulator — ESP32-2432S028 Cheap Yellow Display'; $('#lcdpanel').style.display = ''; $('#lcdstat').textContent = 'ILI9341 320×240 over SPI, XPT2046 touch — click the screen to tap'; document.querySelector(`.tabs button[data-src="${window.EmuLink && window.EmuLink.terminal ? 'term' : 'uart0'}"]`).click(); } else if (m.name === 'ulanzi-tc001') { document.querySelector('h1').textContent = 'ESP32 emulator — Ulanzi TC001 pixel clock'; $('#lcdpanel').style.display = ''; $('#lcdstat').textContent = '256 WS2812, 32×8, on GPIO 32 via RMT — nothing drawn yet: this firmware has not sent a frame'; $('#lcd').style.display = 'none'; $('#tc001buttons').style.display = ''; document.querySelector(`.tabs button[data-src="${window.EmuLink && window.EmuLink.terminal ? 'term' : 'uart0'}"]`).click(); } else if (/^esp32p4(-rev3)?-c6$/.test(m.name)) { document.querySelector('h1').textContent = 'ESP32‑P4 + ESP32‑C6 — WiFi through ESP‑Hosted over SDIO, two chips in lock‑step'; document.querySelectorAll('.c6tab').forEach(b => b.style.display = ''); document.querySelector('.chiptab[data-src="usb"]').style.display = 'none'; document.querySelector('.chiptab[data-src="all"]').style.display = 'none'; document.querySelector('.chiptab[data-src="uart0"]').textContent = 'ESP32‑P4 (UART0)'; document.querySelector('.c6tab[data-src="uart0+c6"]').click(); } else if (m.name === 'none') { document.querySelector('h1').textContent = ({ esp32: 'ESP32', esp32c3: 'ESP32‑C3', esp32c6: 'ESP32‑C6', esp32p4: 'ESP32‑P4', esp32s31: 'ESP32‑S31' }[m.chip] || 'ESP32‑S3') + ' emulator — bare module'; document.querySelector(`.tabs button[data-src="${window.EmuLink && window.EmuLink.terminal ? 'term' : 'uart0'}"]`).click(); } else if (m.name === 'wroom32') { document.querySelector('h1').textContent = 'ESP32 emulator — Espressif ESP32‑WROOM‑32'; document.querySelector(`.tabs button[data-src="${window.EmuLink && window.EmuLink.terminal ? 'term' : 'uart0'}"]`).click(); } if (m.name === 'waveshare-cam') { document.querySelector('h1').textContent = 'ESP32‑S3 emulator — Waveshare ESP32‑S3‑CAM‑OV5640'; $('#campanel').style.display = ''; } if (m.name === 'ai-thinker-cam') { document.querySelector('h1').textContent = 'ESP32 emulator — AI‑Thinker ESP32‑CAM'; $('#camwhat').textContent = 'what the OV2640 sees — a picture file or your webcam (raw RGB565/YUV422 frames over I2S0 at about 10 fps)'; $('#campanel').style.display = ''; document.querySelector(`.tabs button[data-src="${window.EmuLink && window.EmuLink.terminal ? 'term' : 'uart0'}"]`).click(); } if (m.name === 'waveshare-lcd4b') { document.querySelector('h1').textContent = 'ESP32‑S3 emulator — Waveshare ESP32‑S3‑Touch‑LCD‑4B'; $('#lcdpanel').style.display = ''; }  syncTitle(); }
+    // a manifest's `console` names the tab its firmware talks on (a bare C6 app on USB-Serial/JTAG)
+    if (m.t === 'board' && window.EmuLink && window.EmuLink.console) document.querySelector(`.tabs button[data-src="${window.EmuLink.console}"]`)?.click();
+    if (m.t === 'board' && m.name === 'cardputer-adv') {
+      document.querySelector('h1').textContent = 'ESP32-S3 emulator — Cardputer ADV';
+      $('#lcdpanel').style.display = '';
+      $('#lcd').style.width = 'min(100%, 480px)';
+      $('#lcd').style.height = 'auto';
+      $('#lcd').style.cursor = 'default';
+      $('#lcdstat').textContent = 'ST7789V2 · 240 × 135';
+      cardputerInput ??= installCardputerInput($('#lcdpanel'), send);
+      cardputerInput.setActive(true);
+      if (!window.EmuLink?.console) document.querySelector('.tabs button[data-src="uart0"]').click();
+      syncTitle();
+    }
+    if (m.t === 'board' && m.name === 'waveshare-p4-lcd35') { document.querySelector('h1').textContent = 'ESP32‑P4 emulator, Waveshare ESP32‑P4‑WIFI6‑Touch‑LCD‑3.5'; $('#lcdstat').textContent = 'ST7796 320×480 over SPI2 + AXI‑GDMA, FT5x06 touch: click or drag to touch'; const lcd = $('#lcd'); const quarter = lcdRotation === 90 || lcdRotation === 270; lcd.style.width = (quarter ? 480 : 320) + 'px'; lcd.style.height = (quarter ? 320 : 480) + 'px'; $('#lcdpanel').style.display = ''; syncTitle(); }
+    if (m.t === 'board' && m.name === 'mosaico') { document.querySelector('h1').textContent = 'ESP32‑S31 emulator, Espressif ESP‑Mosaico'; $('#lcdstat').textContent = 'CO5300 480×480 over QSPI (GP‑SPI2), CST9220 touch: click or drag to touch'; const lcd = $('#lcd'); lcd.style.width = '480px'; lcd.style.height = '480px'; $('#lcdpanel').style.display = ''; $('#mosaicobuttons').style.display = ''; document.querySelector(`.tabs button[data-src="${window.EmuLink && window.EmuLink.terminal ? 'term' : 'uart0'}"]`).click(); syncTitle(); }
+    if (m.t === 'board' && m.name === 'waveshare-amoled175') { document.querySelector('h1').textContent = 'ESP32‑S3 emulator, Waveshare ESP32‑S3‑Touch‑AMOLED‑1.75'; $('#lcdstat').textContent = 'CO5300 466×466 over QSPI, CST9217 touch (two contacts), click to tap, Alt‑drag to pinch'; const lcd = $('#lcd'); lcd.style.width = '466px'; lcd.style.height = '466px'; $('#lcdpanel').style.display = ''; syncTitle(); }
+    if (m.t === 'board' && m.name === 'waveshare-amoled18-v2') { document.querySelector('h1').textContent = 'ESP32‑S3 emulator, Waveshare ESP32‑S3‑Touch‑AMOLED‑1.8 V2'; $('#lcdstat').textContent = 'CO5300 368×448 over QSPI, click or drag to touch'; const lcd = $('#lcd'); const quarter = lcdRotation === 90 || lcdRotation === 270; lcd.style.width = (quarter ? 448 : 368) + 'px'; lcd.style.height = (quarter ? 368 : 448) + 'px'; $('#lcdpanel').style.display = ''; syncTitle(); }
+    if (m.t === 'board') {
+      $('#amoled175buttons').style.display = m.name === 'waveshare-amoled175' ? '' : 'none';
+      $('#stopwatchbuttons').style.display = m.name === 'stopwatch' ? '' : 'none';
+      $('#lcd').classList.toggle('round', m.name === 'mosaico' || m.name === 'waveshare-amoled175');   // round AMOLED panels
+      if (m.name === 'stopwatch') {
+        document.querySelector('h1').textContent = 'ESP32‑S3 emulator — M5Stack StopWatch';
+        $('#lcdstat').textContent = PANEL_TEXT.stopwatch;
+        const lcd = $('#lcd'), quarter = lcdRotation === 90 || lcdRotation === 270;
+        lcd.width = quarter ? 466 : 468; lcd.height = quarter ? 468 : 466;
+        lcd.style.width = lcd.width + 'px'; lcd.style.height = lcd.height + 'px';
+        $('#lcdpanel').style.display = ''; syncTitle();
+      }
+      if (m.name === 'custom') { $('#lcdstat').textContent = 'bare board — one canvas per panel you wired, captioned below'; }
+    }
+    else if (m.t === 'panel') {
+      // A slot announcement: caption it and give it its size before the first frame lands, so the
+      // row does not jump when the pixels arrive.
+      const idx = m.idx | 0, slot = lcdSlot(idx);
+      if (m.label) slot.cap.textContent = m.label;
+      if (m.w && m.h && !slot.raw.width) { slot.raw.width = m.w; slot.raw.height = m.h; }
+      if (idx === 0) paintLcd(); else paintSlot(slot);
+      $('#lcdpanel').style.display = '';
+    }
+    else if (m.t === 'grid') { drawGrid(m.id, m.leds); }
+    else if (m.t === 'netmon') { if (window.NetMon) { window.NetMon.show(); if (window.EmuLink && window.EmuLink.netmonOpen) { const d = $('#netmondetails'); if (d) d.open = true; } } }
+    else if (m.t === 'net') {
+      $('#netpanel').style.display = ''; document.body.classList.add('bare');
+      document.querySelectorAll('.nodetab').forEach(b => b.style.display = ''); document.querySelectorAll('.chiptab').forEach(b => b.style.display = 'none');
+      document.querySelector('h1').textContent = 'ESP32‑C6 网络 — ' + m.nodes.length + ' 个节点共享同一 802.15.4 无线介质'; syncTitle();
+      if (!netInit) { netInit = true; document.querySelector('.tabs button[data-src="node0"]').click(); }
+      $('#netstat').textContent = `已运行 ${m.sec.toFixed(1)} 秒` + (m.behind > 0.05 ? ` · ⚠ 落后 ${m.behind.toFixed(2)} 秒` : ' · 实时');
+      const row = $('#netnodes');
+      if (row.children.length !== m.nodes.length) { row.innerHTML = m.nodes.map((_, i) => `<span class="motecard"><span class="led" id="netled${i}"></span><b>node ${i + 1}</b> <span class="st" id="netinfo${i}"></span></span>`).join(''); }
+      m.nodes.forEach((n, i) => {
+        const [r, g, b] = [(n.led >> 16) & 255, (n.led >> 8) & 255, n.led & 255];
+        paintLed($('#netled' + i), r, g, b);
+        $('#netinfo' + i).textContent = `发送 ${n.tx} · 收到 ${n.rx}` + (n.dropped ? ` · 丢失 ${n.dropped}` : '') + (n.halted ? ' · 已停止' : '');
+      });
+    }
+    else if (m.t === 'ring') { ringLeds = m.leds; drawRing(); if (m.leds.length === 1) { const [r, g, b] = m.leds[0]; paintLed(boardName === 'xiao-esp32c6' ? $('#xiaoled') : boardName === 'mosaico' ? $('#mosaicomotor') : $('#lcdled'), r, g, b); } }
+    else if (m.t === 'gpio_trace' || m.t === 'gpio_trace_vcd' || m.t === 'gpio_trace_error') { if (window.GpioTrace) window.GpioTrace.message(m); }
+    else if (m.t === 'camera-error') { stopWebcam(); $('#campanel').style.display = ''; $('#camstat').textContent = m.message; }
+    else if (m.t === 'stat') { panelState(m.display); if (window.GpioTrace) window.GpioTrace.stat(m.gpio_trace); $('#stat').textContent = `已运行 ${m.time.toFixed(2)} 秒 · ${(m.insns/1e6).toFixed(1)} 百万条指令 · ${m.frames} 帧` + (m.speed == null ? '' : m.speed < 0.95 ? ` · ⚠ 实时速度的 ${Math.floor(m.speed * 100)}%` : ' · 实时') + (m.resyncs ? ` · 重同步 ${m.resyncs} 次` : '') + (m.cam ? ` · 摄像头 ${m.cam} 帧` : ''); $('#stat').style.color = m.speed != null && m.speed < 0.95 ? '#f66' : ''; }
+}
+function setEmulatorStatus(status) {
+  $('#status').textContent = status;
+  if (/^(stopped|boot failed|disconnected|error)/i.test(status)) stopWebcam();
+}
+function connect() {
+  if (window.EmuLink) { link = window.EmuLink.connect(handleMessage, setEmulatorStatus); return; }
+  // wss behind an https page (a TLS proxy or tunnel in front of --web): a browser refuses ws there.
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`); ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { $('#status').textContent = '已连接'; if (window.GpioTrace) window.GpioTrace.forget(); };
+  ws.onclose = () => { setEmulatorStatus('disconnected — retrying'); link = null; setTimeout(connect, 1000); };
+  ws.onmessage = ev => handleMessage(ev.data);
+  link = { send: (d) => { if (ws.readyState === 1) ws.send(d); } };
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on'); view = b.dataset.src; $('#send').textContent = keySrc() === 'uart0' ? 'send to UART0' : 'send to USB‑CDC'; showTerm(view === 'term'); render(); });
+// AMOLED 1.75: USB power and the battery, as the words of the script's `power`. The fields show
+// what this tab last sent (the board's defaults at first), not the chip's state.
+const powerNumber = (id, max) => Math.min(max, Math.max(0, Math.round(+$(id).value) || 0));
+const sendBattery = () => send({t:'power', input: $('#amoled175bat').checked ? `battery ${powerNumber('#amoled175mv', 8191)} ${powerNumber('#amoled175pct', 100)}` : 'battery none'});
+$('#amoled175usb').onchange = () => send({t:'power', input:'usb ' + ($('#amoled175usb').checked ? 1 : 0)});
+['#amoled175bat', '#amoled175mv', '#amoled175pct'].forEach(id => { $(id).onchange = sendBattery; });
+document.querySelectorAll('.btn .cell, .boardbtn').forEach(el => {
+  const pin = +el.dataset.pin; let downAt = 0;
+  // a key on no GPIO (`data-power="key"`: a power management chip's key) is a `power` input
+  const message = v => el.dataset.power ? {t:'power', input:el.dataset.power + ' ' + v} : {t:'btn', pin, v};
+  const down = v => { el.classList.toggle('down', v); if (v) { downAt = performance.now(); send(message(1)); } else { setTimeout(() => send(message(0)), Math.max(0, 60 - (performance.now() - downAt))); } };
+  el.onmousedown = () => down(true); el.onmouseup = el.onmouseleave = () => { if (el.classList.contains('down')) down(false); };
+});
+function turn(d) { knobAngle += d * 20; $('#mark').style.transform = `rotate(${knobAngle}deg)`; send({t:'knob', d}); }
+$('#knob').addEventListener('wheel', e => { e.preventDefault(); turn(e.deltaY > 0 ? 1 : -1); }, {passive:false});
+let dragX = null; $('#knob').onmousedown = e => { if (e.target.closest('.cap')) { send({t:'knobpress', v:1}); return; } dragX = e.clientX; };
+window.onmousemove = e => { if (dragX === null) return; const dx = e.clientX - dragX; if (Math.abs(dx) >= 14) { turn(dx > 0 ? 1 : -1); dragX = e.clientX; } };
+window.onmouseup = e => { dragX = null; if (e.target.closest('.cap')) send({t:'knobpress', v:0}); };
+// Space and the arrow keys drive the Atech knob: only on that board, and not when the key was
+// typed into something — a text box, the console, or the terminal — whose own handler took it.
+const knobKeys = e => boardName === 'atech14' && !e.defaultPrevented && !(e.target.closest && e.target.closest('input, textarea, #console, #term'));
+window.onkeydown = e => { if (!knobKeys(e)) return; if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); if (e.key === ' ') { e.preventDefault(); send({t:'knobpress', v:1}); } };
+window.onkeyup = e => { if (e.key === ' ' && knobKeys(e)) send({t:'knobpress', v:0}); };
+// ---- keyboard on the console: which console the keys (and the line box) go to
+function keySrc() { return view === 'usb' ? 'usb' : view.startsWith('node') ? null : 'uart0'; }   // 'term' and 'all' type into UART0
+con.onkeydown = e => { const src = keySrc(), data = terminalKeyBytes(e); if (!src || data === null) return; e.preventDefault(); send({t:'key', src, data}); };
+con.onpaste = e => { const src = keySrc(); if (!src) return; e.preventDefault(); const text = (e.clipboardData || window.clipboardData).getData('text'); if (text) send({t:'key', src, data:text}); };
+con.onfocus = con.onblur = () => render();
+$('#send').onclick = () => { const l = $('#line').value.trim(); if (!l) return; const src = keySrc() || 'usb'; lines.push({src, text:'> ' + l}); render(); send({t:'serial', src, line:l}); };
+$('#line').onkeydown = e => { if (e.key === 'Enter') $('#send').click(); };
+$('#clear').onclick = () => { lines.length = 0; render(); };
+$('#audioBtn').onclick = async () => { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({sampleRate: ctxRate}); await audioCtx.resume(); $('#audioBtn').textContent = '🔊 声音已开启'; };
+const presets = [['set_note C','{"action":"set_note","value":"0"}'],['set_note A','{"action":"set_note","value":"5"}'],['octave 5','{"action":"set_octave","value":"5"}'],['trigger_note','{"action":"trigger_note","value":""}'],['chord','{"action":"play_chord_voices","value":""}'],['play_note 880','{"action":"play_note","value":"{\\"frequency\\":880,\\"duration\\":300}"}'],['volume 1.0','{"action":"set_volume","value":"1.0"}'],['ring red','{"action":"set_ring_color","value":"{\\"r\\":255,\\"g\\":0,\\"b\\":40}"}']];
+presets.forEach(([n, l]) => { const b = document.createElement('button'); b.className = 'act'; b.textContent = n; b.onclick = () => { $('#line').value = l; $('#send').click(); }; $('#presets').appendChild(b); });
+drawRing(); connect();
+// ---- touch panel: pointer -> sampled controller contact
+const touchTrace = new URLSearchParams(location.search).has('touchTrace')
+  ? (window.__esp32simTouchTrace = []) : null;
+window.recordTouchTrace = (entry) => {
+  if (!touchTrace) return;
+  if (touchTrace.length >= 2048) touchTrace.shift();
+  touchTrace.push(entry);
+};
+installTouchInput($('#lcd'), linkSend, { intervalMs: +(new URLSearchParams(location.search).get('touchms') ?? 8), trace: touchTrace ? window.recordTouchTrace : null, rotation: () => lcdRotation, contacts: () => boardName === 'waveshare-amoled175' ? 2 : 1 });
+$('#lcdrot').onchange = (e) => setLcdRotation(e.target.value);
+// ---- camera source (waveshare-cam): send RGBA frames as binary type 3
+const camCanvas = $('#camcanvas'), camCtx = camCanvas.getContext('2d'); let camStream = null, camTimer = null, camGeneration = 0;
+function sendCamFrame() {
+  if (!link) return;
+  const w = camCanvas.width, h = camCanvas.height; const img = camCtx.getImageData(0, 0, w, h);
+  const buf = new Uint8Array(5 + w * h * 4); buf[0] = 3; buf[1] = w & 255; buf[2] = w >> 8; buf[3] = h & 255; buf[4] = h >> 8; buf.set(img.data, 5); linkSend(buf);
+}
+$('#camfile').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { camCtx.drawImage(im, 0, 0, camCanvas.width, camCanvas.height); sendCamFrame(); $('#camstat').textContent = `已发送图片 ${im.width}×${im.height}`; URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(f); };
+$('#camwebcam').onclick = async () => {
+  if (camStream || $('#camwebcam').disabled) return;
+  if (!navigator.mediaDevices?.getUserMedia) { $('#camstat').textContent = '摄像头需要 HTTPS 或 localhost，并使用支持摄像头的浏览器。'; return; }
+  const generation = camGeneration;
+  $('#camwebcam').disabled = true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    if (generation !== camGeneration) { stream.getTracks().forEach(t => t.stop()); return; }
+    camStream = stream;
+  } catch (e) { $('#camstat').textContent = '摄像头错误：' + e.message; return; }
+  finally { $('#camwebcam').disabled = false; }
+  const v = $('#camvideo'); v.srcObject = camStream; $('#camwebcam').style.display = 'none'; $('#camstop').style.display = '';
+  camTimer = setInterval(() => { if (v.videoWidth) { camCtx.drawImage(v, 0, 0, camCanvas.width, camCanvas.height); sendCamFrame(); $('#camstat').textContent = '摄像头实时画面中'; } }, 250);
+};
+function stopWebcam() { camGeneration++; clearInterval(camTimer); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; $('#camwebcam').style.display = ''; $('#camstop').style.display = 'none'; $('#camvideo').srcObject = null; $('#camstat').textContent = '摄像头已停止（保留最后一帧）'; }
+$('#camstop').onclick = stopWebcam;
+window.addEventListener('pagehide', stopWebcam);

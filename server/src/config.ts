@@ -70,6 +70,23 @@ export const PORTED_APPS: ReadonlyArray<{ name: string; dist: string }> = [
   { name: 'signatures', dist: join(SERVER_DIR, 'public', 'apps', 'signatures') },
 ]
 
+/**
+ * 纯静态、没有自己存储路由的移植应用（只做 `/<name>/` 静态托管）。
+ *
+ * esp32sim 是浏览器端 WebAssembly 模拟器：页面和固件都从同源静态目录读取，
+ * 不需要任何 `/api/<name>/*` 存储接口，所以不放进 PORTED_APPS，避免无谓地
+ * 注册一套用不上的存储路由。
+ */
+export const STATIC_APPS: ReadonlyArray<{ name: string; dist: string }> = [
+  { name: 'esp32sim', dist: join(SERVER_DIR, 'public', 'apps', 'esp32sim') },
+]
+
+/** 宿主按 `/<name>/` 托管的所有独立静态应用。 */
+export const SERVED_APPS: ReadonlyArray<{ name: string; dist: string }> = [
+  ...PORTED_APPS,
+  ...STATIC_APPS,
+]
+
 export const IS_PROD = process.env.NODE_ENV === 'production'
 
 /**

@@ -73,6 +73,12 @@
 > 图片工具刻意做成 sharp 的**动态导入**：sharp 是原生模块，某些 NAS 架构可能没有
 > 对应的预编译包。动态导入让它在缺失时显示为"未启用"，而不是让整个服务起不来。
 
+**ESP32 模拟器**
+- 移植自 [mikroverk/esp32sim](https://github.com/mikroverk/esp32sim)（MIT）：浏览器内 WebAssembly 模拟器，不用硬件就能跑真实 ESP32-S3 / ESP32 / C3 / C6 / P4 / S31 固件
+- 内置 **23 个完整演示**（Linux、Pocket Tank、MicroPython、hello_world、Touch-LCD-4B 能源面板、Atech、C6 WiFi/802.15.4、S31 Mosaico、T-Display 等），所需 ROM/固件全部随项目下载校验；界面已汉化
+- 配置面板的下拉框从平台文件系统（共享/个人文件）和内置固件库选择 ROM/bootloader/分区表/app/ELF/脚本，不再使用本机文件选择器；适配生产 Caddy 的 CSP（内联脚本全部外置）
+- 纯静态托管在 `/esp32sim/`（不占服务端算力、固件只在浏览器内运行）；桌面与开始菜单入口「ESP32 模拟器」
+
 **记账（社团报账）**
 - 收支流水、分类管理（可归档不可删，历史记录还要引用）
 - 报销审批流：草稿 → 待审批 → 已通过/已驳回 → 已支付，**不能跳步**
@@ -234,6 +240,8 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `upload-limit-test` | 11 | 磁盘余量守卫（余量不足时拒绝并告知差多少） |
 | `upload-resilience-test` | 42 | 上传稳定性：崩溃残尾截断 / 磁盘落后偏移回退 / 相同分片幂等重试（异字节仍 409）/ 并发同一分片不写坏 / `complete` 重放返回同一 nodeId |
 | `client-update-test` | 16 | 桌面客户端热更新源：清单 204/200 与绝对下载地址、无需登录、下载字节一致、`no-store`、路径穿越与清单外文件 404 |
+| `esp32sim-test` | 60 | ESP32 模拟器静态应用：页面/脚本无外网依赖、CSP 兼容（无内联脚本/事件）、WASM 哈希与魔数、xterm/ROM/全部 23 演示固件可访问、内置目录完整、下拉框无本机 file input、不注册多余 `/api/esp32sim/*` |
+| `esp32sim-browser-test` | 17 | 真实 Chrome：桌面壳打开、23 个演示就绪；WASM 启动 hello 输出 `Hello world!`；下拉框从平台共享文件系统读到测试文件并展示内置固件，手动选择 hello 固件也能启动，无页面异常 |
 | `ratelimit-test` | 12 | 真打满阈值的限流 |
 | `image-tools-test` | 37 | 图片转换/缩放/压缩，含"透明转 JPEG 不能变黑" |
 | `tools-extra-test` | 67 | 工具集扩展：PDF、文本、抽签 |
@@ -256,7 +264,7 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 `ui-smoke-test` 用 DevTools 协议驱动系统里的 Chrome/Edge，
 验证界面**确实渲染出来了**（不是构建成功就算），并且**真的能操作**；
 每个操作都会再用 API 查一遍后端，确认状态确实被持久化 —— 不是前端乐观更新。
-（它需要一个真实的 Chrome，所以 CI 里跳过，其余 36 个套件都在 CI 里跑。）
+（它需要一个真实的 Chrome，所以 CI 里跳过，其余套件都在 CI 里跑。）
 
 依赖 `data/` 的测试需要干净数据库（首次运行才能自举创建管理员），
 `run-all-tests.mjs` 会自动处理：每个端到端测试前重启服务并清空 `data/`。
@@ -421,9 +429,10 @@ Club_Space/
 │   ├── meetings/           # 会议：议程/纪要/屏幕共享（MIT）
 │   ├── survey/             # 问卷：创建/收集/统计（MIT）
 │   ├── signatures/         # 签名：PDF 画签名/落章（MIT）
+│   ├── esp32sim/           # ESP32 模拟器：浏览器内 WASM 模拟器（MIT，静态应用）
 │   ├── PORTING.md          # 移植应用的共用架构：先读这一页
 │   └── THIRD-PARTY-NOTICES.md  # 许可边界：哪些目录是 AGPL
-├── scripts/                # 测试（45 个套件、5971 条断言，`pnpm test` 全跑）
+├── scripts/                # 测试（`pnpm test` 全跑，`--skip-ui` 跳过浏览器套件）
 ├── client/                 # Tauri 2 桌面/移动客户端壳（launcher 启动页 + Rust 命令/菜单，独立 npm 依赖）
 ├── deploy/                 # 部署：compose / Caddyfile / 证书 / 引导页 / 备份 / 转换镜像
 └── docs/                   # 需求、部署、开发纪实、迭代记录（索引见 docs/README.md）

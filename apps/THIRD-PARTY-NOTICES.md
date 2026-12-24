@@ -40,3 +40,12 @@
 
 如果要移除 AGPL 依赖：删掉 `apps/<name>/` 与 `config.ts` 里 `PORTED_APPS`
 对应的那一行即可，其余功能不受影响。
+
+
+## esp32sim（浏览器内 ESP32 模拟器）
+
+| 目录 | 上游 | 许可证 | 本项目做的改动 |
+| --- | --- | --- | --- |
+| `apps/esp32sim/` | [mikroverk/esp32sim](https://github.com/mikroverk/esp32sim) `8c40715`（0.5.0） | **MIT** | 仅保留 `web/` 静态快照并作为独立静态应用托管；补齐 ROM/xterm/WASM 运行时资源；过滤依赖未入库外部固件的演示；`.bin` 固件改名为 `.fwb` 避免下载管理器拦截；`tools/wasm-build.sh` 产物本地构建 |
+
+esp32sim 的 `web/` 目录通过同源 iframe 在 `/esp32sim/` 下运行，不接入宿主的 `PORTED_APPS` 存储路由；上游 `LICENSE` 与 xterm.js 许可保留在 `apps/esp32sim/` 内。Mask ROM（espressif/esp-rom-elfs，Apache-2.0）与各演示固件的许可见 `apps/esp32sim/web/wasm/fw/public/*-NOTICE*`。

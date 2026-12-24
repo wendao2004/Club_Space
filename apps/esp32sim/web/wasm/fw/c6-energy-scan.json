@@ -1,0 +1,13 @@
+{
+ "board": "waveshare-c6-lcd147",
+ "flash_mb": 4,
+ "psram_mb": 0,
+ "files": {
+  "rom": "esp32c6_rev0_rom.elf",
+  "bootloader": "public/c6-energy-bootloader.fwb",
+  "ptable": "public/c6-energy-ptable.fwb",
+  "app": "public/c6-energy_scan.fwb"
+ },
+ "expect": "libbtbb version",
+ "_note": "The IEEE 802.15.4 energy scanner (github.com/joakimeriksson/esp32, energy_scan) on the Waveshare ESP32-C6-LCD-1.47: LVGL on the ST7789 over SPI2+GDMA, the WS2812 on the RMT, energy detect from the emulated 802.15.4 MAC with a moving synthetic 2.4 GHz picture. The PHY blob's init, baseband calibration included, runs unstubbed. BOOT (GPIO 9) switches all-channel / single-channel scanning."
+}

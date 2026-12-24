@@ -225,7 +225,7 @@ import {
   MAX_EDIT_BYTES,
   MAX_UPLOAD_BYTES,
   PORT,
-  PORTED_APPS,
+  SERVED_APPS,
   SITE_NAME,
   WEB_DIST,
 } from './config.ts'
@@ -4092,7 +4092,7 @@ if (existsSync(WEB_DIST)) {
     // 移植应用的产物没构建时**不能**回落到宿主 index.html：它们是在 iframe 里
     // 打开的，回落等于在窗口里再套一个桌面，看起来像"应用坏了"。这里给 404，
     // 前端据此显示"尚未构建"的说明卡。
-    if (PORTED_APPS.some((a) => req.url.startsWith(`/${a.name}/`))) {
+    if (SERVED_APPS.some((a) => req.url.startsWith(`/${a.name}/`))) {
       return reply.code(404).send({ error: '应用尚未构建' })
     }
     return reply.sendFile('index.html')
@@ -4115,7 +4115,7 @@ if (existsSync(WEB_DIST)) {
  *  - 产物不存在时静默跳过。开发机上没跑过对应 build 是常态，不该因此让整个
  *    服务起不来（前端那边会显示"尚未构建"的提示卡片）。
  */
-for (const { name, dist } of PORTED_APPS) {
+for (const { name, dist } of SERVED_APPS) {
   if (!existsSync(dist)) continue
   app.get(`/${name}`, async (_req, reply) => reply.redirect(`/${name}/`))
   await app.register(fastifyStatic, {

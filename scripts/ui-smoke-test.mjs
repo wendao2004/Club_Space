@@ -4546,8 +4546,8 @@ async function main() {
     )
     assert(aboutShape.hasCapabilities === true, '关于本平台里有「这个平台能做什么」这一节')
     assert(
-      aboutShape.capItems >= 36,
-      '能力清单逐条覆盖了 36 个应用（一条一行）',
+      aboutShape.capItems >= 37,
+      '能力清单逐条覆盖了 37 个应用（一条一行）',
       `${aboutShape.capItems} 条：${(aboutShape.capNames ?? []).join('、')}`,
     )
     // 名字必须和 registry 对得上，不能是手抄走形的另一套说法
@@ -4555,7 +4555,7 @@ async function main() {
       '聊天', '文件', '工具集', '记账', '财物', '象棋', '斗地主', '狼人杀', '死寂', '你画我猜',
       '留言板', '投票', '听歌房', '打字背单词', '白板', '任务', '设置', '管理', '运维',
       '关于本平台', '灶边', '数据表', '文档', '笔记', '演示', '白板（画布）', 'PDF', '表格（工作簿）', '预览',
-      '日历', '通讯录', '维基', '任务清单', '会议', '问卷', '签名',
+      '日历', '通讯录', '维基', '任务清单', '会议', '问卷', '签名', 'ESP32 模拟器',
     ]
     const missingNames = registryNames.filter((n) => !(aboutShape.capNames ?? []).includes(n))
     assert(missingNames.length === 0, '清单里的应用名与注册表一致', `缺：${missingNames.join('、')}`)

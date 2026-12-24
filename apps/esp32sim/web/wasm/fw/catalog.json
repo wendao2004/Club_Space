@@ -1,0 +1,277 @@
+{
+ "rom": [
+  {
+   "path": "esp32_rev300_rom.elf",
+   "label": "ESP32 经典版 mask ROM（esp32_rev300）（esp32_rev300_rom.elf）"
+  },
+  {
+   "path": "esp32c3_rev3_rom.elf",
+   "label": "ESP32-C3 mask ROM（esp32c3_rev3）（esp32c3_rev3_rom.elf）"
+  },
+  {
+   "path": "esp32c6_rev0_rom.elf",
+   "label": "ESP32-C6 mask ROM（esp32c6_rev0）（esp32c6_rev0_rom.elf）"
+  },
+  {
+   "path": "esp32p4_rev0_rom.elf",
+   "label": "ESP32-P4（旧版）mask ROM（esp32p4_rev0）（esp32p4_rev0_rom.elf）"
+  },
+  {
+   "path": "esp32p4_rev300_rom.elf",
+   "label": "ESP32-P4（新版）mask ROM（esp32p4_rev300）（esp32p4_rev300_rom.elf）"
+  },
+  {
+   "path": "esp32s31_rev0_rom.elf",
+   "label": "ESP32-S31 mask ROM（esp32s31_rev0）（esp32s31_rev0_rom.elf）"
+  },
+  {
+   "path": "esp32s3_rev0_rom.elf",
+   "label": "ESP32-S3 mask ROM（esp32s3_rev0）（esp32s3_rev0_rom.elf）"
+  }
+ ],
+ "bootloader": [
+  {
+   "path": "public/atech-bootloader.fwb",
+   "label": "public/atech-bootloader.fwb（…C64 SID 点唱机）"
+  },
+  {
+   "path": "public/c3-hello-bootloader.fwb",
+   "label": "public/c3-hello-bootloader.fwb（ESP32-C3 · hello_world（RISC-V））"
+  },
+  {
+   "path": "public/c6-contiki-bootloader.fwb",
+   "label": "public/c6-contiki-bootloader.fwb（…两个节点共用同一无线介质）"
+  },
+  {
+   "path": "public/c6-energy-bootloader.fwb",
+   "label": "public/c6-energy-bootloader.fwb（ESP32-C6 · 802.15.4 能量扫描仪）"
+  },
+  {
+   "path": "public/c6-hello-bootloader.fwb",
+   "label": "public/c6-hello-bootloader.fwb（ESP32-C6 · hello_world（RISC-V））"
+  },
+  {
+   "path": "public/c6-rpl-bootloader.fwb",
+   "label": "public/c6-rpl-bootloader.fwb（…RPL/IPv6 网络：根节点与客户端）"
+  },
+  {
+   "path": "public/c6-wifi-bootloader.fwb",
+   "label": "public/c6-wifi-bootloader.fwb（ESP32-C6 · WiFi 工作站与网络面板）"
+  },
+  {
+   "path": "public/c6-xiao-bootloader.fwb",
+   "label": "public/c6-xiao-bootloader.fwb（ESP32-C6 · Seeed Studio XIAO）"
+  },
+  {
+   "path": "public/hello-bootloader.fwb",
+   "label": "public/hello-bootloader.fwb（IDF hello_world）"
+  },
+  {
+   "path": "public/orrery-bootloader.fwb",
+   "label": "public/orrery-bootloader.fwb（ORRERY · Cardputer ADV 乐队）"
+  },
+  {
+   "path": "public/p4-hello-bootloader.fwb",
+   "label": "public/p4-hello-bootloader.fwb（p4-hello）"
+  },
+  {
+   "path": "public/p4-hosted-rev3-bootloader.fwb",
+   "label": "public/p4-hosted-rev3-bootloader.fwb（ESP32-P4 + ESP32-C6 · 通过协处理器联网）"
+  },
+  {
+   "path": "public/p4-scintilla-lcd35-bootloader.fwb",
+   "label": "public/p4-scintilla-lcd35-bootloader.fwb（ESP32-P4 · Scintilla 合成器（3.5 寸触摸屏））"
+  },
+  {
+   "path": "public/panel-bootloader.fwb",
+   "label": "public/panel-bootloader.fwb（…自动播放 SID 播放器）"
+  },
+  {
+   "path": "public/pocket-tank-bootloader.fwb",
+   "label": "public/pocket-tank-bootloader.fwb（Pocket Tank · 大模型水族箱）"
+  },
+  {
+   "path": "public/s3-ble-candle-bootloader.fwb",
+   "label": "public/s3-ble-candle-bootloader.fwb（s3-ble-candle）"
+  },
+  {
+   "path": "public/s31-mosaico-demo-bootloader.fwb",
+   "label": "public/s31-mosaico-demo-bootloader.fwb（ESP32-S31 · ESP-Mosaico 指南针（LVGL））"
+  },
+  {
+   "path": "public/schematik-tdisplay-bootloader.fwb",
+   "label": "public/schematik-tdisplay-bootloader.fwb（Schematik T-Display · 经典 ESP32（Arduino））"
+  }
+ ],
+ "ptable": [
+  {
+   "path": "public/atech-ptable.fwb",
+   "label": "public/atech-ptable.fwb（…C64 SID 点唱机）"
+  },
+  {
+   "path": "public/c3-hello-ptable.fwb",
+   "label": "public/c3-hello-ptable.fwb（ESP32-C3 · hello_world（RISC-V））"
+  },
+  {
+   "path": "public/c6-contiki-ptable.fwb",
+   "label": "public/c6-contiki-ptable.fwb（…两个节点共用同一无线介质）"
+  },
+  {
+   "path": "public/c6-energy-ptable.fwb",
+   "label": "public/c6-energy-ptable.fwb（ESP32-C6 · 802.15.4 能量扫描仪）"
+  },
+  {
+   "path": "public/c6-hello-ptable.fwb",
+   "label": "public/c6-hello-ptable.fwb（ESP32-C6 · hello_world（RISC-V））"
+  },
+  {
+   "path": "public/c6-rpl-ptable.fwb",
+   "label": "public/c6-rpl-ptable.fwb（…RPL/IPv6 网络：根节点与客户端）"
+  },
+  {
+   "path": "public/c6-wifi-ptable.fwb",
+   "label": "public/c6-wifi-ptable.fwb（ESP32-C6 · WiFi 工作站与网络面板）"
+  },
+  {
+   "path": "public/c6-xiao-ptable.fwb",
+   "label": "public/c6-xiao-ptable.fwb（ESP32-C6 · Seeed Studio XIAO）"
+  },
+  {
+   "path": "public/hello-ptable.fwb",
+   "label": "public/hello-ptable.fwb（IDF hello_world）"
+  },
+  {
+   "path": "public/orrery-ptable.fwb",
+   "label": "public/orrery-ptable.fwb（ORRERY · Cardputer ADV 乐队）"
+  },
+  {
+   "path": "public/p4-hello-ptable.fwb",
+   "label": "public/p4-hello-ptable.fwb（p4-hello）"
+  },
+  {
+   "path": "public/p4-hosted-ptable.fwb",
+   "label": "public/p4-hosted-ptable.fwb（ESP32-P4 + ESP32-C6 · 通过协处理器联网）"
+  },
+  {
+   "path": "public/p4-scintilla-lcd35-ptable.fwb",
+   "label": "public/p4-scintilla-lcd35-ptable.fwb（ESP32-P4 · Scintilla 合成器（3.5 寸触摸屏））"
+  },
+  {
+   "path": "public/panel-ptable.fwb",
+   "label": "public/panel-ptable.fwb（…自动播放 SID 播放器）"
+  },
+  {
+   "path": "public/pocket-tank-ptable.fwb",
+   "label": "public/pocket-tank-ptable.fwb（Pocket Tank · 大模型水族箱）"
+  },
+  {
+   "path": "public/s3-ble-candle-ptable.fwb",
+   "label": "public/s3-ble-candle-ptable.fwb（s3-ble-candle）"
+  },
+  {
+   "path": "public/s31-mosaico-demo-ptable.fwb",
+   "label": "public/s31-mosaico-demo-ptable.fwb（ESP32-S31 · ESP-Mosaico 指南针（LVGL））"
+  },
+  {
+   "path": "public/schematik-tdisplay-ptable.fwb",
+   "label": "public/schematik-tdisplay-ptable.fwb（Schematik T-Display · 经典 ESP32（Arduino））"
+  }
+ ],
+ "app": [
+  {
+   "path": "public/atech-firmware.fwb",
+   "label": "public/atech-firmware.fwb（…C64 SID 点唱机）"
+  },
+  {
+   "path": "public/c3-hello_world.fwb",
+   "label": "public/c3-hello_world.fwb（ESP32-C3 · hello_world（RISC-V））"
+  },
+  {
+   "path": "public/c6-contiki.fwb",
+   "label": "public/c6-contiki.fwb（…两个节点共用同一无线介质）"
+  },
+  {
+   "path": "public/c6-energy_scan.fwb",
+   "label": "public/c6-energy_scan.fwb（ESP32-C6 · 802.15.4 能量扫描仪）"
+  },
+  {
+   "path": "public/c6-hello_world.fwb",
+   "label": "public/c6-hello_world.fwb（ESP32-C6 · hello_world（RISC-V））"
+  },
+  {
+   "path": "public/c6-wifi_station.fwb",
+   "label": "public/c6-wifi_station.fwb（ESP32-C6 · WiFi 工作站与网络面板）"
+  },
+  {
+   "path": "public/c6-xiao.fwb",
+   "label": "public/c6-xiao.fwb（ESP32-C6 · Seeed Studio XIAO）"
+  },
+  {
+   "path": "public/hello_world.fwb",
+   "label": "public/hello_world.fwb（IDF hello_world）"
+  },
+  {
+   "path": "public/orrery.fwb",
+   "label": "public/orrery.fwb（ORRERY · Cardputer ADV 乐队）"
+  },
+  {
+   "path": "public/p4-hello_world.fwb",
+   "label": "public/p4-hello_world.fwb（p4-hello）"
+  },
+  {
+   "path": "public/p4-hosted-rev3-station.fwb",
+   "label": "public/p4-hosted-rev3-station.fwb（ESP32-P4 + ESP32-C6 · 通过协处理器联网）"
+  },
+  {
+   "path": "public/p4-scintilla-lcd35.fwb",
+   "label": "public/p4-scintilla-lcd35.fwb（ESP32-P4 · Scintilla 合成器（3.5 寸触摸屏））"
+  },
+  {
+   "path": "public/panel-demo.fwb",
+   "label": "public/panel-demo.fwb（…自动播放 SID 播放器）"
+  },
+  {
+   "path": "public/pocket-tank.fwb",
+   "label": "public/pocket-tank.fwb（Pocket Tank · 大模型水族箱）"
+  },
+  {
+   "path": "public/s3-ble-candle.fwb",
+   "label": "public/s3-ble-candle.fwb（s3-ble-candle）"
+  },
+  {
+   "path": "public/s31-mosaico-demo.fwb",
+   "label": "public/s31-mosaico-demo.fwb（ESP32-S31 · ESP-Mosaico 指南针（LVGL））"
+  },
+  {
+   "path": "public/schematik-tdisplay-app.fwb",
+   "label": "public/schematik-tdisplay-app.fwb（Schematik T-Display · 经典 ESP32（Arduino））"
+  }
+ ],
+ "elf": [],
+ "script": [
+  {
+   "path": "linux-login.txt",
+   "label": "linux-login.txt（…脚本自动登录并执行 uname -a）"
+  },
+  {
+   "path": "linux-term.txt",
+   "label": "linux-term.txt（…在完整终端中运行（xterm.js））"
+  },
+  {
+   "path": "public/atech-script1.txt",
+   "label": "public/atech-script1.txt（Atech 14 口口袋合成器）"
+  },
+  {
+   "path": "public/atech-sid.txt",
+   "label": "public/atech-sid.txt（…C64 SID 点唱机）"
+  },
+  {
+   "path": "public/c6-xiao-script.txt",
+   "label": "public/c6-xiao-script.txt（ESP32-C6 · Seeed Studio XIAO）"
+  },
+  {
+   "path": "public/panel-sid.txt",
+   "label": "public/panel-sid.txt（…自动播放 SID 播放器）"
+  }
+ ]
+}

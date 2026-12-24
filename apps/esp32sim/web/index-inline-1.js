@@ -1,0 +1,1 @@
+if(/[?&](wasm|fw)(=|&|$)/.test(location.search))location.replace('run.html'+location.search+location.hash)

@@ -1,0 +1,1 @@
+if(!new URLSearchParams(location.search).has('plain')){const r=document.documentElement;r.classList.add('workbench-pending');setTimeout(()=>r.classList.remove('workbench-pending'),4000)}
