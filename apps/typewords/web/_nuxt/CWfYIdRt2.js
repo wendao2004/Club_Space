@@ -1,0 +1,1 @@
+import"./BP5m2BuH.js";var e=globalThis.setInterval;export{e as t};

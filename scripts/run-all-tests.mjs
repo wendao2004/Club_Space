@@ -157,6 +157,10 @@ const ONLINE_TESTS = [
     label: 'ESP32 模拟器真实浏览器（桌面入口 + WASM 启动）',
     needsWebBuild: true,
   },
+  {
+    name: 'typewords-browser-test',
+    label: 'TypeWords 真实浏览器（中文界面/练习/账号同步恢复）',
+  },
   { name: 'ratelimit-test', label: '速率限制（真打满阈值）' },
   // 第二步登录的限流曾经是**全站单桶**：匿名者打满它就能让所有人（含管理员）
   // 登不进去。这个测试用 node:http 的 localAddress 从 127.0.0.x 发请求，
@@ -237,6 +241,7 @@ const ONLINE_TESTS = [
     serverEnv: { WL_MUSIC_ONLINE_TRACE: join(ROOT, '.test-music-online-trace.log') },
   },
   { name: 'typing-test', label: '打字练习（个人进度/错题本/数据隔离）' },
+  { name: 'typewords-test', label: 'TypeWords（静态 SPA / CSP / 词库 / 账号同步隔离）' },
   { name: 'whiteboard-test', label: '白板（全员可读/作者可写/场景校验）' },
   // 灶边：成员共建的菜谱本。三条命脉 —— 只能改自己的（管理员兜底）、
   // 收藏跟账号走（换台电脑还在）、缺营养必须是 null 而不是 0。
@@ -319,7 +324,7 @@ function validateOnly() {
 
 function wanted(test) {
   // --skip-ui 跳过所有"起真浏览器"的套件（它们慢，且依赖本机装了 Chrome/Edge）
-  if (skipUi && ['ui-smoke-test', 'open-file-test', 'video-seek-test', 'esp32sim-browser-test'].includes(test.name)) {
+  if (skipUi && ['ui-smoke-test', 'open-file-test', 'video-seek-test', 'esp32sim-browser-test', 'typewords-browser-test'].includes(test.name)) {
     return false
   }
   if (only && !only.includes(test.name)) return false

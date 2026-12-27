@@ -49,3 +49,15 @@
 | `apps/esp32sim/` | [mikroverk/esp32sim](https://github.com/mikroverk/esp32sim) `8c40715`（0.5.0） | **MIT** | 仅保留 `web/` 静态快照并作为独立静态应用托管；补齐 ROM/xterm/WASM 运行时资源；过滤依赖未入库外部固件的演示；`.bin` 固件改名为 `.fwb` 避免下载管理器拦截；`tools/wasm-build.sh` 产物本地构建 |
 
 esp32sim 的 `web/` 目录通过同源 iframe 在 `/esp32sim/` 下运行，不接入宿主的 `PORTED_APPS` 存储路由；上游 `LICENSE` 与 xterm.js 许可保留在 `apps/esp32sim/` 内。Mask ROM（espressif/esp-rom-elfs，Apache-2.0）与各演示固件的许可见 `apps/esp32sim/web/wasm/fw/public/*-NOTICE*`。
+
+
+## TypeWords（打字背单词，GPL-3.0）
+
+| 目录 | 上游 | 许可证 | 本项目做的改动 |
+| --- | --- | --- | --- |
+| `apps/typewords/` | [zyronon/TypeWords](https://github.com/zyronon/TypeWords) commit `2365041420a50c4dc1c598a46b9527fbc5ee84e7`（2026-12-16） | **GPL-3.0-only** | 静态 SPA 化（`ssr:false`、`/typewords/` baseURL、根路由重定向 `/words`）；内联脚本/importmap 外置以兼容 CSP；移除统计/推广/外链发音，改用 Web Speech TTS；移除 Supabase 同步，接入 WebLearning `/api/typewords/sync` 与按用户隔离本地存储；保留原 4 套词库并转换为 TypeWords JSON，新增 `CET6_T.json`、`KY_T.json`、`CODER_T.json`、`MYSQL_T.json` |
+
+- **对应源码**：`apps/typewords/upstream/` 为修改后的完整 TypeWords 源码（含上游 `LICENSE`），`apps/typewords/web/` 为预构建静态产物（含 `LICENSE`、`SOURCE.txt`）；集成说明与修改清单见 `apps/typewords/README.md`。
+- **GPL 边界**：TypeWords 是独立构建、独立部署的 GPL-3.0 静态应用（`/typewords/`），通过同源 iframe 与宿主页面交互，不把其代码并入 `web/src` 的 MIT 前端；分发本仓库/镜像时保留 `apps/typewords/upstream/LICENSE` 与 `web/LICENSE`。
+- **词库**：`CET6_T.json` / `KY_T.json` 来自本项目原有 `web/src/lib/dicts/gen-cet6.ts`、`gen-ky.ts`（ECDICT，MIT，github.com/skywind3000/ECDICT）；`CODER_T.json` / `MYSQL_T.json` 来自原手写词库。`CET4_T.json`、`NCE_1` 文章/音频及 `public/imgs`、`public/sound` 其他素材来自 TypeWords 上游仓库，其各自版权/许可请参见上游仓库与 `apps/typewords/upstream/`；如需再分发上游未明确许可的词典正文/音频/图片，请先向上游确认授权。
+- **图标与依赖**：静态产物包含 TypeWords 使用的开源 npm 依赖与 Iconify 图标集（MIT / Apache-2.0 / BSD / CC-BY-4.0 等，具体见 `apps/typewords/upstream/package.json` 与 `apps/typewords/upstream/LICENSE`）；已剥离第三方统计脚本（51.la / 百度统计 / Umami）与小程序推广弹窗，并移除 `mini.png` / `zhifubao.png` / `weixin.png` 等个人收款与推广图片；其余界面图标与分享图仍来自上游 `upstream/public/imgs`。

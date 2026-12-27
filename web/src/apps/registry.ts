@@ -229,16 +229,18 @@ export const APPS: AppDef[] = [
     component: () => import('@/apps/MusicRoomApp.vue'),
   },
   {
+    // TypeWords：移植自 zyronon/TypeWords（GPL-3.0）的英语单词/文章练习应用。
+    // 独立静态 SPA（server/src/config.ts 的 STATIC_APPS，带 /typewords/* 回退）。
     id: 'typing',
     name: '打字背单词',
     icon: 'text',
-    description: '边打字边背单词：CET-4/6、考研、程序员词库，进度与错题本存服务端',
+    description: 'TypeWords 英语单词练习：跟打/默写/听写、记忆曲线复习、文章练习与词库',
     tint: '#3f7d20',
     onDesktop: true,
     inStartMenu: true,
     group: '工具',
-    defaultSize: { w: 900, h: 640 },
-    minSize: { w: 560, h: 440 },
+    defaultSize: { w: 1180, h: 780 },
+    minSize: { w: 680, h: 460 },
     component: () => import('@/apps/TypingApp.vue'),
   },
   {

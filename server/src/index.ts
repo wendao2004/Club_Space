@@ -8,7 +8,7 @@
 import cookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from 'fastify'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { statfs } from 'node:fs/promises'
 import { ZodError, z } from 'zod'
 import {
@@ -126,6 +126,7 @@ import { registerMusicOnlineRoutes } from './routes/music-online.ts'
 import { registerClientUpdateRoutes } from './routes/client-update.ts'
 import { isRoomTrack } from './music.ts'
 import { registerTypingRoutes } from './routes/typing.ts'
+import { registerTypeWordsRoutes } from './routes/typewords.ts'
 import { registerWhiteboardRoutes } from './routes/whiteboard.ts'
 import { registerRecipeRoutes } from './routes/recipe.ts'
 import { registerPortedAppStorage } from './routes/ported-apps.ts'
@@ -4035,6 +4036,7 @@ registerMusicOnlineRoutes(app)
 // 桌面客户端热更新源（静态清单 + 安装包，无登录依赖，靠 minisign 签名校验）
 registerClientUpdateRoutes(app)
 registerTypingRoutes(app)
+registerTypeWordsRoutes(app)
 registerWhiteboardRoutes(app)
 registerRecipeRoutes(app)
 // 移植应用（数据表/文档/笔记/…）的存储：页面是独立静态产物，这里只提供文件接口。
@@ -4092,7 +4094,21 @@ if (existsSync(WEB_DIST)) {
     // 移植应用的产物没构建时**不能**回落到宿主 index.html：它们是在 iframe 里
     // 打开的，回落等于在窗口里再套一个桌面，看起来像"应用坏了"。这里给 404，
     // 前端据此显示"尚未构建"的说明卡。
-    if (SERVED_APPS.some((a) => req.url.startsWith(`/${a.name}/`))) {
+    const served = SERVED_APPS.find((a) => req.url.startsWith(`/${a.name}/`))
+    if (served) {
+      // SPA 深层路由刷新（如 /typewords/practice-words/1）：回落到应用的
+      // 200.html；静态资源（带扩展名或 _nuxt 路径）缺失时不回 HTML，直接 404。
+      const pathname = req.url.split('?')[0] ?? ''
+      const fallback = served.spaFallback
+      if (
+        fallback &&
+        (req.method === 'GET' || req.method === 'HEAD') &&
+        existsSync(`${served.dist}/${fallback}`) &&
+        !pathname.includes('/_nuxt/') &&
+        !/\.[a-zA-Z0-9]+$/.test(pathname)
+      ) {
+        return reply.type('text/html; charset=utf-8').send(readFileSync(`${served.dist}/${fallback}`))
+      }
       return reply.code(404).send({ error: '应用尚未构建' })
     }
     return reply.sendFile('index.html')

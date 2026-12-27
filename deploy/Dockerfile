@@ -40,6 +40,8 @@ COPY apps/tasks/package.json ./apps/tasks/
 COPY apps/meetings/package.json ./apps/meetings/
 COPY apps/survey/package.json ./apps/survey/
 COPY apps/signatures/package.json ./apps/signatures/
+# TypeWords 使用预构建静态产物（见 apps/typewords/README.md），不增加 Nuxt 依赖
+COPY apps/typewords/package.json ./apps/typewords/
 
 # ⚠️ 这两行不能省。
 #

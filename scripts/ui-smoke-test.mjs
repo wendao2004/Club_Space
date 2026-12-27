@@ -4165,104 +4165,41 @@ async function main() {
       '保存后继续画的东西没被自己的保存广播洗掉',
       `元素 ${await elementCount()}`,
     )
-    // ---- 打字背单词：默写模式必须"隐藏英文、显示中文" ----
+    // ---- 打字背单词：TypeWords 同源 iframe ----
     //
-    // 曾经的实现正好反了：默写时隐藏音标与释义、英文照样显示 —— 等于没默写。
-    // 而且模板里那个三元表达式两边一样（`blind || i >= typed.length ? c : c`），
-    // 连字符都没换过，是死代码。
-    console.log('\n【打字背单词 · 默写模式】')
+    // 旧的自定义打字练习界面已由移植的 TypeWords（GPL-3.0，Nuxt 预构建静态 SPA）
+    // 替换：注册表 id 仍是 typing，窗口里是同源 iframe，加载 /typewords/words/。
+    console.log('\n【打字背单词 · TypeWords】')
     await evaluate(`(() => {
       const icons = [...document.querySelectorAll('.desktop-icons .icon')]
       icons.find((i) => i.textContent.includes('打字背单词'))?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
       return true
     })()`)
-    await sleep(3500)
-    await evaluate(`(() => {
-      document.querySelector('.typing-app .chapter')?.click()
-      return !!document.querySelector('.typing-app .chapter')
-    })()`)
-    await sleep(2000)
-
-    const normalWord = (
-      await evaluate(`String(document.querySelector('.typing-app .p-word')?.textContent ?? '')`)
-    ).replace(/\s+/g, '')
-    const normalMeaning = (
-      await evaluate(`String(document.querySelector('.typing-app .p-meaning')?.textContent ?? '')`)
-    ).trim()
-    assert(normalWord.length > 0, '对照模式显示英文', normalWord)
-    assert(normalMeaning.length > 0, '对照模式显示中文', normalMeaning)
-
-    // Ctrl+V 切默写
-    await cdp.send(
-      'Input.dispatchKeyEvent',
-      { type: 'keyDown', key: 'v', code: 'KeyV', modifiers: 2, windowsVirtualKeyCode: 86 },
-      sessionId,
-    )
-    await cdp.send(
-      'Input.dispatchKeyEvent',
-      { type: 'keyUp', key: 'v', code: 'KeyV', modifiers: 2, windowsVirtualKeyCode: 86 },
-      sessionId,
-    )
-    await sleep(600)
-
-    const blindWord = (
-      await evaluate(`String(document.querySelector('.typing-app .p-word')?.textContent ?? '')`)
-    ).replace(/\s+/g, '')
-    const blindMeaning = (
-      await evaluate(`String(document.querySelector('.typing-app .p-meaning')?.textContent ?? '')`)
-    ).trim()
-    assert(blindWord.includes('·'), '默写模式用占位点隐藏英文', blindWord.slice(0, 20))
-    assert(
-      blindWord.replace(/·/g, '') === '',
-      '默写模式一个英文字符都不显示',
-      blindWord.slice(0, 20),
-    )
-    assert(blindMeaning === normalMeaning, '默写模式中文释义照常显示', blindMeaning)
-
-    // ---- 打字：练完一整章后重进，不能是空白页 ----
-    //
-    // bug 复现路径：练完一章（position == 词数）→ 回列表 → 再点同一章。
-    // 原来 pos 直接取 min(saved, len)，指向数组外，word 为 null，
-    // 模板 v-else-if="word" 不成立 —— 整页只剩顶栏。
-    await evaluate(`(() => {
-      const back = [...document.querySelectorAll('.typing-app .wl-btn')].find((b) => b.textContent.includes('返回'))
-      back?.click()
-      return !!back
-    })()`)
-    await sleep(800)
-    // 进 MySQL 第 1 章（8 条，跳过最快）
-    await evaluate(`(() => {
-      const card = [...document.querySelectorAll('.typing-app .dict-card')].find((c) => c.textContent.includes('MySQL'))
-      card?.querySelector('.chapter')?.click()
-      return !!card
-    })()`)
-    await sleep(1500)
-
-    // Tab 跳过全部 8 条 → 结算弹窗
-    for (let i = 0; i < 8; i++) {
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }, sessionId)
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }, sessionId)
-      await sleep(150)
+    let tw = null
+    for (let i = 0; i < 24; i++) {
+      await sleep(500)
+      tw = JSON.parse(
+        await evaluate(`(() => {
+          const iframe = [...document.querySelectorAll('.window iframe')].find((f) => String(f.src).includes('/typewords/'))
+          if (!iframe) return JSON.stringify({ iframe: false })
+          const doc = iframe.contentDocument
+          const text = doc?.body?.innerText ?? ''
+          return JSON.stringify({
+            iframe: true,
+            src: iframe.getAttribute('src'),
+            text: text.slice(0, 800),
+            hasMissing: (document.body.innerText || '').includes('还没构建'),
+            oldTyping: !!document.querySelector('.typing-app'),
+          })
+        })()`),
+      )
+      if (tw.iframe && /选择词典|CET-4/.test(tw.text ?? '')) break
     }
-    const finishedShown = await evaluate(`String(!!document.querySelector('.typing-app .result'))`)
-    assert(finishedShown === 'true', '跳完所有词后弹出章节结算')
-
-    await evaluate(`(() => {
-      const btn = [...document.querySelectorAll('.typing-app .result-actions .wl-btn')].find((b) => b.textContent.includes('回列表'))
-      btn?.click()
-      return !!btn
-    })()`)
-    await sleep(800)
-
-    // 再点同一章：必须有内容（不能空白）
-    await evaluate(`(() => {
-      const card = [...document.querySelectorAll('.typing-app .dict-card')].find((c) => c.textContent.includes('MySQL'))
-      card?.querySelector('.chapter')?.click()
-      return !!card
-    })()`)
-    await sleep(1500)
-    const reentered = await evaluate(`String(document.querySelector('.typing-app .p-word')?.textContent?.trim() ?? '')`)
-    assert(reentered.length > 0, '练完的章节重进仍有内容（归零重练，不是空白页）', reentered.slice(0, 20))
+    assert(tw?.iframe === true, '「打字背单词」打开 TypeWords iframe', tw?.src ?? '')
+    assert(String(tw?.src ?? '').startsWith('/typewords/'), 'iframe 指向 /typewords/ 静态应用', String(tw?.src ?? ''))
+    assert(tw?.hasMissing === false, 'TypeWords 已构建，无「还没构建」提示')
+    assert(tw?.oldTyping === false, '旧自定义打字界面已被替换')
+    assert(/选择词典|CET-4/.test(tw?.text ?? ''), 'TypeWords 中文界面渲染完成', (tw?.text ?? '').replace(/\s+/g, ' ').slice(0, 80))
 
     // ---- 听歌房：打开窗口 ≠ 在厅里，要显式加入 ----
     //

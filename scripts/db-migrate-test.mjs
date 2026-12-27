@@ -165,6 +165,13 @@ async function main() {
       '上传完成结果列已加（v26 的内容真的执行了）',
       uploadCols.join(', '),
     )
+
+    // v27：TypeWords 同步表
+    assert(
+      tables.includes('typewords_sync'),
+      'TypeWords 同步表已建（v27 的内容真的执行了）',
+      tables.join(', '),
+    )
   } finally {
     db.close()
   }

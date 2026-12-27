@@ -73,16 +73,26 @@ export const PORTED_APPS: ReadonlyArray<{ name: string; dist: string }> = [
 /**
  * 纯静态、没有自己存储路由的移植应用（只做 `/<name>/` 静态托管）。
  *
- * esp32sim 是浏览器端 WebAssembly 模拟器：页面和固件都从同源静态目录读取，
- * 不需要任何 `/api/<name>/*` 存储接口，所以不放进 PORTED_APPS，避免无谓地
- * 注册一套用不上的存储路由。
+ * esp32sim / typewords 都是独立静态产物：前者是浏览器端 WebAssembly 模拟器，
+ * 后者是 Nuxt 预构建 SPA；不需要 `/api/<name>/*` 文件存储接口，所以不放进
+ * PORTED_APPS，避免无谓地注册一套用不上的存储路由。
+ *
+ * `spaFallback`：SPA 深层路由（如 /typewords/practice-words/1）在刷新时由
+ * 服务端回落到该 HTML 文件；带静态资源扩展名的请求仍按 404 处理。
  */
-export const STATIC_APPS: ReadonlyArray<{ name: string; dist: string }> = [
+export interface ServedStaticApp {
+  name: string
+  dist: string
+  spaFallback?: string
+}
+
+export const STATIC_APPS: ReadonlyArray<ServedStaticApp> = [
   { name: 'esp32sim', dist: join(SERVER_DIR, 'public', 'apps', 'esp32sim') },
+  { name: 'typewords', dist: join(SERVER_DIR, 'public', 'apps', 'typewords'), spaFallback: '200.html' },
 ]
 
 /** 宿主按 `/<name>/` 托管的所有独立静态应用。 */
-export const SERVED_APPS: ReadonlyArray<{ name: string; dist: string }> = [
+export const SERVED_APPS: ReadonlyArray<ServedStaticApp> = [
   ...PORTED_APPS,
   ...STATIC_APPS,
 ]

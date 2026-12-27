@@ -13,6 +13,11 @@
 | 表格 | `spreadsheet/` | AGPL | puter 垫片（零 JS 改动） |
 | 白板 | `whiteboard/` | AGPL | puter 垫片（零 JS 改动） |
 
+## 静态托管类移植应用（非 HeyPuter）
+
+- `apps/esp32sim/`：[mikroverk/esp32sim](https://github.com/mikroverk/esp32sim)（MIT），纯静态 WASM 模拟器。
+- `apps/typewords/`：[zyronon/TypeWords](https://github.com/zyronon/TypeWords)（**GPL-3.0-only**），Nuxt 4 预构建静态 SPA；`upstream/` 保留对应源码、`web/` 为预构建产物、`build.mjs` 复制到 `server/public/apps/typewords/`。由 `server/src/config.ts` 的 `STATIC_APPS` 托管并配置 `spaFallback: '200.html'`；宿主入口 `web/src/apps/TypingApp.vue` 仅用 `PortedAppFrame` 打开 `/typewords/words/`。同步 API `/api/typewords/sync`（`server/src/routes/typewords.ts`，schema v27）与用户隔离的本地存储见 `apps/typewords/README.md`。
+
 ## 各应用的具体差异
 
 接入方式只有两类，但每个应用总有一两处「它自己的东西」。改之前先看这一列，

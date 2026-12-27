@@ -73,6 +73,12 @@
 > 图片工具刻意做成 sharp 的**动态导入**：sharp 是原生模块，某些 NAS 架构可能没有
 > 对应的预编译包。动态导入让它在缺失时显示为"未启用"，而不是让整个服务起不来。
 
+**打字背单词（TypeWords）**
+- 移植 [zyronon/TypeWords](https://github.com/zyronon/TypeWords)（GPL-3.0，commit `2365041420a50c4dc1c598a46b9527fbc5ee84e7`）替换原先的自定义打字练习：跟打 / 默写 / 自测 / 听写、记忆曲线复习、文章练习、错题 / 收藏 / 已掌握
+- 词库：TypeWords 原生 CET-4（2607 词）与文章数据 + 原项目词库转换的 CET-6、考研英语、程序员常用词、MySQL INSERT（共 5 套词库）
+- 内网离线：移除第三方统计 / 推广弹窗 / 外网发音（改用系统语音合成 TTS）/ 远程字体；静态资源全部同源托管，兼容生产 Caddy CSP
+- 账号隔离与跨设备同步：登录后按 WebLearning 用户隔离本地 IndexedDB/localStorage，并通过 `/api/typewords/sync` 同步进度与设置（schema v27）；未登录可直接本地使用
+
 **ESP32 模拟器**
 - 移植自 [mikroverk/esp32sim](https://github.com/mikroverk/esp32sim)（MIT）：浏览器内 WebAssembly 模拟器，不用硬件就能跑真实 ESP32-S3 / ESP32 / C3 / C6 / P4 / S31 固件
 - 内置 **23 个完整演示**（Linux、Pocket Tank、MicroPython、hello_world、Touch-LCD-4B 能源面板、Atech、C6 WiFi/802.15.4、S31 Mosaico、T-Display 等），所需 ROM/固件全部随项目下载校验；界面已汉化
@@ -225,7 +231,7 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `music-room-test` | 93 | 听歌房：排播权限（只能排自己读得到的音频）、切歌状态机（token 防旧上报）、文件删除不断声 |
 | `music-playlist-test` | 73 | 听歌房歌单：持久化与去重、成员共建权限边界、改名/删除仅创建者或管理员、播放全部按序入队并跳过失效文件、改歌单不动正在播放的队列 |
 | `music-online-test` | 186 | 哔哩哔哩在线曲库：搜索（剥 `<em>` 标签、`"4:30"` 转毫秒）、**SSRF 白名单**（12 种敌意 id 全 400）、服务端代理拉流（200/206 + content-range）、连续两次 Range 只打一次上游、**首页一条 cookie 都不下发时仍能搜出结果**、断网降级 |
-| `typing-test` | 3425 | 打字练习：词库逐词校验（1280 词：无重复/纯字母/有释义/音标）、个人进度 upsert、错题本累加与清理、数据隔离 |
+| `typing-test` | 5669 | 打字练习：词库逐词校验（1280 词：无重复/纯字母/有释义/音标）、个人进度 upsert、错题本累加与清理、数据隔离 |
 | `whiteboard-test` | 21 | 白板：全员可读/作者可写、场景 JSON 形状校验（缺 elements/非 JSON/超 2MB 都拒） |
 | `records-test` | 40 | 数据表存储层：未登录一律 401、路径穿越（编码 `../`/反斜杠/绝对路径/空字节）、两个用户互不可见、目录幂等删除 |
 | `documents-test` | 46 | 文档存储层：目录不存在与空目录要能区分、撞名自动换名而不覆盖旧稿、改名不覆盖、子目录列出、产物不引用外网 |
@@ -242,6 +248,8 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `client-update-test` | 16 | 桌面客户端热更新源：清单 204/200 与绝对下载地址、无需登录、下载字节一致、`no-store`、路径穿越与清单外文件 404 |
 | `esp32sim-test` | 60 | ESP32 模拟器静态应用：页面/脚本无外网依赖、CSP 兼容（无内联脚本/事件）、WASM 哈希与魔数、xterm/ROM/全部 23 演示固件可访问、内置目录完整、下拉框无本机 file input、不注册多余 `/api/esp32sim/*` |
 | `esp32sim-browser-test` | 17 | 真实 Chrome：桌面壳打开、23 个演示就绪；WASM 启动 hello 输出 `Hello world!`；下拉框从平台共享文件系统读到测试文件并展示内置固件，手动选择 hello 固件也能启动，无页面异常 |
+| `typewords-test` | 87 | TypeWords：同步接口鉴权/校验/用户隔离；静态 SPA 可访问、无内联脚本/importmap（CSP 兼容）、深层路由回退、缺失资源 404；5 套词库长度与结构、音频/依赖库同源、统计脚本已移除 |
+| `typewords-browser-test` | 13 | 真实 Chrome：中文界面与词库可见、无外网请求/异常；IndexedDB 按用户命名；选择 CET-4 开始练习进入 `/practice-words/1`；dict 状态同步到服务端；清空本地存储后从服务端恢复进度 |
 | `ratelimit-test` | 12 | 真打满阈值的限流 |
 | `image-tools-test` | 37 | 图片转换/缩放/压缩，含"透明转 JPEG 不能变黑" |
 | `tools-extra-test` | 67 | 工具集扩展：PDF、文本、抽签 |
@@ -256,9 +264,9 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `health-test` | 25 | 健康检查：写探针、磁盘余量、**增量审计链**、审计表**真的**不可改删 |
 | `health-degraded-test` | 6 | 磁盘告急时必须 503（把底线设成 1 PiB，断言与机器实际余量无关） |
 | `cert-health-test` | 12 | 证书剩余天数进健康检查；快到期只 `degraded` 不 503；换证书后按 mtime 立刻生效 |
-| `db-migrate-test` | 12 | **4 个真子进程同时迁移一个空库**，只迁一次、没有 `duplicate column` |
+| `db-migrate-test` | 21 | **4 个真子进程同时迁移一个空库**，只迁一次、没有 `duplicate column` |
 | `video-seek-test` | 12 | **真浏览器里录一段视频→上传→播放→拖进度条**：`seeked` 位置到位、画面就绪、网络层确认拿到 206 |
-| `ui-smoke-test` | 549 | **在真实 Chrome 里开窗口、发消息、记一笔账、走一步棋、跟机器人下一盘、登记物品、引用与 @、画一笔看对面收到**；新建表格/文档走的是移植应用的 iframe（`@node` 直通、`#/edit/` 路由、带结构的 docx 不退只读）；另数 `AudioContext` 的声源，确认开窗/试听真在发声、静音后一声不出；用假的 `Notification` 验后台提醒；**全量应用在 390/320/844×390/768 视口下的横向溢出与 iframe 内部溢出回归** |
+| `ui-smoke-test` | 551 | **在真实 Chrome 里开窗口、发消息、记一笔账、走一步棋、跟机器人下一盘、登记物品、引用与 @、画一笔看对面收到**；新建表格/文档走的是移植应用的 iframe（`@node` 直通、`#/edit/` 路由、带结构的 docx 不退只读）；另数 `AudioContext` 的声源，确认开窗/试听真在发声、静音后一声不出；用假的 `Notification` 验后台提醒；**全量应用在 390/320/844×390/768 视口下的横向溢出与 iframe 内部溢出回归** |
 | `open-file-test` | 35 | **文件 → 内置应用的整条链路（真实 Chrome）**：双击 .docx/.pptx 打开的是对应移植应用的 iframe（`/documents/?`、`/presentation/?`、带 `@node` 直通路径，应用进入 `#/edit/`）；右键菜单的默认项写明应用名、「打开方式」对话框列出全部应用且不兼容的置灰；把文件**拖进**应用窗口就地打开，拖一个打不开的过去会明确提示而不是装没看见 |
 
 `ui-smoke-test` 用 DevTools 协议驱动系统里的 Chrome/Edge，
@@ -410,7 +418,7 @@ Club_Space/
 │       ├── stores/         # realtime（共享 SSE）/ windows / auth / ui / chat / ledger / assets / games / ddz / werewolf
 │       ├── desktop/        # 桌面外壳：外壳/窗口/任务栏/开始菜单/图标/右键菜单/通知/keyboard（全局键盘守卫）
 │       ├── components/     # XiangqiBoard（SVG 棋盘）等
-│       ├── apps/           # 聊天/文件/工具集/记账/财物/象棋/斗地主/狼人杀/任务/设置/管理/运维/关于
+│       ├── apps/           # 聊天/文件/工具集/记账/财物/象棋/斗地主/狼人杀/任务/设置/管理/运维/关于（打字背单词为 TypeWords iframe）
 │       ├── mobile/         # 移动端外壳（独立界面）
 │       ├── views/          # 登录页 / 安全上下文提示条
 │       └── styles/         # 设计令牌与基础样式
@@ -430,6 +438,7 @@ Club_Space/
 │   ├── survey/             # 问卷：创建/收集/统计（MIT）
 │   ├── signatures/         # 签名：PDF 画签名/落章（MIT）
 │   ├── esp32sim/           # ESP32 模拟器：浏览器内 WASM 模拟器（MIT，静态应用）
+│   ├── typewords/          # 打字背单词：TypeWords 静态 SPA（GPL-3.0，含 upstream 源码与预构建 web）
 │   ├── PORTING.md          # 移植应用的共用架构：先读这一页
 │   └── THIRD-PARTY-NOTICES.md  # 许可边界：哪些目录是 AGPL
 ├── scripts/                # 测试（`pnpm test` 全跑，`--skip-ui` 跳过浏览器套件）

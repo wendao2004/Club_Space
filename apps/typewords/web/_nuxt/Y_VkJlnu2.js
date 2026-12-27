@@ -1,0 +1,1 @@
+import{Kt as e,b as t,k as n,mt as r}from"./B4b-2GOK.js";import{u as i}from"./BP5m2BuH.js";var a=n({__name:`index`,async setup(n){let a,o;return[a,o]=e(()=>i(`/words`,{replace:!0})),await a,o(),(e,n)=>(r(),t(`div`))}});export{a as default};

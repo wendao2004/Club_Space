@@ -1,0 +1,122 @@
+[
+  {
+    "id": 1,
+    "enName": "cet4",
+    "name": "CET-4",
+    "description": "大学英语四级词库",
+    "categoryId": 1,
+    "url": "CET4_T.json",
+    "length": 2607,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "word",
+    "isDefault": false,
+    "recommended": true,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-05-10 03:10:19.294875",
+    "updatedAt": "2026-06-03 15:27:15.113708",
+    "cover": null,
+    "hidden": false,
+    "category": "中国考试",
+    "tags": [
+      "大学英语"
+    ]
+  },
+  {
+    "id": 2,
+    "enName": "cet6",
+    "name": "CET-6",
+    "description": "大学英语六级词库（由原打字背单词词库迁移）",
+    "categoryId": 1,
+    "url": "CET6_T.json",
+    "length": 400,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "word",
+    "isDefault": false,
+    "recommended": true,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-12-27 00:00:00",
+    "updatedAt": "2026-12-27 00:00:00",
+    "cover": null,
+    "hidden": false,
+    "category": "中国考试",
+    "tags": [
+      "大学英语"
+    ]
+  },
+  {
+    "id": 3,
+    "enName": "kaoyan",
+    "name": "考研英语",
+    "description": "考研英语核心词库（由原打字背单词词库迁移）",
+    "categoryId": 1,
+    "url": "KY_T.json",
+    "length": 400,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "word",
+    "isDefault": false,
+    "recommended": true,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-12-27 00:00:00",
+    "updatedAt": "2026-12-27 00:00:00",
+    "cover": null,
+    "hidden": false,
+    "category": "中国考试",
+    "tags": [
+      "考研"
+    ]
+  },
+  {
+    "id": 4,
+    "enName": "coder",
+    "name": "程序员 · API 与常用词",
+    "description": "程序员常用 API、工程与数据库词汇（由原打字背单词词库迁移）",
+    "categoryId": 1,
+    "url": "CODER_T.json",
+    "length": 60,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "word",
+    "isDefault": false,
+    "recommended": true,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-12-27 00:00:00",
+    "updatedAt": "2026-12-27 00:00:00",
+    "cover": null,
+    "hidden": false,
+    "category": "编程",
+    "tags": [
+      "编程"
+    ]
+  },
+  {
+    "id": 5,
+    "enName": "mysql",
+    "name": "MySQL 插入语句",
+    "description": "MySQL INSERT 语句跟打/默写练习（由原打字背单词词库迁移）",
+    "categoryId": 1,
+    "url": "MYSQL_T.json",
+    "length": 32,
+    "language": "en",
+    "translateLanguage": "zh_CN",
+    "version": 1,
+    "type": "word",
+    "isDefault": false,
+    "recommended": true,
+    "userId": "00000000-0000-0000-0000-000000000001",
+    "createdAt": "2026-12-27 00:00:00",
+    "updatedAt": "2026-12-27 00:00:00",
+    "cover": null,
+    "hidden": false,
+    "category": "编程",
+    "tags": [
+      "数据库"
+    ]
+  }
+]

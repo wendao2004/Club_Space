@@ -1,0 +1,11 @@
+TypeWords - WebLearning integration
+===================================
+Upstream: https://github.com/zyronon/TypeWords
+Upstream commit: 2365041420a50c4dc1c598a46b9527fbc5ee84e7 (2026-12-16)
+License: GPL-3.0-only (see LICENSE in this directory)
+
+Corresponding source code for this build is kept in the WebLearning repository
+under apps/typewords/upstream/ (with the integration notes in apps/typewords/README.md).
+Modifications include: static SPA generation with /typewords/ base URL, CSP-compatible
+externalization of inline scripts/importmap, removal of analytics/promotional widgets,
+offline TTS pronunciation, and WebLearning per-user storage/sync integration.

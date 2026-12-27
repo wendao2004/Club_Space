@@ -1092,6 +1092,24 @@ function migrate(database: DatabaseSync): void {
         d.exec(`ALTER TABLE uploads ADD COLUMN result_mime TEXT;`)
       }
     },
+
+    // ---- v27: TypeWords 背单词同步数据（替换旧打字练习的进度/错题接口） ----
+    // 每条记录对应 TypeWords 的一个本地状态槽位（dict/setting/practice_word/practice_article），
+    // 严格按登录用户隔离；data 为 JSON 文本，updated_at 保留客户端 ISO 时间用于冲突比较。
+    // 全部 IF NOT EXISTS：db-migrate-test 会把 schema_version 倒回旧版本重跑，必须可重入。
+    (d) => {
+      d.exec(`
+        CREATE TABLE IF NOT EXISTS typewords_sync (
+          user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          type         TEXT NOT NULL CHECK (type IN ('dict','setting','practice_word','practice_article')),
+          data         TEXT,
+          data_version INTEGER,
+          updated_at   TEXT NOT NULL,
+          PRIMARY KEY (user_id, type)
+        );
+        CREATE INDEX IF NOT EXISTS ix_typewords_sync_user ON typewords_sync(user_id);
+      `)
+    },
   ]
 
   // 版本号必须在**拿到写锁之后**重读，锁外那一次只是"要不要进锁"的快速判断。
