@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  内网自建 CA：NAS 的 HTTPS 证书由社团根 CA 签发，系统信任库没有它。
+  这里把根证书（res/raw/wl_ca.crt）内置进来作为信任锚；其余主机仍走系统信任库。
+  cleartext 放开只是为了方便调试时填 http:// 地址（正式地址是 https）。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/wl_ca" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">192.168.1.243</domain>
+        <domain includeSubdomains="true">wl-club-nas.tail41ea86.ts.net</domain>
+        <domain includeSubdomains="true">wl.local</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/wl_ca" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

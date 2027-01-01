@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      1.1.0：父主题改用 API 1 就有的 Theme.Black.NoTitleBar.Fullscreen。
+      YunOS 等定制电视系统上 Material 主题（API 21+）有被裁剪/改写的风险，
+      之前用 Theme.Material 在微鲸 W50A 上启动即闪退，这里只保留最基础的窗口样式。
+    -->
+    <style name="AppTheme" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">#070b14</item>
+    </style>
+</resources>
