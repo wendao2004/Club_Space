@@ -4,16 +4,51 @@
 [![CI](https://github.com/wendao2004/Club_Space/actions/workflows/ci.yml/badge.svg)](https://github.com/wendao2004/Club_Space/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white)](.nvmrc)
 
-部署在社团自己的 NAS 上、只对局域网开放的协作平台。桌面式界面，操作习惯贴近 Windows。
+<p align="center">
+  <img src="docs/assets/overview.svg" alt="社团空间总览：桌面外壳 + 聊天 / 文件 / 工具集 / 记账 / 财物 / 象棋 / 斗地主 / 狼人杀 / 听歌房 / 短剧 / 投屏" width="880">
+</p>
+
+**把一整个「社团办公室」装进一台 NAS 的局域网协作平台。** 桌面式界面（多窗口、任务栏、开始菜单、贴边分屏），
+聊天 / 文件 / 23 个工具 / 记账 / 财物 / 象棋 · 斗地主 · 狼人杀 · 听歌房 · 短剧 / 局域网投屏，外加 16 个移植进来的独立应用。
+单机 Docker 在 8GB 内存的 NAS 上实测可用，操作习惯贴近 Windows。
 
 > 一个可以**自己部署、数据全在自己手里**的替代品：不用把社团的账目、文件和聊天记录交给任何云服务。
-> 单机 Docker 跑得动（8GB 内存的 NAS 实测可用），也适合当作"桌面式 Web 应用"的工程样例来读。
+> 也适合当作「桌面式 Web 应用」的工程样例来读。
+
+**为什么值得看一眼**
+
+- **桌面外壳是自研的**：多窗口自由重叠、任务栏、开始菜单、右键菜单、拖到屏幕边缘贴边分屏、刷新后恢复窗口布局；窄屏切到独立的移动端界面，不是把桌面缩小。
+- **隐藏信息真的藏得住**：狼人杀 / 斗地主按玩家视角裁剪，别人的手牌与身份在你收到的 payload 里根本不存在；象棋规则引擎经 perft 验证，深度 4 为 3,290,240，与公开已知值一致。
+- **工程可验证**：43 个测试套件 / 5886 条断言；CI 跑类型检查、构建、测试套件（`--skip-ui`，跳过需要本机 Chrome 的 ui-smoke）与容器冒烟；每个功能都写明了「验证到什么程度」（见 [迭代记录](docs/迭代记录.md)）。
+- **音视频自己写**：听歌房全厅同步（服务端权威时钟 + 漂移校正）；局域网投屏用 WebCodecs H.264 + PCM16 音频，服务端零转码，浏览器与 Android TV 解同一条流。
+- **三端在手**：Web（PWA）/ Tauri 2 桌面客户端 / 原生 Android TV 客户端（Kotlin，minSdk 19，不依赖 WebView 与系统输入法）。
+- **不止一个聊天室**：记账有审批流且金额全程整数「分」，财物借还在事务里校验可用量；做不到的能力会明确标「未启用」，不假装可用。
+
+<sub>**In English** — Club Space is a self-hosted, LAN-only, desktop-style collaboration platform that runs on a single 8 GB NAS in Docker: chat, files, 23 tools, ledger, asset tracking, and games (Chinese chess, Dou Dizhu, Werewolf), plus 16 ported apps, a Tauri 2 desktop shell and a native Android TV client. Docs are currently Chinese-only.</sub>
 
 **当前状态：需求里的五项功能全部实现并可运行** —— 工具集（23 个）· 聊天 · 管理员管控 · 记账 · 财物管理 · 娱乐项目（象棋/斗地主/狼人杀），外加桌面外壳与文件系统。
+
+<details>
+<summary><b>目录</b>（点击展开）</summary>
+
+- [它现在能做什么](#它现在能做什么)
+- [快速开始（本机开发）](#快速开始本机开发)
+- [桌面客户端（Tauri 2）](#桌面客户端tauri-2)
+- [部署到 NAS](#部署到-nas)
+- [技术栈与关键决策](#技术栈与关键决策)
+- [已知限制（如实列出）](#已知限制如实列出)
+- [目录结构](#目录结构)
+- [后续可以做的](#后续可以做的)
+- [参与与许可](#参与与许可)
+
+</details>
 
 ---
 
 ## 它现在能做什么
+
+<details>
+<summary><b>展开完整功能清单（约 200 条，按模块）</b></summary>
 
 **桌面外壳**
 - 多窗口自由重叠：拖动标题栏移动、拖四边/四角缩放、最小化/最大化/关闭
@@ -213,6 +248,8 @@
 - **管理员两步验证（TOTP）**：自研实现，通过 RFC 6238 全部 6 条标准测试向量
 - **受控运维操作**：白名单式的固定动作（启停指定服务、按模板安装扩展），
   **不提供任意命令终端**；参数只能来自白名单，命令不经过 shell；默认关闭
+
+</details>
 
 ---
 

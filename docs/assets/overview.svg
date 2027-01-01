@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-labelledby="cs-title cs-desc" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Source Han Sans SC','Hiragino Sans GB',system-ui,-apple-system,'Segoe UI',sans-serif">
+  <title id="cs-title">社团空间 Club Space 总览</title>
+  <desc id="cs-desc">自托管在局域网 NAS 上的桌面式协作平台：桌面外壳、聊天、文件、工具集、记账、财物，以及象棋、斗地主、狼人杀、听歌房、短剧、投屏。</desc>
+  <defs>
+    <linearGradient id="cs-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0A1120"/>
+      <stop offset="1" stop-color="#101B2D"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="600" fill="url(#cs-bg)"/>
+
+  <text x="74" y="84" font-size="19" letter-spacing="3" fill="#2DD4BF" font-weight="600">SELF-HOSTED · LAN · DOCKER · 8 GB NAS</text>
+
+  <text x="74" y="166" font-size="74" font-weight="700" fill="#F2F7FF">社团空间<tspan font-size="42" font-weight="600" fill="#7F93AE" dx="18">Club Space</tspan></text>
+
+  <text x="74" y="218" font-size="21" fill="#A9BAD3">把一整个「社团办公室」装进一台 NAS：协作、工具、记账、财物与游戏</text>
+
+  <g>
+    <g>
+      <rect x="74" y="268" width="162" height="104" rx="14" fill="#121C2D" stroke="#223149" stroke-width="1.5"/>
+      <circle cx="92" cy="294" r="4" fill="#2DD4BF"/>
+      <text x="88" y="326" font-size="23" font-weight="600" fill="#EAF1FC">桌面外壳</text>
+      <text x="88" y="352" font-size="13" fill="#8FA3BF">多窗口 · 贴边分屏</text>
+    </g>
+    <g>
+      <rect x="252" y="268" width="162" height="104" rx="14" fill="#121C2D" stroke="#223149" stroke-width="1.5"/>
+      <circle cx="270" cy="294" r="4" fill="#2DD4BF"/>
+      <text x="266" y="326" font-size="23" font-weight="600" fill="#EAF1FC">聊天</text>
+      <text x="266" y="352" font-size="13" fill="#8FA3BF">实时推送 · 全文检索</text>
+    </g>
+    <g>
+      <rect x="430" y="268" width="162" height="104" rx="14" fill="#121C2D" stroke="#223149" stroke-width="1.5"/>
+      <circle cx="448" cy="294" r="4" fill="#2DD4BF"/>
+      <text x="444" y="326" font-size="23" font-weight="600" fill="#EAF1FC">文件</text>
+      <text x="444" y="352" font-size="13" fill="#8FA3BF">分片上传 · 秒传</text>
+    </g>
+    <g>
+      <rect x="608" y="268" width="162" height="104" rx="14" fill="#121C2D" stroke="#223149" stroke-width="1.5"/>
+      <circle cx="626" cy="294" r="4" fill="#2DD4BF"/>
+      <text x="622" y="326" font-size="23" font-weight="600" fill="#EAF1FC">工具集 23</text>
+      <text x="622" y="352" font-size="13" fill="#8FA3BF">PDF · 图片 · 文本</text>
+    </g>
+    <g>
+      <rect x="786" y="268" width="162" height="104" rx="14" fill="#121C2D" stroke="#223149" stroke-width="1.5"/>
+      <circle cx="804" cy="294" r="4" fill="#2DD4BF"/>
+      <text x="800" y="326" font-size="23" font-weight="600" fill="#EAF1FC">记账</text>
+      <text x="800" y="352" font-size="13" fill="#8FA3BF">审批流 · 整数「分」</text>
+    </g>
+    <g>
+      <rect x="964" y="268" width="162" height="104" rx="14" fill="#121C2D" stroke="#223149" stroke-width="1.5"/>
+      <circle cx="982" cy="294" r="4" fill="#2DD4BF"/>
+      <text x="978" y="326" font-size="23" font-weight="600" fill="#EAF1FC">财物</text>
+      <text x="978" y="352" font-size="13" fill="#8FA3BF">借还 · 事务校验</text>
+    </g>
+  </g>
+
+  <g>
+    <g>
+      <rect x="74" y="392" width="162" height="104" rx="14" fill="#121C2D" stroke="#2A2A33" stroke-width="1.5"/>
+      <circle cx="92" cy="418" r="4" fill="#F59E0B"/>
+      <text x="88" y="450" font-size="23" font-weight="600" fill="#EAF1FC">象棋</text>
+      <text x="88" y="476" font-size="13" fill="#8FA3BF">自研引擎 · perft</text>
+    </g>
+    <g>
+      <rect x="252" y="392" width="162" height="104" rx="14" fill="#121C2D" stroke="#2A2A33" stroke-width="1.5"/>
+      <circle cx="270" cy="418" r="4" fill="#F59E0B"/>
+      <text x="266" y="450" font-size="23" font-weight="600" fill="#EAF1FC">斗地主</text>
+      <text x="266" y="476" font-size="13" fill="#8FA3BF">手牌视角裁剪</text>
+    </g>
+    <g>
+      <rect x="430" y="392" width="162" height="104" rx="14" fill="#121C2D" stroke="#2A2A33" stroke-width="1.5"/>
+      <circle cx="448" cy="418" r="4" fill="#F59E0B"/>
+      <text x="444" y="450" font-size="23" font-weight="600" fill="#EAF1FC">狼人杀</text>
+      <text x="444" y="476" font-size="13" fill="#8FA3BF">服务端权威状态机</text>
+    </g>
+    <g>
+      <rect x="608" y="392" width="162" height="104" rx="14" fill="#121C2D" stroke="#2A2A33" stroke-width="1.5"/>
+      <circle cx="626" cy="418" r="4" fill="#F59E0B"/>
+      <text x="622" y="450" font-size="23" font-weight="600" fill="#EAF1FC">听歌房</text>
+      <text x="622" y="476" font-size="13" fill="#8FA3BF">全厅同步 · 歌单</text>
+    </g>
+    <g>
+      <rect x="786" y="392" width="162" height="104" rx="14" fill="#121C2D" stroke="#2A2A33" stroke-width="1.5"/>
+      <circle cx="804" cy="418" r="4" fill="#F59E0B"/>
+      <text x="800" y="450" font-size="23" font-weight="600" fill="#EAF1FC">短剧</text>
+      <text x="800" y="476" font-size="13" fill="#8FA3BF">服务端转码缓存</text>
+    </g>
+    <g>
+      <rect x="964" y="392" width="162" height="104" rx="14" fill="#121C2D" stroke="#2A2A33" stroke-width="1.5"/>
+      <circle cx="982" cy="418" r="4" fill="#F59E0B"/>
+      <text x="978" y="450" font-size="23" font-weight="600" fill="#EAF1FC">投屏</text>
+      <text x="978" y="476" font-size="13" fill="#8FA3BF">WebCodecs H.264</text>
+    </g>
+  </g>
+
+  <line x1="74" y1="528" x2="1126" y2="528" stroke="#1E2B40" stroke-width="1"/>
+
+  <text x="600" y="566" font-size="17" fill="#8FA3BF" text-anchor="middle">Web · PWA　｜　Tauri 2 桌面客户端　｜　Android TV（Kotlin）　｜　16 个移植应用　｜　43 个测试套件 · 5886 条断言</text>
+</svg>
