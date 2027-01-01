@@ -80,6 +80,23 @@ data class PlaylistDetail(
     val items: List<PlaylistItem>,
 )
 
+data class ScreenCastInfo(
+    val id: String,
+    val title: String,
+    val ownerId: String,
+    val ownerName: String,
+    val width: Int,
+    val height: Int,
+    val fps: Int,
+    val viewers: Int,
+    val hasFrame: Boolean,
+    val hasAudio: Boolean,
+    /** "h264"（WebCodecs 投屏，TV 用 MediaCodec 硬解）或 "jpeg"（旧/回落模式，走 MJPEG）。 */
+    val videoCodec: String,
+    val allowControl: Boolean,
+    val startedAt: Long,
+)
+
 data class OnlineSearchResult(
     val degraded: Boolean,
     val message: String?,
@@ -524,6 +541,98 @@ class Api(context: Context, baseUrl: String) {
             }
             throw t
         }
+    }
+
+    // ---------------------------------------------------------------- 局域网投屏
+
+    /** 当前正在进行的投屏列表（服务端内存里的实时状态）。 */
+    fun screenCasts(): List<ScreenCastInfo> {
+        val arr = exec("GET", "/api/screen/casts", null).optJSONArray("casts") ?: JSONArray()
+        val out = ArrayList<ScreenCastInfo>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(
+                ScreenCastInfo(
+                    id = o.optString("id"),
+                    title = o.optString("title"),
+                    ownerId = o.optString("ownerId"),
+                    ownerName = o.optString("ownerName"),
+                    width = o.optInt("width"),
+                    height = o.optInt("height"),
+                    fps = o.optInt("fps"),
+                    viewers = o.optInt("viewers"),
+                    hasFrame = o.optBoolean("hasFrame"),
+                    hasAudio = o.optBoolean("hasAudio"),
+                    videoCodec = o.optString("videoCodec", "jpeg"),
+                    allowControl = o.optBoolean("allowControl"),
+                    startedAt = o.optLong("startedAt"),
+                ),
+            )
+        }
+        return out
+    }
+
+    /**
+     * 打开某路投屏的 MJPEG 长流（multipart/x-mixed-replace）。
+     *
+     * 不用 exec：这条响应永远不会自己结束，readTimeout 给得比帧间隔宽松得多即可；
+     * 调用方负责读流，并在取消时 disconnect() 打断阻塞读。
+     */
+    fun openCastStream(castId: String): HttpURLConnection {
+        val url = URL(baseUrl + "/api/screen/casts/" + enc(castId) + "/stream")
+        val conn = url.openConnection() as HttpURLConnection
+        if (conn is HttpsURLConnection) conn.sslSocketFactory = sslFactory
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 8000
+        conn.readTimeout = 20000
+        conn.instanceFollowRedirects = false
+        conn.useCaches = false
+        conn.setRequestProperty("Accept", "multipart/x-mixed-replace,*/*")
+        conn.setRequestProperty("User-Agent", "WlTvNative/2.2")
+        cookie?.let { conn.setRequestProperty("Cookie", it) }
+        return conn
+    }
+
+    /**
+     * 打开某路投屏的 H.264 长流（14 字节头 + Annex-B 访问单元的连续包）。
+     *
+     * 服务端连上后会先补发缓存的整个 GOP（从最新关键帧起），所以新连接的电视不用等下一个关键帧。
+     * readTimeout=0：没有画面更新时不能误判超时重连；取消时由调用方 disconnect 打断阻塞读。
+     */
+    fun openCastH264Stream(castId: String): HttpURLConnection {
+        val url = URL(baseUrl + "/api/screen/casts/" + enc(castId) + "/h264")
+        val conn = url.openConnection() as HttpURLConnection
+        if (conn is HttpsURLConnection) conn.sslSocketFactory = sslFactory
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 8000
+        conn.readTimeout = 0
+        conn.instanceFollowRedirects = false
+        conn.useCaches = false
+        conn.setRequestProperty("Accept", "application/octet-stream")
+        conn.setRequestProperty("User-Agent", "WlTvNative/2.4")
+        cookie?.let { conn.setRequestProperty("Cookie", it) }
+        return conn
+    }
+
+    /**
+     * 打开某路投屏的音频长流（6 字节头 + PCM16LE 的连续包）。
+     *
+     * 单独一条 HTTP 连接：MJPEG 长流只装 JPEG 帧，不方便混音频；
+     * readTimeout=0（无声音时不发数据，不能按超时重连），取消时由调用方 disconnect 打断阻塞读。
+     */
+    fun openCastAudioStream(castId: String): HttpURLConnection {
+        val url = URL(baseUrl + "/api/screen/casts/" + enc(castId) + "/audio")
+        val conn = url.openConnection() as HttpURLConnection
+        if (conn is HttpsURLConnection) conn.sslSocketFactory = sslFactory
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 8000
+        conn.readTimeout = 0
+        conn.instanceFollowRedirects = false
+        conn.useCaches = false
+        conn.setRequestProperty("Accept", "application/octet-stream")
+        conn.setRequestProperty("User-Agent", "WlTvNative/2.3")
+        cookie?.let { conn.setRequestProperty("Cookie", it) }
+        return conn
     }
 
     // ---------------------------------------------------------------- 底层请求

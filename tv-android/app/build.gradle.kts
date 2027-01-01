@@ -12,8 +12,8 @@ android {
         // 降到 19：微鲸 W50A 这类 YunOS 电视实际 API 可能低于 21，也能安装运行
         minSdk = 19
         targetSdk = 34
-        versionCode = 5
-        versionName = "2.1.1"
+        versionCode = 12
+        versionName = "2.4.4"
     }
 
     signingConfigs {

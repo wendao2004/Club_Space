@@ -63,6 +63,11 @@ class HomeView(
             setOnClickListener { host.showDrama() }
         }
         top.addView(dramaBtn)
+        val castBtn = Ui.button(host, "投屏", primary = false, sp = 19f).apply {
+            id = View.generateViewId()
+            setOnClickListener { host.showCast() }
+        }
+        top.addView(castBtn)
         top.addView(View(host), LayoutParams(Ui.dp(host, 14f), 1))
 
         tabLabels.forEachIndexed { index, label ->
@@ -137,6 +142,11 @@ class HomeView(
 
     /** 从短剧返回后恢复焦点：回到离开时所在的页签。 */
     fun restoreFocusAfterDrama() {
+        tabViews[tabIndex].requestFocus()
+    }
+
+    /** 从投屏返回后恢复焦点：回到离开时所在的页签。 */
+    fun restoreFocusAfterCast() {
         tabViews[tabIndex].requestFocus()
     }
 

@@ -1,10 +1,10 @@
 # 社团空间 Android TV 客户端（原生，不依赖 WebView）
 
 面向 **微鲸 W50A**（YunOS 5.0.2 / Android API 21）这类没有可用系统 WebView 的老电视写的原生客户端：
-**听歌房 + 短剧**。纯 Kotlin + Android 原生 View，播放用 **Media3 ExoPlayer**，输入用**自绘屏幕键盘**——
+**听歌房 + 短剧 + 投屏观看**。纯 Kotlin + Android 原生 View，播放用 **Media3 ExoPlayer**，输入用**自绘屏幕键盘**——
 整条链路不碰 `android.webkit.WebView`，也不依赖系统输入法。桌面/应用列表显示名：**社团空间**。
 
-- 当前版本：**2.1.1**（`wl-tv-2.1.1.apk`，约 3.1 MB，已签名，`minSdk 19` / `targetSdk 34`，versionCode 5）
+- 当前版本：**2.4.4**（`wl-tv-2.4.4.apk`，约 3.1 MB，已签名，`minSdk 19` / `targetSdk 34`，versionCode 12）
 - 包名 / 签名：`cn.clubspace.tv`，keystore `keystore/wl-tv.jks`（别丢，升级必须同一把 key）
 - 默认服务器：`https://192.168.1.243:9443`（连接 NAS 上的社团空间，证书由内置社团根 CA 信任）
 
@@ -47,13 +47,45 @@
 - **遥控器**：方向键选焦点、OK 播放/暂停、返回退出播放回详情；媒体键：播放/暂停、上一集/下一集、快进/快退 ±10 秒
 - 进入短剧时停止听歌房本地播放与轮询（不退出房间）；返回听歌房时自动恢复，若已被心跳 TTL 移出则自动静默重进
 
+### 投屏（观看端）
+- 顶栏「**投屏**」按钮进入（听歌房页签区按 ← 到达「短剧」，方向键可移到「投屏」）
+- **列表**：每 3 秒轮询 `/api/screen/casts`，显示局域网内正在进行的投屏（标题、发起人、分辨率、帧率、观看人数），方向键选择、OK 观看
+- **观看（H.264 首选）**：电脑端 WebCodecs 投屏时走 `/api/screen/casts/:id/h264` 长流（14 字节头：关键帧标志/PTS/宽高/长度 + Annex-B 访问单元），
+  `MediaCodec`（`video/avc`）从关键帧解析 SPS/PPS 填 `csd-0/csd-1` 配置，硬解码输出到 **`TextureView` 的 SurfaceTexture**（GPU 合成进窗口层）；
+  开启 `low-latency`、`KEY_MAX_INPUT_SIZE=1MB`（关键帧可达 100-250KB，默认输入缓冲装不下会 BufferOverflow 黑屏）、PTS 按毫秒递增、输出短超时轮询；连接先收到服务端补发的整段 GOP 秒开；队列积压 >8 包丢弃等下一个关键帧；解码异常时屏幕显示原因并自动重试；
+  **防闪退加固**：Surface 失效立即停解并释放（不再对销毁的 Surface 渲染）、configure/start 失败就地释放解码器、输入缓冲不足时**不再循环重建解码器**（2.4.1 曾因此每 2 秒建/毁一次 MediaCodec 导致老电视闪退），改为丢帧等下一个关键帧并在屏幕提示改用「兼容 · JPEG」；API<21 用 `getInputBuffers()` 兜底
+  列表里旧状态（jpeg）连到 `/stream` 收到 409 时自动切到 H.264 路径，反之亦然
+- **观看（JPEG 回落）**：全屏 ImageView 显示；数据走 MJPEG 长流（`/api/screen/casts/:id/stream`，`multipart/x-mixed-replace`），
+  `HttpURLConnection` 带会话 Cookie 与内置 CA 信任读输入流，按 `--wlframe` 边界切出每帧 JPEG → `BitmapFactory` 解码
+  （不引入 WebSocket 库，也不依赖 WebView）
+- **声音**：另一条 HTTP 长流 `/api/screen/casts/:id/audio`（6 字节头 + PCM16LE 连续包），后台线程切包直接写 `AudioTrack`
+  （未压缩 PCM，约 120ms 缓冲；采样率/声道变化自动重建 Track；支持单声道/立体声）
+- **全屏**：进入观看与收到首帧时再次收起系统状态栏/导航栏（`FLAG_FULLSCREEN` + immersive sticky），按键后也会重新收起
+- **断线自动重连**：画面与音频流结束/超时都会自动重试；投屏结束时服务端返回 404 → 显示「投屏已结束」，按返回键回到列表；
+  回到后台（onPause）断开两条长流并释放 AudioTrack，回前台自动续连
+- 进入投屏时暂停听歌房播放与轮询（不退出房间），返回听歌房后自动恢复
+
+### 渲染为什么用 TextureView（2.4.4）
+- 微鲸 W50A（YunOS 5.0 / MStar）上 MediaCodec 解码本身正常（logcat 可见 OMX.MS.AVC.Decoder 稳定出帧 ~50fps，
+  SurfaceFlinger 里也有 SurfaceView 的 YV12 硬件层），但窗口层的 transparentRegion 为空（SurfaceView 没打洞），
+   视频层被黑底窗口盖住，表现出「解码在跑但 TV 一直黑屏」
+- 改用 `TextureView` + `SurfaceTexture`（普通 View 层、GPU 合成，不依赖打洞和 HWC overlay）后实测出画面；
+  `CastView` 里 `surfaceTextureAvailable/Destroyed` 维护 `h264Surface`，`screencap` 也能直接截到视频内容
+- 诊断日志（`adb logcat -s WlTv`）：openWatch / surfaceTexture 生命周期 / configure 与 codec 名 / 每 2 秒入队出队帧数 / 首帧 / 错误堆栈
+
+### 崩溃日志（无需 adb）
+- 任何未捕获异常由 `WlApp.CrashLog` 记录：写 `files/last-crash.txt` 与 `Android/data/cn.clubspace.tv/files/crash.txt`，
+  并同步 `POST {server_url}/api/tv/crash`（最多等 2.2 秒，服务端落到 `DATA_DIR/tv-crash.log`，`docker exec wl-app cat /data/tv-crash.log` 可看）
+- 下次启动应用时若存在上次崩溃记录，会弹窗显示堆栈（看一次即清除），可直接拍照反馈
+- 原生层崩溃（如 MediaCodec SIGSEGV）不会触发 Java 捕获，此时只能依赖系统日志或换用「兼容 · JPEG」模式
+
 ## 遥控器按键
 
 | 按键 | 作用 |
 |---|---|
-| 方向键 | 焦点导航（听歌房顶部 5 个页签：左右即切换；下键或 OK 进入内容区；**页签区按 ← 到「短剧」按钮，OK 进入短剧**） |
-| OK / 确认 | 激活焦点 / 打开自绘键盘（在线曲库、登录）/ 列表行操作 |
-| 返回 | 关闭键盘 → 短剧：播放→详情→列表→听歌房 → 歌单详情退回列表 → 其他页签回到「正在播放」→ 根界面连按两次退出应用 |
+| 方向键 | 焦点导航（听歌房顶部 5 个页签：左右即切换；下键或 OK 进入内容区；**页签区按 ← 到「短剧」/「投屏」按钮，OK 进入**；投屏列表上下选投屏） |
+| OK / 确认 | 激活焦点 / 打开自绘键盘（在线曲库、登录）/ 列表行操作 / 投屏列表里观看选中的投屏 |
+| 返回 | 关闭键盘 → 投屏：观看→列表→听歌房 → 短剧：播放→详情→列表→听歌房 → 歌单详情退回列表 → 其他页签回到「正在播放」→ 根界面连按两次退出应用 |
 | 播放/暂停、播放、暂停 | 听歌房：暂停 / 继续（厅级状态）；短剧播放页：本机暂停 / 继续 |
 | 下一首 | 听歌房：切歌（`/api/music/skip`）；短剧播放页：下一集 |
 | 上一首 | 听歌房：当前曲从头播放（seek 0）；短剧播放页：上一集 |
@@ -98,7 +130,7 @@ set JAVA_HOME=C:\devtools\jdk17\jdk-17.0.2
 set ANDROID_HOME=C:\devtools\android-sdk
 C:\devtools\gradle-8.7\bin\gradle.bat -p tv-android assembleRelease
 :: 产物：tv-android\app\build\outputs\apk\release\app-release.apk（约 3.1 MB）
-:: 发布时复制为 tv-android\wl-tv-2.1.1.apk
+:: 发布时复制为 tv-android\wl-tv-2.4.4.apk
 ```
 
 - 依赖：`androidx.media3:media3-exoplayer:1.2.1`（Gradle 仓库走 `maven.aliyun.com` 镜像优先），`android.useAndroidX=true`；其余只有 Kotlin 标准库
@@ -108,7 +140,7 @@ C:\devtools\gradle-8.7\bin\gradle.bat -p tv-android assembleRelease
 
 ```bash
 adb connect 192.168.1.70:5555        # W50A 已开网络 ADB
-adb install -r tv-android/wl-tv-2.1.1.apk
+adb install -r tv-android/wl-tv-2.4.4.apk
 adb shell am start -n cn.clubspace.tv/.MainActivity
 ```
 

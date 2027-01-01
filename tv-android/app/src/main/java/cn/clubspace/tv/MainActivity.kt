@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private var homeView: HomeView? = null
     private var loginView: LoginView? = null
     private var dramaView: DramaView? = null
+    private var castView: CastView? = null
     private var keyboardView: KeyBoardView? = null
     private var keyboardReturnFocus: View? = null
     private var lastBackAt = 0L
@@ -78,6 +79,24 @@ class MainActivity : Activity() {
         hideSystemUi()
 
         if (api.isLoggedIn) verifySession() else showLogin(null)
+        showLastCrashIfAny()
+    }
+
+    /**
+     * 上次运行如果抛了未捕获异常（CrashLog 已把堆栈写进 files/last-crash.txt 并尝试上报服务端），
+     * 这里把它弹出来给用户看：电视上没 adb 也能直接截图/拍照反馈；看过一次即清除，不反复打扰。
+     */
+    private fun showLastCrashIfAny() {
+        val text = CrashLog.read(this) ?: return
+        CrashLog.clear(this)
+        try {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("上次运行发生崩溃（已记录）")
+                .setMessage(text.take(4000))
+                .setPositiveButton("知道了", null)
+                .show()
+        } catch (_: Throwable) {
+        }
     }
 
     // ---------------------------------------------------------------- 服务器地址
@@ -106,6 +125,8 @@ class MainActivity : Activity() {
         keyboardReturnFocus = null
         dramaView?.shutdown()
         dramaView = null
+        castView?.shutdown()
+        castView = null
         root.removeAllViews()
     }
 
@@ -237,6 +258,35 @@ class MainActivity : Activity() {
         hv.post { hv.restoreFocusAfterDrama() }
     }
 
+    // ---------------------------------------------------------------- 投屏（观看端）
+
+    /** 从听歌房切到投屏：暂停音乐与控制器的定时轮询，保留 HomeView 以便返回。 */
+    fun showCast() {
+        if (castView != null) return
+        val hv = homeView ?: return
+        closeKeyboard()
+        controller?.stop()
+        root.removeView(hv)
+        val cv = CastView(this, api)
+        castView = cv
+        root.addView(cv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        cv.onEnter()
+    }
+
+    /** 从投屏退回听歌房：恢复定时刷新与音乐播放（若已被房间 TTL 移出会自动重进）。 */
+    fun exitCast() {
+        val cv = castView ?: return
+        castView = null
+        cv.shutdown()
+        root.removeView(cv)
+        val hv = homeView ?: return
+        if (hv.parent != root) {
+            root.addView(hv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        controller?.start()
+        hv.post { hv.restoreFocusAfterCast() }
+    }
+
     fun onSessionExpired() {
         api.clearCookie()
         showLogin("登录已过期，请重新登录")
@@ -284,6 +334,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     fun hideSystemUi() {
         try {
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             window.decorView.systemUiVisibility = (
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                     or View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -309,6 +360,11 @@ class MainActivity : Activity() {
             dv.onResume()
             return
         }
+        val cv = castView
+        if (cv != null) {
+            cv.onResume()
+            return
+        }
         controller?.start()
         homeView?.let { hv -> hv.post { if (currentFocus == null) hv.requestInitialFocus() } }
     }
@@ -317,10 +373,13 @@ class MainActivity : Activity() {
         super.onPause()
         hideIme()
         val dv = dramaView
-        if (dv != null) dv.onPause() else controller?.stop()
+        val cv = castView
+        if (dv != null) dv.onPause() else if (cv != null) cv.onPause() else controller?.stop()
     }
 
     override fun onDestroy() {
+        castView?.shutdown()
+        castView = null
         teardownHome()
         super.onDestroy()
     }
@@ -329,6 +388,12 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
+            if (castView != null) {
+                // 投屏界面：方向键 / OK 交给系统做焦点移动与点击；媒体键不控制听歌房（控制器已暂停）
+                // 每次按键顺手重新收起状态栏/导航栏（部分固件按键会唤出系统栏）
+                hideSystemUi()
+                return super.dispatchKeyEvent(event)
+            }
             val dv = dramaView
             if (dv != null) {
                 if (dv.handleMediaKey(event.keyCode)) return true
@@ -406,6 +471,12 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (keyboardView != null) {
             closeKeyboard()
+            return
+        }
+        val cv = castView
+        if (cv != null) {
+            if (cv.handleBack()) return
+            exitCast()
             return
         }
         val dv = dramaView
