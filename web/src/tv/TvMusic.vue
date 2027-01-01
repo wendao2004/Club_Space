@@ -1457,7 +1457,7 @@ onBeforeUnmount(() => {
   width: 22rem;
   height: 22rem;
   border-radius: 1.8rem;
-  background: linear-gradient(150deg, var(--cover-a), var(--cover-b));
+  background: linear-gradient(150deg, var(--cover-a, #4b7bd8), var(--cover-b, #2c3f6e));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1877,7 +1877,7 @@ onBeforeUnmount(() => {
   width: 3rem;
   height: 3rem;
   border-radius: 0.65rem;
-  background: linear-gradient(150deg, var(--cover-a), var(--cover-b));
+  background: linear-gradient(150deg, var(--cover-a, #4b7bd8), var(--cover-b, #2c3f6e));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1963,7 +1963,7 @@ onBeforeUnmount(() => {
   width: 3.2rem;
   height: 3.2rem;
   border-radius: 0.7rem;
-  background: linear-gradient(150deg, var(--cover-a), var(--cover-b));
+  background: linear-gradient(150deg, var(--cover-a, #4b7bd8), var(--cover-b, #2c3f6e));
   display: flex;
   align-items: center;
   justify-content: center;
