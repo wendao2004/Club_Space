@@ -8,6 +8,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import { dynIcon } from '@/lib/app-icon-map'
 import { findApp } from '@/apps/registry'
 import { previewSystem, setMuted, setVolume, soundState } from '@/lib/sfx'
 import { useAuth } from '@/stores/auth'
@@ -279,7 +281,8 @@ onBeforeUnmount(() => {
         @click="onGroupClick(group)"
       >
         <span class="taskbar__app-icon" :style="group.tint ? { '--tint': group.tint } : undefined">
-          <Icon :name="group.icon" :size="20" />
+          <AppIcon v-if="dynIcon(group.appId)" :name="dynIcon(group.appId)!" :tint="group.tint" :size="26" />
+          <Icon v-else :name="group.icon" :size="20" />
         </span>
         <!-- 角标：聊天未读数 / 记账·财物的待办数。数字都来自服务端，0 不显示 -->
         <span

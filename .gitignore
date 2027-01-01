@@ -62,3 +62,6 @@ Thumbs.db
 .vscode/
 .idea/
 .workbuddy/
+
+# 图标设计稿的检查产物（无头浏览器截图与临时 profile，约 30MB）
+design/kubai-icons/check-out/

@@ -8,6 +8,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import { dynIcon } from '@/lib/app-icon-map'
 import { APPS, openExternal, type AppDef } from '@/apps/registry'
 import { useAuth } from '@/stores/auth'
 import { badgeText, useTodos } from '@/stores/todos'
@@ -136,7 +138,8 @@ async function signOut(): Promise<void> {
             <div class="start__grid">
               <button v-for="app in filtered" :key="app.id" class="start__tile" data-icon-motion @click="launch(app)">
                 <span class="start__tile-icon" :style="app.tint ? { '--tint': app.tint } : undefined">
-                  <Icon :name="app.icon" :size="24" />
+                  <AppIcon v-if="dynIcon(app.id)" :name="dynIcon(app.id)!" :tint="app.tint" :size="32" />
+                  <Icon v-else :name="app.icon" :size="24" />
                   <span
                     v-if="todoBadge(app.id) > 0"
                     class="start__tile-badge"

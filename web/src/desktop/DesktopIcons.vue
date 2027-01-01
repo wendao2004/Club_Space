@@ -16,6 +16,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import { dynIcon } from '@/lib/app-icon-map'
 import { APPS, openExternal, type AppDef } from '@/apps/registry'
 import { shouldYieldKeyboard } from '@/desktop/keyboard'
 import { useAuth } from '@/stores/auth'
@@ -175,7 +177,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       @contextmenu="onIconContextMenu($event, app)"
     >
       <span class="icon__glyph">
-        <Icon :name="app.icon" :size="26" />
+        <AppIcon v-if="dynIcon(app.id)" :name="dynIcon(app.id)!" :tint="app.tint" :size="40" />
+        <Icon v-else :name="app.icon" :size="26" />
         <!-- 角标：聊天是未读数；记账/财物是"等我处理的事"（数字都来自服务端，0 不显示） -->
         <span
           v-if="badgeOf(app.id) > 0"
