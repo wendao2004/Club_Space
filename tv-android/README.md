@@ -4,7 +4,7 @@
 **听歌房 + 短剧**。纯 Kotlin + Android 原生 View，播放用 **Media3 ExoPlayer**，输入用**自绘屏幕键盘**——
 整条链路不碰 `android.webkit.WebView`，也不依赖系统输入法。桌面/应用列表显示名：**社团空间**。
 
-- 当前版本：**2.1.0**（`wl-tv-2.1.0.apk`，约 3.1 MB，已签名，`minSdk 19` / `targetSdk 34`，versionCode 4）
+- 当前版本：**2.1.1**（`wl-tv-2.1.1.apk`，约 3.1 MB，已签名，`minSdk 19` / `targetSdk 34`，versionCode 5）
 - 包名 / 签名：`cn.clubspace.tv`，keystore `keystore/wl-tv.jks`（别丢，升级必须同一把 key）
 - 默认服务器：`https://192.168.1.243:9443`（连接 NAS 上的社团空间，证书由内置社团根 CA 信任）
 
@@ -43,6 +43,7 @@
 - **详情**：封面、简介、标签/热度、**多季切换**、选集（每页 100 集，「加载更多」追加）；打开详情 1.2 秒后自动预热最可能播放的一集（`warm=1`）
 - **播放**：服务端转码（H.265 加密源 → H.264/AAC MP4），转码/排队期间显示进度并每 1.2 秒轮询；就绪后 **ExoPlayer** 拉 `/api/drama/stream/...`（带会话 Cookie）
 - **体验**：下一集自动预热（2.5 秒后）；播完自动连播下一集；每 5 秒记录观看进度，重进同一集自动续播；清晰度可选（360p/480p/540p/720p/1080p，默认 480p，记忆上次选择）
+- **播放时隐藏控件**：播放中顶部标题条与底部控制条 3.5 秒后自动隐藏（同时保持系统状态栏/导航栏收起），只留纯视频画面；按遥控器任意方向键/OK/菜单键唤出控件（媒体键操作也会短暂唤出），暂停、转码、缓冲、出错或切清晰度时自动保持显示
 - **遥控器**：方向键选焦点、OK 播放/暂停、返回退出播放回详情；媒体键：播放/暂停、上一集/下一集、快进/快退 ±10 秒
 - 进入短剧时停止听歌房本地播放与轮询（不退出房间）；返回听歌房时自动恢复，若已被心跳 TTL 移出则自动静默重进
 
@@ -97,7 +98,7 @@ set JAVA_HOME=C:\devtools\jdk17\jdk-17.0.2
 set ANDROID_HOME=C:\devtools\android-sdk
 C:\devtools\gradle-8.7\bin\gradle.bat -p tv-android assembleRelease
 :: 产物：tv-android\app\build\outputs\apk\release\app-release.apk（约 3.1 MB）
-:: 发布时复制为 tv-android\wl-tv-2.1.0.apk
+:: 发布时复制为 tv-android\wl-tv-2.1.1.apk
 ```
 
 - 依赖：`androidx.media3:media3-exoplayer:1.2.1`（Gradle 仓库走 `maven.aliyun.com` 镜像优先），`android.useAndroidX=true`；其余只有 Kotlin 标准库
@@ -107,7 +108,7 @@ C:\devtools\gradle-8.7\bin\gradle.bat -p tv-android assembleRelease
 
 ```bash
 adb connect 192.168.1.70:5555        # W50A 已开网络 ADB
-adb install -r tv-android/wl-tv-2.1.0.apk
+adb install -r tv-android/wl-tv-2.1.1.apk
 adb shell am start -n cn.clubspace.tv/.MainActivity
 ```
 

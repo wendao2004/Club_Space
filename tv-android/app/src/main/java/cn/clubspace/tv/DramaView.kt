@@ -123,6 +123,12 @@ class DramaView(
     private var defBtn: TextView? = null
     private var backEpBtn: TextView? = null
     private var playerTitleText: TextView? = null
+    private var playerTopBar: View? = null
+    private var playerBottomBar: View? = null
+    /** 播放控件（顶部标题条 + 底部进度/按钮）是否可见；播放时自动隐藏，任何按键唤出。 */
+    private var controlsVisible = true
+    private var lastFocusedControl: View? = null
+    private val CONTROLS_AUTO_HIDE_MS = 3500L
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -130,6 +136,10 @@ class DramaView(
             updateProgressUi()
             main.postDelayed(this, 500)
         }
+    }
+
+    private val hideControlsRunnable = Runnable {
+        if (!destroyed && screen == Screen.PLAYER && controlsVisible) hidePlayerControls()
     }
 
     private val warmNextRunnable = Runnable {
@@ -292,10 +302,12 @@ class DramaView(
             }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                 seekBy(10_000L)
+                showPlayerControls()
                 return true
             }
             KeyEvent.KEYCODE_MEDIA_REWIND -> {
                 seekBy(-10_000L)
+                showPlayerControls()
                 return true
             }
         }
@@ -303,6 +315,7 @@ class DramaView(
     }
 
     fun onPause() {
+        cancelHideControls()
         if (screen == Screen.PLAYER) {
             val p = player
             playerWasPlaying = p?.playWhenReady == true
@@ -319,6 +332,7 @@ class DramaView(
                 if (playerWasPlaying) player?.playWhenReady = true
             } catch (_: Throwable) {
             }
+            if (player?.playWhenReady == true) scheduleHideControls()
         }
     }
 
@@ -1011,11 +1025,12 @@ class DramaView(
         posText?.text = "00:00"
         durText?.text = " / --:--"
         updatePlayerControls()
+        lastFocusedControl = null
+        showPlayerControls(autoHide = false)
         main.removeCallbacks(tickRunnable)
         main.postDelayed(tickRunnable, 400)
-        main.post {
-            if (!destroyed && screen == Screen.PLAYER) toggleBtn?.requestFocus()
-        }
+        // 进入播放界面再强制收起一次系统栏（状态栏/导航栏）
+        host.hideSystemUi()
     }
 
     private fun ensurePlayerScreen() {
@@ -1044,6 +1059,7 @@ class DramaView(
                 setPadding(Ui.dp(host, 16f), 0, 0, 0)
             },
         )
+        playerTopBar = topBar
         root.addView(topBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.TOP })
 
         // 中部状态：转码进度 / 缓冲 / 错误
@@ -1103,6 +1119,7 @@ class DramaView(
         controls.addView(defBtn)
         controls.addView(backEpBtn)
         bottom.addView(controls, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        playerBottomBar = bottom
         root.addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.BOTTOM })
 
         addView(root, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -1152,6 +1169,11 @@ class DramaView(
         defBtn = null
         backEpBtn = null
         playerTitleText = null
+        playerTopBar = null
+        playerBottomBar = null
+        cancelHideControls()
+        controlsVisible = true
+        lastFocusedControl = null
         streamStarted = false
         playback = null
         playerRetry = 0
@@ -1189,6 +1211,80 @@ class DramaView(
     private fun updatePlayerControls() {
         val p = player ?: return
         toggleBtn?.text = if (p.playWhenReady) "暂停" else "继续播放"
+    }
+
+    // ---------------------------------------------------------------- 播放时隐藏控件/状态栏
+
+    /**
+     * Activity 层按键回调（每个 ACTION_DOWN 先过这里）。
+     *
+     * 播放中控件隐藏时：方向键/OK/菜单键只负责把控件唤出来（本次按键不再传给隐藏中的按钮）；
+     * 控件可见时：任何操作都把自动隐藏倒计时往后顺延。
+     */
+    fun handleKeyDownForOverlay(keyCode: Int): Boolean {
+        if (screen != Screen.PLAYER) return false
+        if (!controlsVisible) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_MENU -> {
+                    showPlayerControls()
+                    return true
+                }
+                else -> return false
+            }
+        }
+        scheduleHideControls()
+        return false
+    }
+
+    private fun showPlayerControls(autoHide: Boolean = true) {
+        if (screen != Screen.PLAYER) return
+        cancelHideControls()
+        controlsVisible = true
+        playerTopBar?.visibility = VISIBLE
+        playerBottomBar?.visibility = VISIBLE
+        main.post {
+            if (destroyed || screen != Screen.PLAYER || !controlsVisible) return@post
+            val cur = host.currentFocus
+            val bar = playerBottomBar
+            if (cur == null || bar == null || !Ui.isFocusInside(cur, bar)) {
+                val target = lastFocusedControl?.takeIf { it.parent != null && it.visibility == VISIBLE } ?: toggleBtn
+                target?.requestFocus()
+            }
+        }
+        if (autoHide) scheduleHideControls()
+    }
+
+    private fun hidePlayerControls() {
+        if (screen != Screen.PLAYER || !controlsVisible) return
+        val p = player ?: return
+        if (!streamStarted || !p.playWhenReady) return
+        // 转码/缓冲/错误提示还在时不收起，用户需要看到状态
+        if (statusText?.visibility == VISIBLE) return
+        val focused = host.currentFocus
+        val bar = playerBottomBar
+        if (focused != null && bar != null && Ui.isFocusInside(focused, bar)) {
+            lastFocusedControl = focused
+            focused.clearFocus()
+        }
+        controlsVisible = false
+        playerTopBar?.visibility = INVISIBLE
+        playerBottomBar?.visibility = INVISIBLE
+    }
+
+    /** 播放中给控件排一个自动隐藏倒计时；暂停/转码/未起播时不排。 */
+    private fun scheduleHideControls() {
+        main.removeCallbacks(hideControlsRunnable)
+        if (screen != Screen.PLAYER || !controlsVisible) return
+        val p = player ?: return
+        if (!streamStarted || !p.playWhenReady) return
+        main.postDelayed(hideControlsRunnable, CONTROLS_AUTO_HIDE_MS)
+    }
+
+    private fun cancelHideControls() {
+        main.removeCallbacks(hideControlsRunnable)
     }
 
     private fun updateProgressUi() {
@@ -1332,21 +1428,28 @@ class DramaView(
                     playerRetry = 0
                     hideStatus()
                     updatePlayerControls()
+                    scheduleHideControls()
                 }
                 Player.STATE_BUFFERING -> {
-                    if (streamStarted) showStatus("缓冲中…", Ui.WARN)
+                    if (streamStarted) {
+                        showStatus("缓冲中…", Ui.WARN)
+                        showPlayerControls(autoHide = false)
+                    }
                 }
                 Player.STATE_ENDED -> onEpisodeEnded()
             }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!destroyed) updatePlayerControls()
+            if (destroyed || screen != Screen.PLAYER) return
+            updatePlayerControls()
+            if (isPlaying) scheduleHideControls() else showPlayerControls(autoHide = false)
         }
 
         override fun onPlayerError(error: PlaybackException) {
             Log.w(MainActivity.TAG, "drama player error ${error.errorCodeName}: ${error.message}", error)
             if (destroyed || screen != Screen.PLAYER) return
+            showPlayerControls(autoHide = false)
             if (playerRetry < 1) {
                 playerRetry++
                 showStatus("画面加载失败，正在重试…", Ui.WARN)
@@ -1375,6 +1478,8 @@ class DramaView(
         } catch (_: Throwable) {
         }
         updatePlayerControls()
+        // 暂停时把控件留在屏幕上；继续播时让它们过几秒再自动收起
+        if (p.playWhenReady) showPlayerControls() else showPlayerControls(autoHide = false)
     }
 
     private fun seekBy(deltaMs: Long) {
@@ -1436,6 +1541,7 @@ class DramaView(
         resumeMs = pos
         releasePlayer()
         ensurePlayer()
+        showPlayerControls(autoHide = false)
         showStatus("正在切换清晰度 $definition…", Ui.WARN)
         val seq = pollSeq
         if (currentEp != null) askPlayback(seq)

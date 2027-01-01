@@ -282,7 +282,7 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- 生命周期
 
     @Suppress("DEPRECATION")
-    private fun hideSystemUi() {
+    fun hideSystemUi() {
         try {
             window.decorView.systemUiVisibility = (
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -332,6 +332,8 @@ class MainActivity : Activity() {
             val dv = dramaView
             if (dv != null) {
                 if (dv.handleMediaKey(event.keyCode)) return true
+                // 播放控件隐藏时：方向/OK/菜单键先唤出控件，不传给被隐藏的按钮
+                if (dv.handleKeyDownForOverlay(event.keyCode)) return true
                 return super.dispatchKeyEvent(event)
             }
             val c = controller
