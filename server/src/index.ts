@@ -132,6 +132,8 @@ import { registerTypeWordsRoutes } from './routes/typewords.ts'
 import { registerWhiteboardRoutes } from './routes/whiteboard.ts'
 import { registerRecipeRoutes } from './routes/recipe.ts'
 import { registerPortedAppStorage } from './routes/ported-apps.ts'
+import { registerScreenCastRoutes } from './screen-cast.ts'
+import { registerTvCrashRoute } from './routes/tv-crash.ts'
 import { pushDrawRoom, pushDrawStroke, registerDrawRoutes } from './routes/draw.ts'
 import {
   bidLandlord,
@@ -4045,6 +4047,11 @@ registerWhiteboardRoutes(app)
 registerRecipeRoutes(app)
 // 移植应用（数据表/文档/笔记/…）的存储：页面是独立静态产物，这里只提供文件接口。
 registerPortedAppStorage(app)
+// 局域网投屏：屏幕帧中继（WebSocket + MJPEG）。注意必须在 bridgeGame 之前注册 ——
+// 它负责安装 websocket 插件（maxPayload 2MB，游戏只有 4KB）。
+await registerScreenCastRoutes(app)
+// TV 客户端崩溃上报（不登录可写，仅落 DATA_DIR/tv-crash.log，排查用）
+registerTvCrashRoute(app)
 
 // ---------------------------------------------------------------- 待办
 

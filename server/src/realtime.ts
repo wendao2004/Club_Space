@@ -138,6 +138,14 @@ export type RealtimeEvent =
    * 客户端重拉列表 —— 菜谱是多字段结构（配料数组 + 步骤数组 + 营养表），
    * 推整条就得处理"别人改到一半的内容要不要覆盖我"这种合并问题。
    */
+  /**
+   * 投屏列表有变化（有人开始投屏 / 结束投屏 / 改了标题或允许控制）。
+   *
+   * 与 board / poll 同理：没有任何隐藏信息，broadcast + 客户端重拉
+   * `/api/screen/casts`。真正的大块画面数据不走 SSE，走 screen-cast.ts
+   * 里的 WebSocket / MJPEG 中继。
+   */
+  | { type: 'screen-cast'; data: unknown }
   | { type: 'recipe'; data: unknown }
 
 interface Connection {

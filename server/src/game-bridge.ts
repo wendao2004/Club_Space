@@ -56,9 +56,14 @@ export async function bridgeGame(app: FastifyInstance): Promise<void> {
   }
 
   // 游戏路由用 { websocket: true }，没有这个插件 Fastify 会直接抛
-  // "websocket handler not supported"。maxPayload 与游戏侧的单帧上限对齐
-  // （game.ts 的 MAX_MESSAGE_BYTES = 4096），别让一个大包把堆打满。
-  await app.register(fastifyWebsocket, { options: { maxPayload: 4096 } })
+  // "websocket handler not supported"。插件只能装一次（重复 decorate 会抛
+  // FST_ERR_DEC_ALREADY_PRESENT），投屏模块（screen-cast.ts）可能已经装过它。
+  // 没装过时 maxPayload 与游戏侧的单帧上限对齐（game.ts 的
+  // MAX_MESSAGE_BYTES = 4096），别让一个大包把堆打满；投屏侧自己会在收到
+  // 消息后检查帧大小（game.ts 也自带 byteLength > 4096 的检查）。
+  if (!app.hasDecorator('websocketServer')) {
+    await app.register(fastifyWebsocket, { options: { maxPayload: 4096 } })
+  }
 
   // 游戏页面必须带尾斜杠访问：index.html 里的资源是 './assets/...'，
   // 少了斜杠浏览器会把它们算到上一级（/assets/...），整页白屏。

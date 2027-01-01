@@ -19,6 +19,7 @@ export const DYN_ICON: Record<string, string> = {
   survey: '投票箱',
   music: '音乐',
   drama: '视频',
+  screencast: '分屏',
   typing: '键盘',
   whiteboard: '白板',
   'whiteboard-ported': '白板',

@@ -244,6 +244,21 @@ export const APPS: AppDef[] = [
     component: () => import('@/apps/DramaApp.vue'),
   },
   {
+    // 局域网投屏：发送端用浏览器 getDisplayMedia 抓屏，经服务端中继（WebSocket / MJPEG）
+    // 广播给局域网内的浏览器、PC 客户端与 Android TV 客户端。见 server/src/screen-cast.ts。
+    id: 'screencast',
+    name: '投屏',
+    icon: 'video',
+    description: '把电脑屏幕投到局域网：其他设备在浏览器或客户端里实时观看',
+    tint: '#4b5fd6',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 1120, h: 700 },
+    minSize: { w: 560, h: 420 },
+    component: () => import('@/apps/ScreenCastApp.vue'),
+  },
+  {
     // TypeWords：移植自 zyronon/TypeWords（GPL-3.0）的英语单词/文章练习应用。
     // 独立静态 SPA（server/src/config.ts 的 STATIC_APPS，带 /typewords/* 回退）。
     id: 'typing',

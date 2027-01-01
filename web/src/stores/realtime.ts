@@ -39,6 +39,7 @@ const KNOWN_EVENTS = [
   'music-playlists',
   'whiteboard',
   'recipe',
+  'screen-cast',
 ] as const
 
 export type RealtimeEventName = (typeof KNOWN_EVENTS)[number]

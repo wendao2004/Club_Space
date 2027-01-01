@@ -2678,3 +2678,35 @@ export function fetchDramaPlayback(
   const qs = params.toString() ? `?${params.toString()}` : ''
   return request<DramaPlayback>(`/api/drama/episodes/${encodeURIComponent(episodeId)}/playback${qs}`)
 }
+
+// ---------------------------------------------------------------- 局域网投屏
+
+/** 一路正在进行的投屏（列表摘要，不含画面数据）。 */
+export interface ScreenCastSummary {
+  id: string
+  title: string
+  ownerId: string
+  ownerName: string
+  width: number
+  height: number
+  fps: number
+  /** WebSocket 与 MJPEG 观看人数合计。 */
+  viewers: number
+  hasFrame: boolean
+  /** 是否收到过音频（PCM 16bit 随画面一起转发）。 */
+  hasAudio: boolean
+  /** 视频编码：jpeg（兼容回落）或 h264（WebCodecs / MediaCodec 硬解）。 */
+  videoCodec: 'jpeg' | 'h264'
+  /** 是否允许观看端发送鼠标/键盘事件（后续「反向控制」用，默认关闭）。 */
+  allowControl: boolean
+  startedAt: number
+  frameSeq: number
+}
+
+export function fetchScreenCasts(): Promise<{ casts: ScreenCastSummary[] }> {
+  return request<{ casts: ScreenCastSummary[] }>('/api/screen/casts')
+}
+
+export function stopScreenCast(id: string): Promise<void> {
+  return request<void>(`/api/screen/casts/${encodeURIComponent(id)}/stop`, { method: 'POST' })
+}

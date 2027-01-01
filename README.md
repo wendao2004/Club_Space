@@ -157,7 +157,7 @@
 - 播放器界面按主流音乐盒重做：左侧导航 + 歌单列表、正在播放英雄卡、常驻底部播放条（播放/暂停、
   切歌、可拖动进度条、全局音量），在线曲库/队列/歌单详情各自成页
 - 在线曲库连不上时**降级成一句人话**（已排进队列的那首靠磁盘缓存继续放），文件区听歌完全不受影响
-- **电视端**：网页版提供独立大屏入口 `/tv/`（遥控器方向键焦点导航、在线搜索、队列）；另提供**原生 Android TV 客户端**（`tv-android/`，不依赖 WebView，含听歌房 + 短剧，详见 `tv-android/README.md`）
+- **电视端**：网页版提供独立大屏入口 `/tv/`（遥控器方向键焦点导航、在线搜索、队列）；另提供**原生 Android TV 客户端**（`tv-android/`，不依赖 WebView，含听歌房 + 短剧 + 投屏观看，详见 `tv-android/README.md`）
 
 **短剧**
 - 红果短剧：**推荐流 / 搜索 / 剧详情与选集 / 播放**。从 Windows 桌面版「短剧播放器」（`guo-v1.2.36-windows-amd64`，Wails 应用）
@@ -185,6 +185,47 @@
 - 可调环境变量：`WL_FFMPEG_PATH`、`WL_DRAMA_CACHE_BYTES`、`WL_DRAMA_TRANSCODE_CONCURRENCY`、`WL_DRAMA_DEVICE_FILE`、
   `WL_DRAMA_X264_PRESET`（默认 `veryfast`）、`WL_DRAMA_X264_CRF`（默认 `26`）、`WL_DRAMA_THREADS`（默认 `2`）；
   容器 CPU 配额见 `deploy/.env.example` 的 `WL_APP_CPUS` 说明
+
+**局域网投屏（画面 + 声音）**
+- 桌面「投屏」应用：左侧选画质（1080p / 720p / 480p）与帧率（10/15/24/30/60 fps，默认 **720p@30**）后「开始投屏」，
+  用浏览器 `getDisplayMedia` 捕获屏幕（同时请求音频，整屏共享时勾选「共享系统音频」/ 标签页共享时选「共享标签页音频」）；
+  **低延迟高帧率链路（首选 H.264 / WebCodecs）**：Chromium 用 `MediaStreamTrackProcessor` 直取 `VideoFrame` →
+  `VideoEncoder`（尝试 `avc1.640028/4d0028/42E01F`，`avc.format='annexb'`、`latencyMode:'realtime'`、无 B 帧、2 秒一个关键帧；
+  720p@30 约 3.5Mbps、1080p@30 约 6Mbps、码率随帧率缩放）→ 二进制包 `0x02 + 14 字节头(关键帧标志/PTS/宽高/长度) + Annex-B`；
+  编码队列 >2 帧或发送缓冲 >256KB 直接丢当前帧保低延迟（对齐 voxl/LanCast「只显示最新帧」的思路）；界面显示编码方式；
+  不支持 WebCodecs 的环境自动回落 JPEG（`OffscreenCanvas.convertToBlob` 或 `<video>`+canvas）与旧 MJPEG 路径；发送端也可手动选「兼容 · JPEG / MJPEG」（旧电视 H.264 硬解异常时的后路）
+- **H.264 观看端**：浏览器 / PC 客户端用 `VideoDecoder`（不传 description → Annex-B、`optimizeForLatency:true`）解码出 `VideoFrame`
+  直接画到 canvas；解码队列积压 >6 帧就重置并从下一个关键帧重同步；**服务端为 H.264 缓存最近一个 GOP（≤8MB）**，
+  新观众加入立刻补发整段 GOP 不用等关键帧；慢客户端不是丢单帧（会花屏），而是跳过直到下一个关键帧恢复；
+  Android TV 走 `/api/screen/casts/:id/h264` 长流 → `MediaCodec` 硬解直出 `SurfaceView`（低延迟标志、SPS/PPS 填 csd-0/1、PTS 递增）
+- 帧率、码率（Mbps）、已发送、丢帧数、声音、编码方式实时显示；右侧列表 SSE `screen-cast` 即时刷新 + 5 秒轮询兜底
+- **声音**：未压缩 **16bit PCM 48kHz**（立体声 1.5Mbps，与 scrcpy `--audio-codec=raw` 同思路）——局域网带宽不是瓶颈，
+  换来零编码延迟、浏览器与老 Android TV 都能直接播，不必赌老系统有 Opus 解码器；扩展端用 `AudioWorklet` 每 20ms 采一块
+  （回落 `ScriptProcessor`），与画面走同一条 WebSocket（二进制首字节 `0x01` 为音频包，`0xFF` 是 JPEG，天然分流）；
+  观看端用 WebAudio 排程缓存约 80ms、积压超 400ms 直接跳帧保低延迟，顶栏可一键静音
+- **服务端只做转发，不解码不转码**（`server/src/screen-cast.ts`）：单帧上限 2MB、只收 JPEG；音频包校验头
+  （采样率 8k-48kHz、1/2 声道、长度一致）并限速；同时投屏上限 4 路、每路观众上限 24 人；
+  慢客户端按背压丢帧（阈值 256KB ≈ 1-2 帧，宁可掉帧不积压延迟）；服务端最小帧间隔 8ms（≈120fps 上限，30/60fps 投屏不会撞到）；
+  投屏只存在于内存，不落盘
+- **观看端**：浏览器 / PC 客户端走 WebSocket（二进制 JPEG 帧 + 音频包，新观众立刻收到缓存的最新一帧，解码跟不上只保留最新帧）；
+  Android TV 原生客户端走同一路投屏的 **MJPEG 长流**（`/api/screen/casts/:id/stream`，`multipart/x-mixed-replace`）
+  与**音频长流**（`/api/screen/casts/:id/audio`，同格式连续音频包，`AudioTrack` 直接播放，约 120ms 缓冲）；
+  另有 `/frame` 最新一帧快照
+- **TV 崩溃可排查**：TV 端未捕获异常自动 `POST /api/tv/crash`（服务端落 `DATA_DIR/tv-crash.log`）并在下次启动弹窗显示堆栈，不接 adb 也能定位
+- **权限**：所有入口均需登录（WebSocket 未登录以 4401 关闭，跨站 Origin 以 4403 拒绝）；
+  发起人可结束自己的投屏，管理员可结束任意投屏并通知发起端与所有观众；同一用户同一时刻只能开一路
+- **为「后续做控制」预留的通道**：发送端发 `{type:'control', enabled:true}` 后，观看端的
+  `{type:'control', event}`（pointer / button / wheel / key，坐标归一化 0..1）经服务端白名单校验
+  与字段裁剪后转发到发送端；默认关闭，当前界面只做投屏，未暴露控制入口
+- **注意**：浏览器捕获屏幕/系统音频要求安全上下文（HTTPS + 已信任社团根证书，或 `localhost`）；
+  Chrome/Edge 在 Windows 上共享**整屏**时需在弹窗里勾选「共享系统音频」，共享**标签页**时选「共享标签页音频」；
+  若在 PC 客户端（WebView2）内捕获被拒绝，请改用 Chrome / Edge 打开站点投屏；观看不受此限制
+
+> 开源方案对照（调研结论）：voxl / LanCast 是「H.264（x264 zerolatency、无 B 帧）+ WebSocket 单连接直推 + 浏览器 WebCodecs `VideoDecoder`（annexb、`optimizeForLatency`）」，
+> 实测局域网端到端 10-20ms、1080p60；scrcpy 用 MediaCodec 编码 + 无视频缓冲 + raw PCM 音频，官方标称 35-70ms/30-120fps；WebRTC（Deskreen/Screego/Jitsi）
+> 延迟低但需 SFU/信令；ws-scrcpy 的 WebCodecs 播放器与 MSE 播放器是两种浏览器接收方案（WebCodecs 性能最好）。
+> 本项目现在采用 **WebCodecs H.264 + WebSocket 中继 + PCM16 音频**（TV 端 MediaCodec 硬解 / AudioTrack 播放），与 voxl/LanCast 同路线但无需服务端转码；
+> JPEG/MJPEG 仅作为不支持 WebCodecs 的兼容回落。WebRTC 仍未采用（NAS 无 SFU、TV 无 WebView/WebRTC）。
 
 **管理与安全**
 - 邀请制注册、角色（创建者/管理员/成员）
@@ -262,6 +303,7 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `drama-test` | 114 | 在线短剧：封面 slug 白名单/清晰度挑选/Range 解析/缓存淘汰/片源地址白名单/并行分片下载（逐字节一致 + 忽略 Range 的整包回退）/风控冷却；转码 progress 字段取值与 ready=100；warm 预热参数；接口 401/400/409/404 与列表 degraded 形状；有网且服务端有 ffmpeg 时真跑 搜索→详情→并行下载→转码轮询→206 拉流（`ftyp` 校验）→416，没 ffmpeg 时验证 `FFMPEG_MISSING` 诚实降级 |
 | `typing-test` | 5669 | 打字练习：词库逐词校验（1280 词：无重复/纯字母/有释义/音标）、个人进度 upsert、错题本累加与清理、数据隔离 |
 | `whiteboard-test` | 21 | 白板：全员可读/作者可写、场景 JSON 形状校验（缺 elements/非 JSON/超 2MB 都拒） |
+| `screen-cast-test` | 106 | 局域网投屏：未登录 401/4401、跨站 Origin 4403、投屏列表与 SSE 事件、WebSocket 观众收帧与新观众拿缓存帧、非法帧丢弃不错位、`/frame` 快照、MJPEG 长流分帧与人数增减、控制通道默认关闭/开启后校验裁剪（坐标 0..1、白名单字段）、**音频包 WS 中继与 `/audio` HTTP 长流（头校验/非法包丢弃/多包衔接/`hasAudio` 列表与 meta）**、**H.264 包校验/WS 中继/GOP 缓存补发/新观众按序拿 GOP/`/h264` TV 长流/MJPEG 在 H.264 模式返回 409**、普通成员停他人投屏 403/管理员可停并通知双方、一人一路 4409、超过 2MB 的帧断开 1009 |
 | `records-test` | 40 | 数据表存储层：未登录一律 401、路径穿越（编码 `../`/反斜杠/绝对路径/空字节）、两个用户互不可见、目录幂等删除 |
 | `documents-test` | 46 | 文档存储层：目录不存在与空目录要能区分、撞名自动换名而不覆盖旧稿、改名不覆盖、子目录列出、产物不引用外网 |
 | `ported-apps-test` | 198 | 十四个移植应用冒烟 + **`@node` 直通**：页面可取/无外网依赖/存储往返/`data-app` 与路径一致；文件区里的真实文件能被应用读、原地改写（文件管理器里立刻是新内容）、别人读写 403、路径穿越 400、应用内删除会级联到文件区；kv 的**冒号键**（`contact:<uuid>`）写读、全量列表、null 残留不出现、删除幂等、非法键 400；十二个用汉化层的应用各挂了自己的字典文件且已构建进产物 |
@@ -409,6 +451,12 @@ docker compose up -d --build
     以及服务端有带 libx264/aac 的完整版 ffmpeg（应用镜像已 `apk add ffmpeg`）。转码是 CPU 密集操作
     （限 2 线程、同一时刻 1 个任务），几个人同时点不同集会排队等几秒。和在线曲库一样，定位是"能连上就多一个来源"；
     内容版权归原权利人，仅限内网自用，对外提供服务前必须重新评估。
+
+13. **投屏的画质/延迟取决于发送端电脑与局域网** —— 首选 H.264（WebCodecs 编/解码）约 2-6 Mbps@720p30/1080p30 + 1.5 Mbps 立体声 PCM；
+    编码能力看发送端机器/浏览器（Chrome/Edge 桌面版支持 WebCodecs H.264；不支持时回落 JPEG，带宽与延迟都更差）。
+    浏览器捕获屏幕/系统音频需要 HTTPS 安全上下文与用户手动选择共享源并在弹窗里勾选共享音频；
+    WebView2（PC 客户端）内 `getDisplayMedia` 受运行时策略影响，被拒绝时请用 Chrome / Edge 打开站点投屏。
+    反向控制目前只有服务端协议通道，界面未开放。
 
 ---
 

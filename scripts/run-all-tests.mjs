@@ -246,6 +246,8 @@ const ONLINE_TESTS = [
   { name: 'typing-test', label: '打字练习（个人进度/错题本/数据隔离）' },
   { name: 'typewords-test', label: 'TypeWords（静态 SPA / CSP / 词库 / 账号同步隔离）' },
   { name: 'whiteboard-test', label: '白板（全员可读/作者可写/场景校验）' },
+  // 局域网投屏：鉴权/帧转发/MJPEG/控制通道预留/结束权限/帧大小上限。
+  { name: 'screen-cast-test', label: '局域网投屏（帧中继 / MJPEG / 控制预留 / 权限）' },
   // 灶边：成员共建的菜谱本。三条命脉 —— 只能改自己的（管理员兜底）、
   // 收藏跟账号走（换台电脑还在）、缺营养必须是 null 而不是 0。
   { name: 'recipe-test', label: '灶边菜谱（共建权限/收藏跟账号/缺数据不补零）' },
