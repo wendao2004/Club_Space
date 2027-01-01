@@ -53,6 +53,15 @@ node scripts/publish-update.mjs --out D:/wl-deploy-scripts/update-out --notes "�
 
 更新窗口的校验链路：清单来自 NAS HTTPS → 安装包下载后由客户端内置公钥校验 minisign 签名 → 校验失败拒绝安装；安装通过 NSIS `/UPDATE /R` 静默执行并重启。
 
+## 发布 GitHub Release（供手动下载）
+
+热更新走 NAS 的 `/api/client/update`，与 GitHub Release 互不影响；GitHub Release 用于公开归档与手动下载。
+
+- 标签建议：`client-v<version>`（例如 `client-v0.1.4`），标题：`社团空间 PC 客户端 v0.1.4`
+- 附件：`社团空间_0.1.4_x64-setup.exe`（仓库里 `client/release/` 保留同一份，另附 `.exe.sig` 更新签名）
+- 校验：`sha256sum client/release/社团空间_0.1.4_x64-setup.exe`
+- 安装包为当前用户安装（无需管理员权限），目标机器需 WebView2 Runtime（Win11 自带，Win10 首次运行按提示安装）
+
 ## 手机端（Tauri 2 移动目标）
 
 同一套 `src-tauri` 与 `launcher` 启动页可直接用于 Tauri 2 Android/iOS：
