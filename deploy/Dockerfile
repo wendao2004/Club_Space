@@ -81,6 +81,12 @@ ARG NODE_IMAGE=node:24-alpine
 FROM ${NODE_IMAGE}
 WORKDIR /app
 
+# 短剧应用的转码依赖：带 libx264/aac 的完整版 ffmpeg（alpine 仓库的包即可）。
+# 只做 60~90 秒短剧分集的**按需解密 + 转码**（480p 一集约 3-10 秒，限 2 线程），
+# 不搬 heavy-tools 那套按需容器 —— 它是每次点开一集都要用的小任务，随叫随到。
+# 不装也能启动：短剧应用会明确报"服务端没有可用的 ffmpeg"，其它功能不受影响。
+RUN apk add --no-cache ffmpeg
+
 # 只装服务端运行时依赖，不带开发依赖
 COPY .npmrc ./
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./

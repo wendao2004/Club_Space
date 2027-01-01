@@ -123,6 +123,8 @@ import { registerPollRoutes } from './routes/poll.ts'
 import { musicPurgeDeleted, registerMusicRoutes } from './routes/music.ts'
 import { cleanupStaleOnlineCache } from './music-online.ts'
 import { registerMusicOnlineRoutes } from './routes/music-online.ts'
+import { cleanupDramaCache } from './drama-online.ts'
+import { registerDramaRoutes } from './routes/drama.ts'
 import { registerClientUpdateRoutes } from './routes/client-update.ts'
 import { isRoomTrack } from './music.ts'
 import { registerTypingRoutes } from './routes/typing.ts'
@@ -4033,6 +4035,8 @@ registerPollRoutes(app)
 registerMusicRoutes(app)
 // 在线曲库（哔哩哔哩搜索 + 服务端代理拉流）：与听歌房文件区并列，但绝不进队列/不广播。
 registerMusicOnlineRoutes(app)
+// 在线短剧（红果，经 openhongguo 匿名访问 + 服务端转码代理）：与在线曲库并列，同源出流。
+registerDramaRoutes(app)
 // 桌面客户端热更新源（静态清单 + 安装包，无登录依赖，靠 minisign 签名校验）
 registerClientUpdateRoutes(app)
 registerTypingRoutes(app)
@@ -4086,6 +4090,18 @@ app.get('/api/todos', async (req) => {
 
 if (existsSync(WEB_DIST)) {
   await app.register(fastifyStatic, { root: WEB_DIST, prefix: '/' })
+
+  // TV 端独立入口（多页构建产物 dist/tv/index.html）：电视 WebView 壳直接加载
+  // /tv/，不经过桌面外壳。必须注册在 SPA 回退之前，否则 /tv/ 会落到桌面 index.html。
+  app.get('/tv', async (_req, reply) => reply.redirect('/tv/'))
+  app.get('/tv/', async (_req, reply) => {
+    const tvIndex = `${WEB_DIST}/tv/index.html`
+    if (!existsSync(tvIndex)) {
+      return reply.code(404).type('text/plain; charset=utf-8').send('TV 页面尚未构建（pnpm -F @wl/web build）')
+    }
+    return reply.type('text/html; charset=utf-8').send(readFileSync(tvIndex))
+  })
+
   // SPA 回退：非 /api 的未命中路径一律交给前端路由
   app.setNotFoundHandler((req, reply) => {
     if (req.url.startsWith('/api/')) {
@@ -4296,6 +4312,9 @@ void cleanupStaleUploads().catch((err) => {
 })
 void cleanupStaleOnlineCache().catch((err) => {
   app.log.error({ err }, '启动时回收在线曲库缓存临时文件失败')
+})
+void cleanupDramaCache().catch((err) => {
+  app.log.error({ err }, '启动时回收短剧缓存临时文件失败')
 })
 setInterval(
   () => {

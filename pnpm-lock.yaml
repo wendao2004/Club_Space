@@ -324,6 +324,9 @@ importers:
       fastify:
         specifier: ^5.12.7
         version: 5.12.7
+      openhongguo:
+        specifier: ^0.4.2
+        version: 0.4.2
       pdf-lib:
         specifier: ^1.17.1
         version: 1.17.1
@@ -3442,6 +3445,10 @@ packages:
   opencollective-postinstall@2.0.3:
     resolution: {integrity: sha512-8AV/sCtuzUeTo8gQK5qDZzARrulB3egtLzFgteqB2tcT4Mw7B8Kt7JcDHmltjz6FOAHsvTevk70gZEbhM4ZS9Q==}
     hasBin: true
+
+  openhongguo@0.4.2:
+    resolution: {integrity: sha512-EajwMng0WxpBNB3CRbkFJi7noIV3hBpnFyCEL8CjnifPn4P+QL514CMwhQDo6XtX097buXR8Tyq7CWE3CBR0KQ==}
+    engines: {node: '>=20'}
 
   opentype.js@2.0.0:
     resolution: {integrity: sha512-kCyjv6xdDY1W/jLWZ/L3QhhTlKUqDZMQ5+Jdlw12b3dXkKNpYBqqlMMj0YDQPShWFTMwgZI1hG14kN3XUDSg/A==}
@@ -7648,6 +7655,8 @@ snapshots:
   open-color@1.9.1: {}
 
   opencollective-postinstall@2.0.3: {}
+
+  openhongguo@0.4.2: {}
 
   opentype.js@2.0.0: {}
 

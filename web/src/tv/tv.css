@@ -1,0 +1,112 @@
+/*
+ * TV 端全局样式：只作用于 /tv/ 这个独立入口（index.html 不加载它）。
+ *
+ * 尺寸单位全部用 rem，根字号按视口高度缩放：1080p 下 1rem = 16px，
+ * 720p / 4K 自动等比缩放，不需要为每种电视分辨率单独调。
+ */
+html {
+  font-size: calc(100vh / 67.5);
+  height: 100%;
+  background: #070b14;
+}
+
+body.tv-body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #070b14;
+  color: #eef3fb;
+  font-family:
+    'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei', 'PingFang SC',
+    'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+.tv-body #app {
+  height: 100%;
+}
+
+.tv-body * {
+  box-sizing: border-box;
+}
+
+.tv-body button {
+  font-family: inherit;
+  cursor: default;
+}
+
+/* 遥控器焦点环：必须一眼能看见 —— 电视离人 2-3 米 */
+[data-tv-focusable]:focus {
+  outline: 0.22rem solid #ffd23f;
+  outline-offset: 0.18rem;
+  box-shadow:
+    0 0 0 0.5rem rgba(255, 210, 63, 0.22),
+    0 0 1.8rem rgba(255, 210, 63, 0.35);
+}
+
+.tv-body input:focus {
+  outline: 0.22rem solid #ffd23f;
+  outline-offset: 0.18rem;
+}
+
+/* 滚动条在电视上没意义，藏掉（滚动仍可用） */
+.tv-body ::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.tv-boot {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  font-size: 1.5rem;
+  color: #b9c7dd;
+}
+
+.tv-boot__logo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+  width: 3rem;
+  height: 3rem;
+}
+
+.tv-boot__logo span {
+  border-radius: 0.3rem;
+  background: #4f9cff;
+  animation: tv-boot-pulse 1.4s ease-in-out infinite;
+}
+
+.tv-boot__logo span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.tv-boot__logo span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.tv-boot__logo span:nth-child(4) {
+  animation-delay: 0.6s;
+}
+
+@keyframes tv-boot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.tv-boot__err {
+  max-width: 70%;
+  text-align: center;
+  color: #ff8a8a;
+  font-size: 1.2rem;
+}

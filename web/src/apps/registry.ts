@@ -229,6 +229,21 @@ export const APPS: AppDef[] = [
     component: () => import('@/apps/MusicRoomApp.vue'),
   },
   {
+    // 短剧：红果短剧内容经服务端 SDK 代理 + ffmpeg 解密转码后同源出流。
+    // 对应 server/src/drama-online.ts 与 routes/drama.ts。
+    id: 'drama',
+    name: '短剧',
+    icon: 'video',
+    description: '红果短剧：推荐、搜索、选集播放，服务端转码，任何浏览器都能看',
+    tint: '#b23a48',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 980, h: 700 },
+    minSize: { w: 420, h: 420 },
+    component: () => import('@/apps/DramaApp.vue'),
+  },
+  {
     // TypeWords：移植自 zyronon/TypeWords（GPL-3.0）的英语单词/文章练习应用。
     // 独立静态 SPA（server/src/config.ts 的 STATIC_APPS，带 /typewords/* 回退）。
     id: 'typing',

@@ -217,4 +217,20 @@ export const RATE_RULES = {
    * Range 请求，给音频流套滑动窗口等于把正在听的歌掐断（见 routes/music.ts 的同款注释）。
    */
   musicOnlineSearch: { windowMs: 60_000, max: 20 },
+  /**
+   * 在线短剧的列表类接口（推荐 / 搜索 / 详情）：每次未命中内存缓存都要打上游。
+   *
+   * 和在线曲库同一条理由与同一个数量级：20 次/分钟足够人翻页、搜几次，又能
+   * 挡住失控循环把本机出网带宽和上游风控打穿。按账号计（键里不含 IP）。
+   *
+   * 播放状态轮询**不**走这条，它用 dramaPlayback；出流和封面不叠限流。
+   */
+  dramaSearch: { windowMs: 60_000, max: 20 },
+  /**
+   * 短剧播放状态轮询：前端转码期间每隔 1~2 秒问一次，给到 60 次/分钟
+   * （每秒一次）是刻意的宽 —— 卡太紧会让"转好了没有"始终问不到答案。
+   * 真正保护上游的是 resolvePlayback 的 3 分钟内存缓存与磁盘转码缓存：
+   * 同集重复轮询不会再打上游。
+   */
+  dramaPlayback: { windowMs: 60_000, max: 60 },
 } as const satisfies Record<string, RateLimitRule>

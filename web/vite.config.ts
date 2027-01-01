@@ -32,6 +32,14 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    // 多页入口：桌面/移动壳（index.html）+ TV 听歌房（tv/index.html）。
+    // TV 端单独一个入口，不把桌面外壳打进电视的包，也方便壳子只加载 /tv/。
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        tv: fileURLToPath(new URL('./tv/index.html', import.meta.url)),
+      },
+    },
     // 桌面外壳不做首屏代码分割之外的优化：它是"一次加载、长期驻留"的应用，
     // 把每个应用都拆成独立 chunk 反而会让打开窗口时有等待感。
     chunkSizeWarningLimit: 1200,

@@ -240,6 +240,9 @@ const ONLINE_TESTS = [
     // 路径必须与 music-online-test.mjs 里的默认值一致 —— runTest 不转发 serverEnv。
     serverEnv: { WL_MUSIC_ONLINE_TRACE: join(ROOT, '.test-music-online-trace.log') },
   },
+  // 在线短剧：列表接口的 degraded 形状与参数边界常驻断言；真实上游 + ffmpeg
+  // 转码那一段在没网/没 ffmpeg 的环境里自己 skip（服务端会诚实回 FFMPEG_MISSING）。
+  { name: 'drama-test', label: '在线短剧（封面/清晰度/转码缓存/Range/接口边界）' },
   { name: 'typing-test', label: '打字练习（个人进度/错题本/数据隔离）' },
   { name: 'typewords-test', label: 'TypeWords（静态 SPA / CSP / 词库 / 账号同步隔离）' },
   { name: 'whiteboard-test', label: '白板（全员可读/作者可写/场景校验）' },

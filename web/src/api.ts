@@ -2577,3 +2577,104 @@ export function fileKind(entry: FileEntry): {
   if (mime.startsWith('text/')) return { label: '文本', icon: 'text' }
   return { label: '文件', icon: 'file' }
 }
+
+// ---------------------------------------------------------------- 在线短剧
+
+/** 短剧卡片（推荐流 / 搜索结果共用）。 */
+export interface DramaCard {
+  id: string
+  title: string
+  description: string
+  episodeCount: number
+  /** 走本服务代理的封面地址；搜索接口不给封面时为 null。 */
+  coverUrl: string | null
+}
+
+/** 推荐流 / 搜索结果页。上游不可用时仍然 200，degraded 为 true 且 message 是给用户看的话。 */
+export interface DramaList {
+  provider: string
+  items: DramaCard[]
+  cursor: string | null
+  hasMore: boolean
+  degraded: boolean
+  message: string | null
+}
+
+export interface DramaEpisode {
+  id: string
+  number: number
+  title: string
+  playable: boolean
+}
+
+export interface DramaSeason {
+  id: string
+  title: string
+  index: number
+  episodeCount: number
+  coverUrl: string | null
+  current: boolean
+}
+
+export interface DramaDetailPayload {
+  provider: string
+  degraded: boolean
+  message: string | null
+  drama: {
+    id: string
+    title: string
+    description: string
+    episodeCount: number
+    coverUrl: string | null
+    tags: string[]
+    heat: number
+    rightText: string
+    /** 多季短剧的全部季（升序）；单季剧为空数组。 */
+    seasons: DramaSeason[]
+    episodes: DramaEpisode[]
+  } | null
+}
+
+/** 单集播放状态：ready 才能把 streamUrl 交给 <video>，其余继续轮询。 */
+export interface DramaPlayback {
+  provider: string
+  episodeId: string
+  definition: string
+  definitions: string[]
+  state: 'ready' | 'queued' | 'transcoding' | 'failed'
+  durationSeconds: number
+  /** 转码进度 0-100（ready=100，排队中 0）。 */
+  progress: number
+  streamUrl: string
+  error: string | null
+  errorCode: string | null
+  degraded: boolean
+  message: string | null
+}
+
+export function fetchDramaDiscover(cursor?: string): Promise<DramaList> {
+  const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
+  return request<DramaList>(`/api/drama/discover${qs}`)
+}
+
+export function searchDramas(keyword: string, cursor?: string): Promise<DramaList> {
+  const params = new URLSearchParams({ q: keyword })
+  if (cursor) params.set('cursor', cursor)
+  return request<DramaList>(`/api/drama/search?${params.toString()}`)
+}
+
+export function fetchDramaDetail(seriesId: string): Promise<DramaDetailPayload> {
+  return request<DramaDetailPayload>(`/api/drama/series/${encodeURIComponent(seriesId)}`)
+}
+
+export function fetchDramaPlayback(
+  episodeId: string,
+  definition?: string,
+  opts?: { warm?: boolean },
+): Promise<DramaPlayback> {
+  const params = new URLSearchParams()
+  if (definition) params.set('def', definition)
+  if (opts?.warm) params.set('warm', '1')
+  const qs = params.toString() ? `?${params.toString()}` : ''
+  return request<DramaPlayback>(`/api/drama/episodes/${encodeURIComponent(episodeId)}/playback${qs}`)
+}
