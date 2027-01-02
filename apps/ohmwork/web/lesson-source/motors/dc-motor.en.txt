@@ -1,0 +1,89 @@
+Put a multimeter on a small 12 V motor and its winding reads just over two ohms. By Ohm's law, 12 V should push 5 A through it. Yet running free it takes only 0.15 A, and the current really does jump to 5 A if you hold the shaft still. This lesson finds out where the missing current went. Once that is clear, how to choose a motor, how to match a driver and why motors burn all follow from it.
+
+## A turning motor is also a generator
+
+The most common small motor is the **brushed DC motor**: magnets line the case, and the rotor carries coils. A coil with current in it feels a force in the magnetic field, so the rotor turns. Two **brushes** press on the rotor's **commutator**, which flips the current in the coils every part of a turn, so the force always pushes the same way.
+
+It works in reverse too: a coil turning in a magnetic field produces a voltage of its own. That is a generator. In a running motor both happen at once, and the voltage the coil makes pushes straight against the supply. It is called the **back-EMF**, $E$, and it is proportional to the speed $\omega$:
+
+$$
+E = K_e\,\omega,\qquad I = \frac{V - E}{R}
+$$
+
+Only what's left of the supply after the back-EMF actually falls on the winding resistance $R$.
+
+The example, here and through the whole chapter, is Mabuchi's [RS-385PH-2465](https://product.mabuchi-motor.com/detail.html?id=255). Its datasheet gives a stall current of 5.08 A at 12 V, so $R = 12 \div 5.08 = 2.36\ \Omega$. Running free at 8000 r/min it draws 0.15 A, so the back-EMF is $12 - 0.15 \times 2.36 = 11.65\ \text{V}$, which nearly cancels the supply.
+
+<Note title="Not the same as in the inductor lesson">
+The high voltage you get when you [switch a coil off](/learn/components/inductors) comes from its inductance. It lasts an instant and can reach hundreds of volts. The back-EMF here comes from rotation: it is there as long as the motor turns, and while the motor runs under its own power it never exceeds the supply. A motor has both, so it still needs a flyback diode.
+</Note>
+
+## The heavier the load, the slower it turns and the more it draws
+
+The twist on the shaft is called **torque**, in N·m, or mN·m for small motors. Torque is proportional to current: $T = K_t I$, about 13.5 mN·m per ampere for this motor.
+
+When the load gets heavier it first slows the rotor. The back-EMF shrinks, so the current grows, and the extra torque holds the load up. Nothing is controlling it; it finds the balance by itself.
+
+<MotorCurveLab />
+
+Speed falls in a straight line as the load grows, and current climbs in a straight line. The three rows in the datasheet are three points on those two lines:
+
+| Operating point (12 V) | Torque | Speed | Current | Heat in the winding |
+| --- | --- | --- | --- | --- |
+| No load | 0 | 8000 r/min | 0.15 A | 0.05 W |
+| Best efficiency | 9.64 mN·m | 6840 r/min | 0.86 A | 1.8 W |
+| Stall | 66.5 mN·m | 0 | 5.08 A | 61 W |
+
+Efficiency peaks at about a seventh of the stall torque, and that is where a motor should spend its life. The impressive stall torque in the datasheet is not a working torque.
+
+Voltage sets both speed and torque: halve it and both lines move down together. When you control speed with [PWM](/learn/digital/pwm), the average voltage is what you are changing.
+
+<Quiz
+  question="A motor turns a load at a steady speed, and the load suddenly gets heavier. What directly makes the current grow?"
+  options={["The driver notices the heavier load and raises the voltage", "The motor slows, the back-EMF shrinks, and more voltage falls on the winding resistance", "The winding resistance drops"]}
+  answer={1}
+  explain="Neither the voltage nor the winding resistance changed; the speed did. A lower speed means a smaller back-EMF, and I = (V − E) / R grows."
+  hints={["There is no control circuit here, and the voltage stays put. What else in I = (V − E) / R can change?", "", "The winding is a length of copper wire; its resistance doesn't fall because the load changed. Which term in the formula depends on speed?"]}
+/>
+
+## Starting and stalling: two moments with no back-EMF
+
+At the instant you switch on, the rotor hasn't moved, the back-EMF is 0, and the current is the stall current, 5.08 A: more than thirty times what it draws running free. It falls only as the motor speeds up. The heavier the thing it drives, the slower it climbs and the longer the high current lasts.
+
+If the shaft is jammed, the current stays at that peak. Worse, a motor that isn't turning delivers no mechanical power, so all of $12\ \text{V} \times 5.08\ \text{A} = 61\ \text{W}$ becomes heat in the winding, over thirty times as much as at best efficiency.
+
+<MotorStartLab />
+
+The heating is easy to estimate. If the winding holds 10 g of copper, with a specific heat of 0.385 J/(g·K), then 61 W warms it by about $61 \div (10 \times 0.385) \approx 16\ °\text{C}$ every second. Within seconds it passes the limit of the wire's enamel (130 °C for class B). Once the enamel fails, turns short together, the resistance drops, and it burns faster.
+
+<Warn title="A few seconds of stall can destroy a motor">
+A jammed wheel, a slide at the end of its travel, a fan caught in a cable: all of these are stalls. The case may still feel cool, because the heat builds up in the winding inside first. If you smell varnish, cut the power at once, and don't switch it on again “to see if it still turns”.
+</Warn>
+
+## In practice
+
+- **Choose the driver and the supply by the stall current**, not by the running current. Every start hits it once. The next lesson, [the H-bridge](/learn/motors/h-bridge), does the sums.
+- **If the microcontroller resets whenever the motor starts**, the starting current is probably dragging the supply down. Give the motor and the microcontroller separate supplies (with their grounds joined), or put a few hundred μF of electrolytic capacitor beside the driver.
+- **Brushes spark**, and that makes noise. Solder a 100 nF ceramic capacitor across the motor's terminals, right against the case; if that isn't enough, add 100 nF from each terminal to the case.
+- **Small motors are fast and weak**, so they often come with a **gearbox**. At 30:1 the speed is divided by 30 and the torque multiplied by about 30, less what the gears lose. The 6840 r/min at best efficiency becomes 228 r/min, about right for a wheel. To draw and print your own pair of gears, see the [spur gear teardown](https://turnery.linjiejim.com/en/learn/teardown/gear) in Turnery.
+- **Guard against stalls**: limit the current in the driver chip, or watch the current and the [encoder](/learn/sensors/motion) counts in software, and stop when the current is high and nothing turns.
+
+<Tip title="Estimating the stall current with a multimeter">
+Without a datasheet, measure the resistance between the terminals, turning the shaft slowly and keeping the lowest reading. The supply voltage divided by it is roughly the stall current. With only two or three ohms to measure, subtract the few tenths of an ohm of the test leads first.
+</Tip>
+
+<Quiz
+  question="A small car's motor draws 0.8 A while cruising, and its datasheet gives a stall current of 5 A. How much current must the driver chip be able to handle?"
+  options={["1 A, with a little margin", "5 A, or it must limit the current to what it can handle", "0.8 A, the same as the running current"]}
+  answer={1}
+  explain="At the first instant of every start the current equals the stall current, and it stays there if a wheel jams. The chip must either survive it or limit it."
+  hints={["1 A is enough while cruising. What is the current at switch-on, before the rotor has moved?", "", "Think of the moment it sets off, and of a jammed wheel. How much back-EMF is there?"]}
+/>
+
+## Summary
+
+- A turning motor makes a back-EMF, $E = K_e\omega$, that pushes against the supply; the current is $I = (V - E)/R$.
+- Torque is proportional to current. The heavier the load, the slower the motor and the higher the current.
+- At switch-on and in a stall there is no back-EMF. Only the winding resistance limits the current, often to tens of times the no-load value.
+- In a stall all the power becomes heat, enough to destroy the winding in seconds. Choose drivers and supplies by the stall current.
+- Efficiency peaks at about a seventh of the stall torque. For slow and strong, add a gearbox.

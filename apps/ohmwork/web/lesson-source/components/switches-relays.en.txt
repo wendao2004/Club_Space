@@ -1,0 +1,105 @@
+Switches make and break connections, relays let a small circuit switch a big one, and protection parts sacrifice themselves first when something goes wrong. They don't take part in the calculations, but they decide whether a circuit is safe to use.
+
+## Switches: poles and throws
+
+A **pole** is one independent circuit that a switch controls; a **throw** is one of the positions each circuit can connect to.
+
+| Name | Meaning | Common use |
+| --- | --- | --- |
+| SPST, single pole single throw | One circuit, on or off | Power switch |
+| SPDT, single pole double throw | One circuit, one of two positions | Mode select; the charge/discharge switch in the “Capacitors” lesson |
+| DPDT, double pole double throw | Two circuits switched together | Reversing a motor (an [H-bridge](/learn/motors/h-bridge) does it without mechanical contacts) |
+
+A **knife switch** (QS on many drawings) gets its name from its shape. Moving the handle swings a metal blade into or out of a fixed contact. Its main job is to cut the supply and isolate equipment for repairs. Stop the load before you open it, because breaking a large current draws an arc. “Double pole” counts the independent circuits that switch together. A toggle switch can have two poles too.
+
+A **tactile button** is an SPST that connects only while pressed and opens when released; the most common is the four-pin 6 mm × 6 mm kind. For where the feel of a button on a case comes from, Turnery has a lesson on [button feel](https://turnery.linjiejim.com/en/learn/lesson/button-feel). Two words describe contacts:
+
+- **Normally open** (NO): open at rest, closed when actuated.
+- **Normally closed** (NC): closed at rest, open when actuated.
+
+When mechanical contacts close, they bounce for a few milliseconds, and a microcontroller may read one press as several. This is called **bounce**. How to debounce is left for the “Microcontrollers and GPIO” lesson.
+
+## Relays: switches controlled by electricity
+
+A **relay** contains a coil and a set of contacts. When the coil is energized, its magnetic pull draws in a piece of iron called the **armature**, which moves the contacts over. The coil and the contacts are linked only by magnetism and mechanical motion, with no wire between them. This is called **electrical isolation**.
+
+<RelayLab />
+
+That's how a 5 V control circuit drawing tens of milliamps can switch a load of several amps at 120 V or 220 V mains. The relay itself is isolated inside, but that doesn't make the whole board safe to wire to mains: that also depends on the spacing between the high-voltage traces and the low-voltage side, the terminals and the enclosure. For hands-on practice, start with low-voltage loads. A common small 5 V relay (such as the SRD-05VDC-SL-C):
+
+| Parameter | Typical value |
+| --- | --- |
+| Coil | 5 V, about 70 mA |
+| Contacts | 10 A / 250 V AC |
+| Operate time | About 10 ms |
+
+A microcontroller pin can usually supply only 10–20 mA, not enough for a 70 mA coil, so a transistor goes in between as an electronic switch. The coil is an inductor, so, as the last lesson showed, it needs a flyback diode reverse-connected across it:
+
+<Figure caption="The standard relay driver. When the GPIO pin goes high, the transistor turns on and the coil is energized; how a transistor works is left for the “Bipolar transistors (BJT)” lesson.">
+<RelayDriverFigure />
+</Figure>
+
+Imagine the relay in the lab moving a second set of contacts. One set lights an indicator and the other passes the same signal to the [contactor in the next lesson](/learn/components/contactor). An **interposing relay** (KA on many drawings) can pass signals between control circuits and provide extra contacts like this. The next lesson also sets it beside a contactor, so you can see what each looks like and how each is drawn.
+
+A **solid-state relay** (SSR) replaces the coil and contacts with an optocoupler and a semiconductor switch: no moving parts, silent and long-lived, but it drops some voltage when on and gets warm.
+
+<Quiz
+  question="What links the coil side of a relay to its contact side?"
+  options={["A shared ground wire", "A current-limiting resistor", "Mechanical motion driven by magnetism"]}
+  answer={2}
+  explain="The coil's magnetic pull draws in the armature, and the armature moves the contacts. No wire connects the two sides, so the low-voltage control circuit is isolated from the high-voltage load."
+  hints={["If the two sides shared a wire, there'd be no electrical isolation. What does the coil produce when it's energized?", "A resistor conducts, so it would join the two sides. Think about why the armature moves.", ""]}
+/>
+
+## What each protection part guards against
+
+| Part | Guards against | How it works | How it's connected |
+| --- | --- | --- | --- |
+| Fuse | Overcurrent, short circuits | Melts when the current is too high; one use only | In series at the power input |
+| Resettable fuse (PPTC) | Overcurrent | Overcurrent heats it and its resistance shoots up, choking the current to a trickle; recovers once it cools | In series; common on USB ports |
+| TVS diode, ESD diode | Static, brief overvoltage | Conducts once the voltage passes a threshold, clamping the spike; for example SMAJ5.0A | Across the protected line and ground |
+| Varistor (MOV) | Surges and lightning on the mains | Also conducts on overvoltage; absorbs a lot of energy but wears out | Across line and neutral |
+
+There's just one rule: **overcurrent protection goes in series, overvoltage protection goes in parallel**.
+
+<FuseLab />
+
+A fuse doesn't blow the moment the current passes its rating:
+
+| Current | Result |
+| --- | --- |
+| Up to the rating | Never blows |
+| A little above the rating | Gets hot; may take a long time to blow, or never blow |
+| Twice the rating | A second or two to a minute or two, depending on fast-blow or slow-blow |
+| Short circuit | Milliseconds |
+
+The lab uses a simplified heating model; for real times, look up the time–current curve in the datasheet. When choosing a fuse, keep the normal operating current under about 75% of the rating, and make sure the rating is lower than what the wiring and the supply can carry. For loads with a large starting current, such as motors, choose a slow-blow type.
+
+<Warn title="A fuse protects the wiring and the supply, not people">
+- A few tens of milliamps through the human body can kill, while a fuse doesn't act until several amps. Protection against electric shock comes from a residual-current device (RCD or GFCI) and insulation.
+- When a fuse blows, find out why first. Never fit a bigger one, and never replace it with copper wire: that leaves the wiring as the thing that catches fire.
+</Warn>
+
+<Quiz
+  question="You want to protect a USB port's data lines from static. Which part do you use, and how is it connected?"
+  options={["A fuse, in series with the line", "An ESD diode, between the line and ground", "A varistor, in series with the line"]}
+  answer={1}
+  explain="Static is a brief overvoltage. Overvoltage protection goes in parallel: it doesn't conduct normally, and as soon as the voltage passes its threshold it sends the spike to ground."
+  hints={["A fuse guards against overcurrent. Is static a problem of too much current, or a brief spike of voltage?", "", "A varistor is meant for mains surges. And check again: how is an overvoltage part connected?"]}
+/>
+
+<Quiz
+  question="A device keeps blowing its 2 A fuse. What's the right thing to do?"
+  options={["Find the cause of the overcurrent, fix it, then fit one of the same rating", "Fit a 10 A fuse so it stops blowing", "Bridge it with a piece of copper wire"]}
+  answer={0}
+  explain="A blown fuse means the current really did go too high. Fit a bigger one or bridge it, and next time it's the wiring and the supply that fail."
+  hints={["", "A bigger fuse doesn't remove whatever is drawing too much current; it just stops catching it.", "Copper wire means no fuse at all. On the next overcurrent, the wiring is what heats up and can catch fire."]}
+/>
+
+## Summary
+
+- Switches are described by **poles** and **throws**: SPST, SPDT, DPDT; contacts are **normally open** or **normally closed**.
+- A **relay** moves its contacts by magnetism, so the coil side and the contact side are electrically isolated and a small current can control a big load.
+- Drive a relay through a transistor, with a flyback diode across the coil.
+- Protection parts: overcurrent protection (fuse, PPTC) goes in series, overvoltage protection (TVS, varistor) goes in parallel.
+- A fuse protects the wiring and the supply, not people; when it blows, find the cause first and replace it with the same rating.

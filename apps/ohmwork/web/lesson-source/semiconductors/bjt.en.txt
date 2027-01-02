@@ -1,0 +1,124 @@
+A microcontroller pin can only put out 3.3 V and a dozen or so milliamps. To control a relay, a motor or a string of 12 V lights, it needs a part in between to “add muscle”. That's what a **bipolar transistor** (BJT, bipolar junction transistor) does: a small current controls a much larger one.
+
+## Three pins, two types
+
+A transistor has three pins: the **base** (B), the **collector** (C) and the **emitter** (E). The base is the control input, and the large current being controlled flows between the collector and the emitter.
+
+There are two types, **NPN** and **PNP**, which differ in the direction of current. The arrow on the emitter in the symbol shows which way the current flows.
+
+| | NPN | PNP |
+| --- | --- | --- |
+| Arrow in the symbol | Points from the base to the emitter | Points from the emitter to the base |
+| Turns on when | The base is about 0.7 V above the emitter | The base is about 0.7 V below the emitter |
+| Direction of the large current | Collector → emitter | Emitter → collector |
+| Usual position | Between the load and ground | Between the supply and the load |
+
+Between the base and the emitter there's really just a diode, so when it conducts the drop there is also about 0.7 V, written $V_{BE}$.
+
+## A small current controls a large one
+
+Send a little current $I_B$ into the base, and the collector allows many times that much to flow:
+
+$$
+I_C = \beta \times I_B
+$$
+
+$\beta$ (written hFE in datasheets) is the **current gain**; for small transistors it's usually 100–300.
+
+**Example:** with $\beta$ = 200 and 0.1 mA into the base, the collector can carry up to 200 × 0.1 mA = 20 mA.
+
+$\beta$ is very unreliable: transistors of the same type can differ by two or three times, and it also changes with temperature and current. A good circuit doesn't depend on its exact value.
+
+## Three regions
+
+The collector current can't keep climbing at $\beta$ times forever; the supply and the load can only provide so much. So a transistor has three states:
+
+| Region | Condition | $V_{CE}$ | Acts like |
+| --- | --- | --- | --- |
+| Cutoff | No base current | Equal to the supply voltage | An open switch |
+| Active | $I_C = \beta I_B$, and the load can still provide it | Somewhere in between | A half-open valve |
+| Saturation | $\beta I_B$ exceeds what the load can provide | About 0.1–0.3 V | A closed switch |
+
+<BjtSwitchLab />
+
+Drag the base resistor from small to large and you'll see:
+
+- With a small resistor there's plenty of base current and the transistor is **saturated**: $V_{CE}$ is only 0.2 V, the lamp is fully on, and the transistor dissipates under 30 mW (0.2 V × 98 mA ≈ 20 mW, plus a few milliwatts on the base side).
+- Past a certain resistance it drops into the **active region**: the lamp dims, the transistor itself takes several volts, and it dissipates up to 300 mW.
+- Turn $\beta$ down and it falls out of saturation sooner.
+
+As a switch, you want only cutoff and saturation, and you avoid the active region. The active region is for amplifiers, covered in the “Transistor amplifiers” lesson.
+
+<Quiz
+  question="A transistor with β = 100 has 0.1 mA of base current, and the load allows at most 50 mA. What is the collector current, and which region is it in?"
+  options={["50 mA, saturation", "100 mA, saturation", "10 mA, active"]}
+  answer={2}
+  explain="β × Ib = 100 × 0.1 mA = 10 mA, below the 50 mA the load can provide, so the transistor sets the current and it's in the active region. To saturate it, the base current would have to exceed 0.5 mA."
+  hints={["50 mA is the most the load allows; work out β × Ib first to see how much the transistor itself lets through.", "β × Ib has to include the 0.1 mA; besides, the collector current can never exceed the 50 mA the load allows.", ""]}
+/>
+
+## Working out the base resistor
+
+To saturate a transistor reliably, don't size the base current right at $\beta$. The rule of thumb is to drive it into **deep saturation**: make $I_B$ one tenth of $I_C$. The saturation voltage in the datasheet is measured under this condition too.
+
+Take the bench circuit, a 3.3 V pin switching a 12 V, 120 Ω lamp:
+
+1. Load current: $I_C \approx 12\ \text{V} \div 120\ \Omega = 100\ \text{mA}$
+2. Base current: $I_B = I_C \div 10 = 10\ \text{mA}$
+3. Base resistor: subtract $V_{BE}$, then use Ohm's law
+
+$$
+R_B = \frac{V_{in} - V_{BE}}{I_B} = \frac{3.3\ \text{V} - 0.7\ \text{V}}{10\ \text{mA}} = 260\ \Omega
+$$
+
+The standard value 270 Ω is the bench's starting value.
+
+<Tip title="When the pin can't supply that much current">
+10 mA is already a lot for many microcontroller pins. You can relax it to 1/20–1/30 of $I_C$, as long as it's still well above $I_C / \beta$. For a bigger load, it's time for the MOSFET in the next lesson.
+</Tip>
+
+<Quiz
+  question="A 5 V pin switches a 200 mA load through an NPN transistor. By the 1/10 rule, what base resistor do you use?"
+  options={["22 Ω", "220 Ω", "2.2 kΩ"]}
+  answer={1}
+  explain="Ib = 200 mA ÷ 10 = 20 mA, so Rb = (5 − 0.7) V ÷ 20 mA = 215 Ω; use 220 Ω."
+  hints={["22 Ω would push nearly 200 mA into the base, as much as the load itself; no pin can supply that.", "", "2.2 kΩ gives only about 2 mA of base current, 1/100 of the load, far short of the 1/10 rule."]}
+/>
+
+## Low-side and high-side switches
+
+<Figure caption="For the same load, the switch can go in either of two places">
+<SwitchSidesFigure />
+</Figure>
+
+- **Low-side switch**: the transistor sits between the load and ground, using an NPN. It turns on when the pin goes high. The bench uses this arrangement, and it's the most common.
+- **High-side switch**: the transistor sits between the supply and the load, using a PNP with its emitter on the supply. It turns on when the pin goes **low**, so the logic is inverted. Use it when one end of the load must always stay connected to ground.
+
+<Warn title="The PNP high-side trap">
+When the supply voltage is higher than the microcontroller's (say 12 V), even a 3.3 V high from the pin leaves the base 8.7 V below the emitter, so the PNP can't turn off. In that case, add an NPN: the pin drives the NPN, and the NPN pulls the PNP's base.
+</Warn>
+
+## Common parts
+
+| Part | Type | Voltage rating $V_{CEO}$ | Maximum $I_C$ | Notes |
+| --- | --- | --- | --- | --- |
+| S8050 | NPN | 25 V | 0.5 A | A very common general-purpose small transistor, especially on boards made in China |
+| S8550 | PNP | 25 V | 0.5 A | The S8050's complement |
+| SS8050 | NPN | 25 V | 1.5 A | A higher-current version |
+| 2N3904 | NPN | 40 V | 0.2 A | The go-to small NPN in most English-language tutorials |
+
+Check the pinout in the datasheet before you use one: in the same package, different parts can order E, B and C differently.
+
+## Inductive loads need a flyback diode
+
+Relay coils, motors and solenoid valves are all inductors. At the instant the transistor turns off, the current in the inductor can't change instantly, so it drives a spike of tens or even a hundred volts or more onto the collector, enough to break down a transistor whose $V_{CEO}$ is only 25 V.
+
+The fix is a diode reverse-connected across the coil, cathode to the positive supply; for a small relay, a 1N4148 is enough. At turn-off, the coil current loops back through the diode and dies away slowly.
+
+## Summary
+
+- A transistor uses a small base current to control a large collector current: $I_C = \beta I_B$. An NPN turns on with its base 0.7 V higher, a PNP with its base 0.7 V lower.
+- Three regions: cutoff (open), active (half open, gets hot), saturation (closed, $V_{CE}$ about 0.2 V).
+- As a switch, drive it into deep saturation: $I_B$ = 1/10 of $I_C$, and $R_B = (V_{in} - 0.7\ \text{V}) / I_B$.
+- Use an NPN as a low-side switch and a PNP as a high-side switch; when the supply is higher than the control voltage, the PNP needs an NPN to drive it.
+- Inductive loads like relays and motors need a flyback diode reverse-connected across them.

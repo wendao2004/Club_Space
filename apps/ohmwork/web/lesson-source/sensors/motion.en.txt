@@ -1,0 +1,96 @@
+A phone knows whether it's held upright or sideways, a self-balancing scooter knows how far it's leaning, and a motor knows how many turns it has made. This lesson covers the sensors that measure orientation, motion and position: accelerometers, gyroscopes, magnetometers, Hall sensors and encoders.
+
+## Accelerometers: the first thing they measure is gravity
+
+A **MEMS accelerometer** has a tiny mass etched into the silicon, hanging on thin beams. When the chip accelerates, the mass lags behind, so the capacitance between it and the fixed electrodes changes. The chip measures that change and converts it to acceleration.
+
+The unit is **g**, with 1 g ≈ 9.8 m/s². You can choose a range of ±2, ±4, ±8 or ±16 g; the smaller the range, the finer the steps. The MPU6050 has 16-bit outputs, so on ±2 g each 1 g corresponds to 16384 counts.
+
+The key point: an accelerometer at rest doesn't read 0 but 1 g, because what it feels is the force holding it up. Lying flat, the Z axis reads 1 g and the X axis reads 0. Tilt it by $\theta$ and gravity divides between the two axes by sine and cosine, and atan2 turns them back into the angle:
+
+$$
+a_x = g\sin\theta,\qquad a_z = g\cos\theta,\qquad \theta = \operatorname{atan2}(a_x,\ a_z)
+$$
+
+Worked example: you measure $a_x = 0.50\ g$ and $a_z = 0.87\ g$, so $\theta = \operatorname{atan2}(0.50,\ 0.87) = 30^\circ$.
+
+<TiltLab />
+
+With vibration on, the computed angle jumps all over the place. An accelerometer can't tell gravity apart from the acceleration that motion causes, so when the vehicle hits a bump or your hand shakes, the angle is wrong. It's right over the long run, but can't be trusted in the short term.
+
+## Gyroscopes and the complementary filter
+
+A **gyroscope** measures angular rate, in °/s. Add up the angular rate a little at a time (integrate it) and you get the angle turned. It doesn't mind vibration and is accurate over short periods.
+
+The trouble is its zero point: at rest its output isn't exactly 0. Suppose it's off by 0.5 °/s: integrate for a minute and you've gained an extra 30°. This is called **drift**. A gyroscope can be trusted in the short term, but not in the long run.
+
+The two make up for each other. A **complementary filter** takes a weighted mix every cycle:
+
+$$
+\theta = \alpha\,(\theta + \omega\,\Delta t) + (1-\alpha)\,\theta_{acc}
+$$
+
+$\omega$ is the gyroscope reading, $\Delta t$ is the sampling interval, and $\theta_{acc}$ is the angle worked out from the accelerometer. $\alpha$ is often 0.98: each step trusts the gyroscope's integrated result 98% and pulls 2% toward the accelerometer's angle. Vibration gets suppressed, and drift is slowly pulled back.
+
+<Quiz
+  question="What happens if a self-balancing scooter works out its tilt from the accelerometer alone?"
+  options={["It's very accurate; the direction of gravity doesn't change", "When the motors vibrate or the scooter speeds up, the angle jumps around", "The angle slowly drifts away over time"]}
+  answer={1}
+  explain="The accelerometer treats vibration and speeding up or slowing down as part of gravity. Slowly drifting away is the gyroscope integral's problem, which is why the two are fused."
+  hints={["Gravity doesn't change, but the accelerometer feels more than gravity; think about what it reads when the scooter jolts or speeds up.", "", "Slow drift comes from integrating errors over time; the accelerometer doesn't integrate, so its trouble is short-term."]}
+/>
+
+## Magnetometers and IMUs
+
+An accelerometer finds its direction from gravity. When it turns about the vertical axis, gravity's components don't change, so it can't tell which way it's facing. For that you add a **magnetometer** (such as the QMC5883L) to measure the Earth's magnetic field and use it as an electronic compass. It's disturbed by nearby iron, magnets and motors, and it needs calibrating by turning it around a few times before use.
+
+Put these sensors into one chip and you have an **inertial measurement unit** (IMU):
+
+| Type | Contains | Common parts |
+| --- | --- | --- |
+| 6-axis | 3-axis accelerometer + 3-axis gyroscope | MPU6050, BMI160, LSM6DS3 |
+| 9-axis | Plus a 3-axis magnetometer | MPU9250, BNO055 |
+
+They all use I²C or SPI. Chips like the BNO055 do the orientation fusion internally and output angles directly.
+
+## Hall sensors: sensing magnetic fields
+
+When a current flows through a thin piece of semiconductor, a magnetic field passing through it at right angles pushes the charges to one side, producing a voltage across it. This is the **Hall effect**. A Hall sensor packages it as a small three-pin chip.
+
+| Type | Output | Example | Uses |
+| --- | --- | --- | --- |
+| Switch | A logic level that flips when a magnet comes close | A3144 | Door sensors, measuring speed, brushless motor commutation |
+| Linear | A voltage proportional to the field; half the supply with no field | 49E | Joysticks, position sensing |
+| Current sensing | Measures the field from the current in a conductor | ACS712 | Measuring current with isolation |
+
+A brushless motor has three Hall switches inside that tell the driver where the rotor is and which phase to energize (you can try it in [Brushless motors](/learn/motors/brushless)). The 5 A version of the ACS712 outputs 2.5 V at zero current and changes by 185 mV per amp, with the circuit being measured isolated from the microcontroller.
+
+The simplest magnetic switch is a **reed switch**: two reeds sealed in a glass tube that close when a magnet comes near, with no power needed.
+
+## Encoders: counting how far it has turned
+
+An **incremental encoder** has a ring of evenly spaced lines on its disk and outputs pulses as it turns. A single pulse train can't tell forward from reverse, so there are two channels, A and B, offset by a quarter of a cycle. This is called **quadrature** output.
+
+<EncoderLab />
+
+Working out the direction takes one rule: at the moment A rises, look at B. Low means forward; high means reverse. Count every edge of both A and B and you get 4 counts per cycle. This is called **×4 decoding**, and the counts per turn are 4 times the number of lines.
+
+Worked example: a 360-line encoder with ×4 decoding gives 1440 counts per turn, and one count is 360° ÷ 1440 = 0.25°.
+
+An incremental encoder only knows “how far it has turned since power-up”. It forgets as soon as the power goes off, and after power-up it has to find its zero point first. An **absolute encoder** has a unique code for every position, so it knows the angle as soon as it powers up. The AS5600 magnetic encoder chip points a Hall sensor chip at a small magnet, divides one turn into 4096 steps, and is read over I²C.
+
+<Quiz
+  question="A 600-line incremental encoder is counted with ×4 decoding. How many counts does it make per turn?"
+  options={["2400", "600", "1200"]}
+  answer={0}
+  explain="A and B each have a rising and a falling edge, so there are 4 edges per cycle: 600 × 4 = 2400, and each count is 0.15°."
+  hints={["", "600 is just the line count, one edge per cycle; ×4 decoding counts more than that.", "1200 is what ×2 decoding gives, only half the edges; count how many edges A and B have per cycle together."]}
+/>
+
+## Summary
+
+- An **accelerometer** at rest measures 1 g of gravity; $\operatorname{atan2}(a_x, a_z)$ gives the tilt. Vibration throws it off.
+- A **gyroscope** measures angular rate, which integrates to an angle; accurate in the short term, it **drifts** in the long run. A complementary filter fuses the two.
+- Heading needs a **magnetometer**. A 6-axis IMU is an accelerometer plus a gyroscope; a 9-axis IMU adds a magnetometer.
+- A **Hall sensor** senses magnetic fields: the switch type measures position and speed, the linear type measures displacement and current.
+- An **incremental encoder** tells direction from two square waves in quadrature, A and B. With ×4 decoding, counts per turn = lines × 4.

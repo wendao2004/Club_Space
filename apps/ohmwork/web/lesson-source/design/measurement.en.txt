@@ -1,0 +1,96 @@
+A board that works perfectly the first time it's powered up is rare. Debugging takes instruments plus method: instruments let you see the electricity, and method tells you where to look first. This lesson covers the four most-used instruments and an order for tracking down faults.
+
+## The multimeter
+
+A multimeter turns what it measures into one number, so it suits quantities that change slowly; even its AC ranges are only accurate within the frequency range they're rated for. Each basic measurement is connected differently:
+
+| Measuring | How to connect | Remember |
+| --- | --- | --- |
+| Voltage | Leads in parallel across the two points | No need to break the circuit; the one you'll use most |
+| Current | Open the loop and put the meter in series | Move the red lead to the current jack, and move it back as soon as you're done |
+| Resistance, continuity | Leads across the part | Power must be off first; a beep on the continuity range means the two points are connected |
+| Diode | Red lead on the anode, black on the cathode | Shows the forward drop, about 0.5–0.7 V for silicon; no conduction the other way |
+
+<MultimeterLab />
+
+The meter isn't ideal. On the voltage range its input resistance is about 10 MΩ, so it reads low on megohm-level dividers; the current range has a little resistance, so putting it in series makes the current slightly smaller.
+
+<Warn title="Don't measure voltage on the current range">
+The current range has a very low resistance. Measure a supply voltage with the red lead still in the current jack and you short the supply through the meter: at best you blow the fuse inside the meter, at worst you burn the leads and the board.
+</Warn>
+
+<Quiz
+  question="You want to measure the current through an LED. How should the multimeter be connected?"
+  options={["Set it to current and put both leads across the LED", "Open the LED's branch and put the meter in series across the gap", "Set it to resistance, measure the LED's resistance, then calculate"]}
+  answer={1}
+  explain="An ammeter goes in series so that all the current being measured flows through it. Across the LED, the current takes a shortcut through the meter and the LED is shorted out."
+  hints={["The current range has very low resistance. Put it across the LED and which way does the current go? Does the LED stay lit?", "", "Resistance has to be measured with the power off, and an LED isn't a fixed resistor: its current isn't proportional to its voltage."]}
+/>
+
+## The oscilloscope
+
+A multimeter gives you one number; an **oscilloscope** draws how a voltage changes over time, with time across and voltage up the screen. Three groups of knobs each do one job:
+
+| Knob | Controls | Set it so |
+| --- | --- | --- |
+| **Time base** | How much time each horizontal division stands for | Two or three cycles fit on the screen |
+| **Volts per division** | How many volts each vertical division stands for | The waveform fills more than half the screen's height |
+| **Trigger** | At which moment of the signal each screen starts drawing | The trigger level sits between the waveform's highest and lowest points |
+
+You read values by counting divisions. If one cycle spans 5 divisions at 200 μs per division, the period is 1 ms and the frequency 1 kHz.
+
+<ScopeLab />
+
+Watch the probe and the bandwidth too:
+
+| Item | Key points |
+| --- | --- |
+| ×1 and ×10 | The ×10 setting divides the signal by ten, in exchange for a 10 MΩ input resistance and the full bandwidth; ×1 has only a few MHz of bandwidth. Use ×10 by default |
+| Ground clip lead | The shorter the better. A long ground lead is an inductor and adds ringing to square-wave edges that isn't really there |
+| Bandwidth | At least 3 to 5 times the signal's highest frequency |
+
+<Warn title="Never measure mains directly with an oscilloscope">
+The probe's ground clip is connected to earth through the scope's power plug. Clip it onto a mains circuit (120 V/60 Hz in the US, 220 V/50 Hz in China) and you short that point to earth: the probe blows, the board burns, and someone may get hurt.
+
+Don't "float" the scope either, by cutting its ground or running the scope itself from an isolation transformer: its case and every connector would then sit at mains voltage. The professional way is a high-voltage differential probe rated for the job, or an isolation transformer powering the **device under test**, with the scope always connected to protective earth. As a beginner, only measure the low-voltage side after the isolation, and leave the mains side alone.
+</Warn>
+
+<Quiz
+  question="The signal is a 0 to 3.3 V square wave, the trigger level is set at 4 V, and the trigger mode is Auto, the default on most scopes. What do you see on the screen?"
+  options={["A steady square wave", "A flat line", "A waveform that runs left and right and won't hold still"]}
+  answer={2}
+  explain="The signal only reaches 3.3 V and never crosses 4 V, so no trigger ever comes. In Auto mode the scope gives up waiting and sweeps on its own, each screen starting at a different point, so the waveform runs back and forth; in Normal mode the screen holds the last triggered picture, or stays empty. Set the trigger level between 0 and 3.3 V and it steadies."
+  hints={["The trigger level must sit between the signal's highest and lowest points. Does a 0 to 3.3 V square wave ever reach 4 V?", "The signal is still switching between 0 and 3.3 V. When Auto mode gets no trigger, does it stop drawing or sweep on its own?", ""]}
+/>
+
+## Logic analyzers and bench supplies
+
+A **logic analyzer** only tells high from low, but it can record many channels at once for a long time, and decode the waveforms straight into UART bytes, I²C addresses and data, and every SPI frame. For bringing up a communication bus, it's handier than a scope. A cheap 8-channel model is enough to start.
+
+The most useful feature of an adjustable **bench supply** is its **current limit**. Before the first power-up, check the polarity and the voltage, then set the limit from the current the board is expected to draw, often a few tens of milliamps for a small board: if there's a short on the board, the supply pulls its voltage down on its own and most damage is avoided. It isn't a fuse, though: the energy stored in the supply and the board's capacitors, reversed polarity, or a voltage set too high can still destroy parts. If the current looks wrong, switch off at once.
+
+## The board doesn't work: what to check first
+
+Method matters more than instruments:
+
+- **Look before you measure**: inspect the solder joints, sniff for burning, find which chip is getting hot (with an IR thermometer or thermal camera, not by pressing a finger on it).
+- **Power before signals**: if the power is wrong, nothing you see downstream can be trusted.
+- **Isolate blocks and split in half**: start measuring in the middle of the signal chain; if it's right there, look later in the chain, and if not, look earlier.
+- **Compare with the datasheet**: put the waveform you measured next to the datasheet's typical waveform.
+
+| Order | Check | Common causes when it's wrong |
+| --- | --- | --- |
+| 1 | Every supply voltage | The regulator has no output, or the load drags it down |
+| 2 | Total current | Too high means a short or a part soldered backward; zero means it isn't powered at all |
+| 3 | Reset pin | Held low, so the chip stays in reset |
+| 4 | Clock | The crystal isn't oscillating |
+| 5 | Programming port | Wires in the wrong order, or a boot-mode pin at the wrong level |
+| 6 | Soldering | Bad joints and solder bridges, especially under QFNs |
+
+## Summary
+
+- Multimeter: measure voltage in parallel, current in series, and resistance and continuity with the power off.
+- Oscilloscope, three things: time base, volts per division, trigger; the trigger level must be inside the signal's range for the waveform to hold still.
+- Use the probe on ×10 with a short ground lead; don't measure mains directly.
+- Use a logic analyzer for communication buses; use a current-limited supply for the first power-up, and switch off as soon as the current looks wrong.
+- Fault-finding order: supply voltages → current → reset → clock → programming port → soldering.

@@ -1,0 +1,100 @@
+Temperature is the most measured quantity of all: battery charging watches it, a 3D printer's hot end controls it, and even chips have to guard against overheating. This lesson starts with the cheapest option, the thermistor, works through its formula and wiring, then looks at what ready-made temperature chips, thermocouples and platinum resistance thermometers are each good for.
+
+## Thermistors: NTC and PTC
+
+A **thermistor** is a resistor whose resistance changes markedly with temperature. There are two kinds:
+
+- **NTC** (negative temperature coefficient): the hotter it gets, the lower the resistance. Nearly every thermistor used for measuring temperature is this kind. A common spec, “10 kΩ, B value 3950”, means 10 kΩ at 25 °C.
+- **PTC** (positive temperature coefficient): the hotter it gets, the higher the resistance, and past a certain temperature it shoots up steeply. It's mainly used for overheat protection and resettable fuses, rarely for measuring temperature.
+
+## The B equation
+
+An NTC's resistance doesn't follow a straight line with temperature. It approximately satisfies:
+
+$$
+R = R_{25}\cdot \exp\left[B\left(\frac{1}{T} - \frac{1}{298.15}\right)\right]
+$$
+
+$T$ is the temperature in kelvin, the Celsius temperature plus 273.15; $R_{25}$ is the resistance at 25 °C (298.15 K); $B$ depends on the material and is also in kelvin.
+
+Worked example: a 10 kΩ, B = 3950 NTC at 50 °C (323.15 K):
+
+$$
+R = 10\ \text{k}\Omega \times \exp\left[3950 \times \left(\frac{1}{323.15} - \frac{1}{298.15}\right)\right] = 10\ \text{k}\Omega \times e^{-1.025} \approx 3.59\ \text{k}\Omega
+$$
+
+In firmware you use the equation the other way round, working out the temperature from the measured resistance:
+
+$$
+\frac{1}{T} = \frac{1}{298.15} + \frac{1}{B}\ln\frac{R}{R_{25}}
+$$
+
+Put $R = 3.59\ \text{k}\Omega$ back in and you get $T \approx 323.15\ \text{K}$, which is exactly 50 °C.
+
+## The divider circuit and choosing the fixed resistor
+
+An ADC can't read a resistance. Put the NTC in series with a fixed resistor to make a voltage divider, read the voltage at the midpoint, and work back to the resistance.
+
+<NtcLab />
+
+Three things in the lab are worth remembering:
+
+- The resistance changes exponentially: about 105 kΩ at −20 °C and only about 700 Ω at 100 °C, a factor of 150, which is why the vertical axis of the top plot is logarithmic.
+- The divider output is an S-shaped curve, steep in the middle and flat at both ends. The steepest part is near the temperature where “the NTC's resistance equals the fixed resistor”.
+- So choose the fixed resistor to be **the NTC's resistance at the temperature you care about most**. For room temperature use 10 kΩ: around 25 °C you get about 46 codes per degree and can resolve 0.02 °C; by 100 °C only 7 codes per degree are left.
+
+<Tip title="NTC on top or on the bottom">
+With the NTC to the supply and the fixed resistor to ground, the voltage rises as the temperature rises. Swap them and it goes the other way, with the same sensitivity. The formula in your firmware that works back to the resistance has to change to match.
+</Tip>
+
+<Quiz
+  question="You're using a 10 kΩ NTC to measure water at 80 to 100 °C, where its resistance is only 0.7 to 1.3 kΩ. What value of fixed resistor suits best?"
+  options={["100 kΩ", "1 kΩ", "10 kΩ"]}
+  answer={1}
+  explain="Choose a fixed resistor near the NTC's resistance at the temperature being measured; that's where the curve is steepest. The cost is a larger current and more noticeable self-heating."
+  hints={["100 kΩ is about a hundred times the NTC's resistance here, so the divider sits on a flat end of the curve.", "", "10 kΩ is the NTC's resistance at 25 °C, right for room temperature; this water is much hotter."]}
+/>
+
+<Warn title="Self-heating">
+Current through an NTC heats it up, making it a little warmer than its surroundings. In the circuit above, the current at 25 °C is 165 μA and the NTC dissipates 0.27 mW. A small NTC in still air warms up by about 1 °C for every 1 to 2 mW it dissipates (a typical order of magnitude), so here the error is a few tenths of a degree. Don't make the fixed resistor too small; when accuracy matters, power the divider from a GPIO pin and switch it on only for the moment of measurement.
+</Warn>
+
+## Ready-made temperature chips
+
+If you don't want to work through formulas, use a chip that's already linearized and calibrated inside:
+
+- **LM35**: analog output, 10 mV/°C, exactly 250 mV at 25 °C. It needs a supply of 4 V or more, and on a single supply it can't measure below zero.
+- **DS18B20**: digital output over **1-Wire**: one data line plus a 4.7 kΩ pull-up resistor, and many of them can share the same line. Accuracy is ±0.5 °C from −10 to 85 °C, resolution 0.0625 °C, and one 12-bit conversion takes up to 750 ms. It comes in a waterproof stainless-steel probe.
+- **LM75, TMP102**: surface-mount chips with an I²C interface, good for measuring the temperature of the circuit board itself. The LM75 is accurate to about ±2 °C, the TMP102 to ±0.5 °C typical.
+
+## Higher temperatures, higher accuracy
+
+A **thermocouple** is a junction of two different metals welded together. When there's a temperature difference between that junction and the other end, it produces a voltage. A type K thermocouple gives about 41 μV/°C and can measure above 1000 °C; ovens, reflow soldering and kilns all use it. It has two difficulties: the signal is only microvolts, and it measures the **difference** in temperature between the hot end and the cold end, so you have to measure the cold end's temperature (at the terminals) separately and add it back. This is called **cold-junction compensation**. The MAX31855 puts the amplifier, the cold-junction compensation and the ADC in one chip and gives you the temperature directly over SPI, with 0.25 °C resolution.
+
+A **PT100** is a resistor made of platinum: exactly 100 Ω at 0 °C, changing by about 0.385 Ω per degree, so 138.5 Ω at 100 °C. It's very nearly a straight line and stable over the long term, which makes it the standard for precise temperature measurement in industry and the lab. The change is small, so it needs a dedicated chip (such as the MAX31865) and a three-wire or four-wire connection to cancel out the resistance of the leads.
+
+## How to choose
+
+| Sensor | Range | Accuracy | Cost | Interface |
+| --- | --- | --- | --- | --- |
+| NTC thermistor | −40 to 125 °C | ±0.5 to ±1 °C | lowest | analog: divider plus ADC |
+| LM35 | −55 to 150 °C | ±0.5 °C at 25 °C, about ±0.75 °C over the full range | low | analog voltage |
+| DS18B20 | −55 to 125 °C | ±0.5 °C (−10 to 85 °C) | low | 1-Wire |
+| TMP102 | −40 to 125 °C | ±0.5 °C typical, ±2 °C max (−25 to 85 °C) | low | I²C |
+| Type K thermocouple + MAX31855 | −200 to 1350 °C | about ±2 °C | medium | SPI |
+| PT100 + MAX31865 | −200 to 850 °C | ±0.15 to ±0.3 °C | high | SPI |
+
+<Quiz
+  question="You need to monitor 250 °C inside a reflow oven. Which one do you choose?"
+  options={["Type K thermocouple", "DS18B20", "NTC thermistor"]}
+  answer={0}
+  explain="The DS18B20 goes up to 125 °C, and an ordinary NTC can't reach 250 °C either. A thermocouple can measure over a thousand degrees, and with a MAX31855 you read the temperature directly."
+  hints={["", "The DS18B20 tops out at 125 °C; a 250 °C oven is beyond its range.", "An NTC is the cheapest, but common ones only go to about 125 °C, well short of 250 °C."]}
+/>
+
+## Summary
+
+- An **NTC**'s resistance falls as its temperature rises. The B equation converts between resistance and temperature, with $T$ in kelvin.
+- Make a divider from the NTC and a fixed resistor and feed it to an ADC. Choose the fixed resistor equal to the NTC's resistance at the temperature you're measuring; that's where it's most sensitive.
+- Watch out for **self-heating**: the more current, the warmer the NTC makes itself.
+- For everyday use, a DS18B20 or an I²C temperature chip is easiest; for a thousand degrees, use a **thermocouple** with cold-junction compensation; for precision, use a **PT100**.

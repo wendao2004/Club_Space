@@ -1,0 +1,92 @@
+Inductive reactance rises with frequency and capacitive reactance falls, so the two lines always cross at some frequency. At that frequency, an inductor and a capacitor together do something special: they **resonate**. Radio tuning, crystal timing and antenna matching all rely on it, and so does the annoying ringing on the edges of digital signals.
+
+## Energy swings between the inductor and the capacitor
+
+Connect a charged capacitor to an inductor:
+
+1. The capacitor discharges through the inductor, the current gradually grows, and the energy moves from the capacitor's electric field into the inductor's magnetic field.
+2. When the capacitor is empty, the current is at its maximum. The inductor won't let the current change instantly, so it keeps pushing the current along and charges the capacitor the other way.
+3. Once the capacitor is fully charged the other way, the current is zero, and the whole thing happens again in the opposite direction.
+
+It's like a swing trading potential energy and kinetic energy between its highest and lowest points. How fast it goes back and forth depends only on L and C, and is called the **resonant frequency**:
+
+$$
+f_0 = \frac{1}{2\pi\sqrt{LC}}
+$$
+
+It's exactly the frequency where $X_L = X_C$. With L = 1 mH and C = 10 nF:
+
+$$
+f_0 = \frac{1}{2\pi\sqrt{1\ \text{mH} \times 10\ \text{nF}}} \approx 50.3\ \text{kHz}
+$$
+
+## Series resonance
+
+Put R, L and C in series across a signal source. The same current flows through L and C; the voltage on L leads the current by 90° and the voltage on C lags it by 90°, so the two are exactly in antiphase. At the resonant frequency they're equal in size and cancel completely, leaving only the resistor in the loop: the impedance is at its minimum and the current at its maximum.
+
+<ResonanceLab />
+
+Away from $f_0$, the inductive and capacitive reactances are no longer equal, and the part that doesn't cancel holds the current back. So this circuit only “opens the door” to frequencies near $f_0$: it's a band-pass filter.
+
+<Quiz
+  question="A series RLC circuit runs at its resonant frequency. What total impedance does the signal source see?"
+  options={["The inductive plus the capacitive reactance", "Infinite", "Equal to R"]}
+  answer={2}
+  explain="At resonance the inductive and capacitive reactances are equal in size and opposite in effect, so they cancel and only the resistance R is left."
+  hints={["The voltages across L and C are exactly opposite in phase, so their effects don't stack up.", "Maximum impedance is the parallel case. At series resonance, is the loop current at its largest or smallest?", ""]}
+/>
+
+## Q: how sharp the peak is
+
+How sharp the resonant peak is gets described by the **quality factor** $Q$. For a series RLC:
+
+$$
+Q = \frac{1}{R}\sqrt{\frac{L}{C}} = \frac{f_0}{\text{BW}}
+$$
+
+The bandwidth BW is the difference between the two frequencies where the output falls to 0.707 of the peak (−3 dB). In the example above, $\sqrt{L/C}$ is 316 Ω and R is 33 Ω, so Q ≈ 9.6 and the bandwidth is about 50.3 kHz ÷ 9.6 ≈ 5.25 kHz. The smaller the resistance, the lower the losses, the higher the Q and the sharper the peak.
+
+<Warn title="Resonance raises voltages">
+At series resonance, the voltage across L and across C is each Q times the source voltage; they only cancel because they're in antiphase. A loop with Q = 100 driven by a 1 V source has 100 V across its capacitor. Choose the capacitor's voltage rating by that voltage.
+</Warn>
+
+With L and C in parallel, the conclusions flip:
+
+| Comparison | Series resonance | Parallel resonance |
+| --- | --- | --- |
+| Impedance at resonance | Minimum, only R left | Maximum |
+| Signals at $f_0$ | Passed | Blocked |
+| Resonant frequency | $1/(2\pi\sqrt{LC})$ | The same |
+
+## Where it's used
+
+- **Radio tuning**: a coil with a variable capacitor; turning the knob changes C. Whichever station the resonant frequency lines up with is the only one whose signal is kept.
+- **Crystals**: a quartz crystal is a mechanical resonator that behaves electrically like an LC loop with a Q in the tens of thousands, so its frequency is extremely stable.
+- **Antenna matching**: L and C bring an antenna's impedance to 50 Ω, covered in the RF chapter.
+
+## Resonance nobody asked for: ringing
+
+Every piece of wire has parasitic inductance, and every pin has parasitic capacitance. Together they form an LC loop that isn't drawn on the schematic. The edges of digital signals are very steep, and when one hits this loop, the loop oscillates a few times at its own resonant frequency before it stops. This is **ringing**.
+
+<RingingLab />
+
+If the loop resistance is less than $2\sqrt{L/C}$, it oscillates, and the smaller it is, the longer it rings. Common fixes:
+
+- Keep traces and jumper wires as short as you can, to reduce inductance.
+- Put a 22–47 Ω resistor in series at the driver end to add damping.
+- Use the short ground spring on your scope probe. A long ground clip lead is an inductor itself, and can show ringing on the screen that isn't really there.
+
+<Quiz
+  question="L stays the same and C is replaced with one 4 times as large. How does the resonant frequency change?"
+  options={["It halves", "It becomes 4 times higher", "It drops to 1/4"]}
+  answer={0}
+  explain="The resonant frequency is inversely proportional to √(LC). Make C 4 times larger and √(LC) doubles, so the resonant frequency halves."
+  hints={["", "C is in the denominator. Should a bigger C raise or lower the resonant frequency?", "f₀ isn't inversely proportional to C itself; there's a square root around LC."]}
+/>
+
+## Summary
+
+- The resonant frequency is $f_0 = 1/(2\pi\sqrt{LC})$, where the inductive reactance equals the capacitive reactance.
+- Series resonance has minimum impedance; parallel resonance has maximum impedance.
+- Series RLC: $Q = \frac{1}{R}\sqrt{L/C} = f_0 / \text{BW}$, so the smaller the series resistance, the sharper the peak and the narrower the bandwidth; a parallel resistance works the other way, sharper the larger it is.
+- Parasitic L and C resonate too, showing up as ringing on edges; shorter traces and a small series resistor tame it.

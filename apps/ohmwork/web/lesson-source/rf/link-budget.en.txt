@@ -1,0 +1,136 @@
+“How far can this module reach?” is the most common question in wireless design. The answer isn't a guess; it's a bill of additions and subtractions: how much power goes out, how much is lost on the way, and how much the receiver needs at least. This bill is called a **link budget**. Once you can work it out, you'll also see why LoRa is far and slow while Wi-Fi is near and fast.
+
+## Keeping track of power in dBm
+
+A transmitter puts out a few tenths of a watt, and what a receiver picks up is often less than a ten-billionth of a watt. With a span that large, decibels are the only practical choice. **dBm** is power relative to 1 mW:
+
+$$
+P_{\text{dBm}} = 10 \log_{10} \frac{P}{1\ \text{mW}}
+$$
+
+| dBm | Power | Where you see it |
+| --- | --- | --- |
+| 30 | 1 W | walkie-talkies |
+| 20 | 100 mW | Wi-Fi routers, LoRa modules |
+| 10 | 10 mW | 433 MHz remote controls |
+| 0 | 1 mW | a common Bluetooth LE transmit power |
+| −30 | 1 μW | Wi-Fi received right next to the router |
+| −95 | about 0.3 pW | the limit of a BLE receiver |
+
+Two facts are enough: add 3 dB and the power doubles, add 10 dB and it's multiplied by 10. For example, 17 dBm = 20 − 3, half of 100 mW, which is 50 mW.
+
+## One bill
+
+With decibels, gains and losses all become addition and subtraction:
+
+$$
+P_{\text{rx}} = P_{\text{tx}} + G_{\text{tx}} + G_{\text{rx}} - L_{\text{path}} - L_{\text{other}}
+$$
+
+- $P_{\text{tx}}$: transmit power (dBm).
+- $G_{\text{tx}}$, $G_{\text{rx}}$: the gain of the antennas at each end (dBi).
+- $L_{\text{path}}$: the loss from the wave spreading out through space.
+- $L_{\text{other}}$: walls, bodies, feed lines, poor matching.
+
+Transmit power plus transmit antenna gain is the **EIRP** (equivalent isotropically radiated power). That's what regulations limit, so you can't keep adding more by fitting a bigger antenna.
+
+## Path loss
+
+Once a wave leaves the antenna it spreads out in all directions, and the same power is spread over an ever larger sphere. The loss with nothing in the way is the **free-space path loss** (FSPL):
+
+$$
+L_{\text{FSPL}} = 20 \log_{10} d_{\text{km}} + 20 \log_{10} f_{\text{MHz}} + 32.44\ \text{dB}
+$$
+
+Try one: 2.4 GHz at 10 m (0.01 km):
+
+$$
+L = 20 \log_{10} 0.01 + 20 \log_{10} 2400 + 32.44 = -40 + 67.6 + 32.44 \approx 60\ \text{dB}
+$$
+
+At just 10 m, only a millionth of the power is left. From there, **every doubling of distance costs another 6 dB**; every 10 times farther costs another 20 dB.
+
+In the formula, the higher the frequency, the higher the loss: 433 MHz loses about 15 dB less than 2.4 GHz. That's not because air absorbs high frequencies, but because an antenna with the same gain is smaller at a higher frequency, so the area it can “scoop up” is smaller too.
+
+Reality is worse than free space. Typical figures at 2.4 GHz: a wooden door or a drywall partition 3–5 dB, a brick wall 6–10 dB, a concrete load-bearing wall or floor slab 10–20 dB.
+
+## How faint a signal a receiver can hear
+
+The smallest power a receiver can demodulate correctly is its **receiver sensitivity**. Its floor is thermal noise: at room temperature, −174 dBm for every 1 Hz of bandwidth, and nobody escapes it.
+
+$$
+\text{sensitivity} = -174 + 10 \log_{10} B + NF + SNR_{\text{required}}
+$$
+
+$B$ is the bandwidth (Hz); $NF$ is the **noise figure**, the noise the receiver adds itself, typically 5–8 dB; the last term is the signal-to-noise ratio this modulation needs to be demodulated. The first three terms together are the **noise floor**.
+
+| Technology | Bandwidth | $10 \log_{10} B$ | $NF$ | SNR needed | Sensitivity |
+| --- | --- | --- | --- | --- | --- |
+| Wi-Fi (64-QAM) | 20 MHz | 73 dB | 6 dB | about 20 dB | about −75 dBm |
+| Bluetooth LE | 1 MHz | 60 dB | 6 dB | about 13 dB | about −95 dBm |
+| LoRa SF12 | 125 kHz | 51 dB | 6 dB | −20 dB | about −137 dBm |
+
+This table is the reason behind “far and slow, near and fast”. Wi-Fi has a wide bandwidth and dense modulation, so more noise comes in and the SNR it needs is high: it only works up close, and gets hundreds of Mbit/s in return. LoRa has a narrow bandwidth and uses spread spectrum to dig the signal out from 20 dB below the noise floor, so its sensitivity is 60 dB better than Wi-Fi's, which in free space means 1000 times the distance. The price is a data rate of only about 0.3 kbit/s.
+
+## Working out a link
+
+The received power minus the sensitivity is the **link margin**.
+
+<LinkBudgetLab />
+
+It starts as a pair of BLE devices: 0 dBm transmit power, 0 dBi onboard antennas, 10 m apart. The received power is 0 − 60 = −60 dBm, 35 dB above the −95 dBm sensitivity. Drag the extra loss to 30 dB (two load-bearing walls in between) and only 5 dB of margin is left.
+
+You can't use the margin all the way down to 0. Indoors there are reflections everywhere, and where several paths add up they cancel each other in some spots, dropping the signal by 10–20 dB for a moment. This is **fading**. Leave at least 10 dB of fade margin in a design, and 20 dB when it has to be reliable.
+
+<Quiz
+  question="A link has exactly zero margin at 100 m. You replace both antennas with ones that have 3 dB more gain each. In theory, how far can it reach in free space?"
+  options={["About 200 m", "About 130 m", "About 400 m"]}
+  answer={0}
+  explain="The two ends gain 6 dB in total. In free space every 6 dB doubles the distance, so it's 200 m."
+  hints={["", "Each end adds 3 dB, so the total is more than 3 dB; in free space, how many dB double the distance?", "400 m is the distance doubled twice, which takes 12 dB; check how much you actually gained."]}
+/>
+
+## Choosing a common wireless technology
+
+| Technology | Band | Data rate | Range | Power | Typical uses |
+| --- | --- | --- | --- | --- | --- |
+| Wi-Fi | 2.4, 5, 6 GHz | tens of Mbit/s to several Gbit/s | tens of meters indoors | high | internet access, video, cameras |
+| Bluetooth LE | 2.4 GHz | 125 kbit/s–2 Mbit/s | 10–100 m | very low | fitness bands, earbuds, connecting to phones |
+| Zigbee, Thread | 2.4 GHz | 250 kbit/s | 10–100 m, with multi-hop mesh networking | low | smart home |
+| LoRa | 433, 470, 868, 915 MHz | 0.3–50 kbit/s | a few km in cities, over ten km in the open | low | meter reading, agriculture, campus sensors |
+| NB-IoT | carrier bands | tens of kbit/s | anywhere with a cell tower | low | water meters, smoke detectors |
+| LTE Cat.1 | carrier bands | 5 Mbit/s up, 10 Mbit/s down | anywhere with a cell tower | medium | shared bikes, card payment terminals |
+| NFC, HF RFID | 13.56 MHz | 106–424 kbit/s | a few centimeters | tags need no battery | payments, access control |
+| UWB | 6.5, 8 GHz | 6.8 Mbit/s | tens of meters | medium | centimeter-level ranging, digital car keys |
+| 433 MHz remote control | 433.92 MHz | a few kbit/s | tens to over a hundred meters | extremely low | garage doors, doorbells |
+
+The numbers are orders of magnitude. Ask four questions before choosing: how far, how fast, what powers it, and whether the other end is a phone or your own device. To connect to a phone, your only choices are Bluetooth or Wi-Fi; to run a year on a coin cell, don't pick Wi-Fi.
+
+| Need | Common chips and modules |
+| --- | --- |
+| Wi-Fi plus Bluetooth | the ESP32 family (ESP32-C3, ESP32-S3) |
+| BLE, Thread, Zigbee | nRF52832, nRF52840 |
+| LoRa | SX1276, SX1278; SX1262 for new designs |
+| NB-IoT, Cat.1 | Quectel BC26, EC800 |
+| NFC | PN532, RC522 |
+| UWB | DW1000, DW3000 |
+
+<Tip title="Start with a certified module">
+A product that transmits radio has to pass radio certification before it goes on sale: SRRC type approval in China, FCC in the US, CE in the EU. Using a module that's already certified saves you most of the RF testing.
+</Tip>
+
+<Quiz
+  question="A soil moisture sensor on a hillside sends a few dozen bytes every 10 minutes, is 3 km from the gateway, and runs on batteries. Which technology fits?"
+  options={["Wi-Fi", "Bluetooth LE", "LoRa"]}
+  answer={2}
+  explain="Very little data, a long distance and a need to save power: that's exactly LoRa's place. It trades a very low data rate for a sensitivity of about −137 dBm. Wi-Fi and BLE fall tens of dB short in the link budget."
+  hints={["Wi-Fi draws a lot of power and its sensitivity is only about −75 dBm; it's made for tens of meters indoors, and batteries won't last.", "BLE saves power, but with about −95 dBm sensitivity it typically reaches 10 to 100 m, far short of 3 km.", ""]}
+/>
+
+## Summary
+
+- 0 dBm = 1 mW; add 3 dB to double, add 10 dB to multiply by 10.
+- Received power = transmit power + both antenna gains − path loss − other losses: nothing but addition and subtraction.
+- In free space, every doubling of distance costs another 6 dB; the higher the frequency, the higher the loss at the same distance.
+- Sensitivity = −174 + 10·log B + noise figure + required SNR: the narrower the bandwidth and the simpler the modulation, the farther you can hear, and the slower it goes.
+- Leave at least 10–20 dB of link margin for fading; for wireless products, prefer certified modules.

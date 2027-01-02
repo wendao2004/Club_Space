@@ -1,0 +1,105 @@
+A microcontroller pin can only output two levels, high and low. So where do the values in between come from, when you want an LED at half brightness or a motor at half speed? The trick is to switch on, off, on, off very fast, and adjust what share of the time it's “on”. That's **PWM** (pulse-width modulation).
+
+## The duty cycle sets the average
+
+PWM is a square wave with a fixed period. Within one period $T$, the time the signal stays high is $t_{on}$, and its share of the period is the **duty cycle**:
+
+$$
+D = \frac{t_{on}}{T}
+$$
+
+As long as the switching is fast enough, what the load feels is the average:
+
+$$
+V_{avg} = D \times V_H
+$$
+
+A 5 V high level with a 30% duty cycle: $V_{avg} = 0.3 \times 5\ \text{V} = 1.5\ \text{V}$.
+
+<PwmLab />
+
+As you drag the duty cycle, the period stays the same; only the width of the high part in each period changes. That's exactly what “pulse-width modulation” means. Lower the frequency below a few tens of hertz and the LED no longer dims; it blinks on and off instead: the average hasn't changed, your eye just keeps up now.
+
+<Quiz
+  question="A 5 V PWM signal has a 20% duty cycle. What is the average voltage?"
+  options={["2 V", "4 V", "1 V"]}
+  answer={2}
+  explain="Average voltage = duty cycle × high-level voltage = 0.2 × 5 V = 1 V."
+  hints={["2 V is the average at 40% duty; double-check what 20% is as a decimal.", "4 V comes from the 80% of the time spent low; the average depends on how long the output is high.", ""]}
+/>
+
+## Why it's efficient
+
+To run a 12 V motor at half speed, you could put a resistor in series to drop 6 V. With a motor current of 1 A, the resistor wastes $6\ \text{V} \times 1\ \text{A} = 6\ \text{W}$ as heat.
+
+PWM uses a switch instead. When it's off no current flows, and when it's on there's almost no voltage across it, so it barely heats up in either state. Switching the same 1 A with a MOSFET whose on-resistance is 50 mΩ, the loss while it's on is just $I^2 R = 1^2 \times 0.05 = 0.05\ \text{W}$. It's the same reason switching power supplies are efficient.
+
+## Choosing the frequency
+
+The duty cycle sets the average; the frequency decides whether the load “notices” the switching.
+
+| Use | Typical frequency | Why |
+| --- | --- | --- |
+| LED dimming | a few hundred Hz or more | too low and the eye sees flicker; above 1 kHz, phone cameras are also unlikely to show stripes |
+| DC motor speed control | above 20 kHz | lower and you can hear the motor whine; 20 kHz is beyond human hearing |
+| Servos | 50 Hz (20 ms period) | that's the convention; see the note below |
+| PWM as a DAC | the higher the better | the higher the frequency, the smaller the ripple after filtering |
+
+Higher isn't always better, though: each switching event costs a little energy, and frequency and resolution trade off against each other, as the next section works out.
+
+<Note title="Servos use PWM differently">
+A servo doesn't look at the average voltage but at the width of the pulse itself: one pulse every 20 ms, where 1 ms wide turns it to one end, 1.5 ms centers it, and 2 ms turns it to the other end. How it turns the width into an angle is in [Servos and closed loops](/learn/motors/servo).
+</Note>
+
+## Resolution
+
+PWM is made by a timer that counts: the counter counts from 0 up to its maximum, and the output is high until it reaches a compare value and low after that. An 8-bit counter divides the duty cycle into 256 steps; Arduino's `analogWrite(pin, 128)` gives a duty cycle of about half.
+
+One period is one full lap of the counter, so:
+
+$$
+f_{PWM} = \frac{f_{clk}}{2^N}
+$$
+
+A 16 MHz timer clock with 8-bit resolution: $16\ \text{MHz} \div 256 = 62.5\ \text{kHz}$. If you want 10 bits (1024 steps), the most you can get is $16\ \text{MHz} \div 1024 \approx 15.6\ \text{kHz}$.
+
+## Driving large loads
+
+A microcontroller pin can usually supply only a few to twenty milliamps: enough for one LED, not for a motor or an LED strip. The lesson on [MOSFETs](/learn/semiconductors/mosfet) covered the approach: the PWM pin drives the gate of an N-channel MOSFET, and the MOSFET switches the load current.
+
+- Choose a logic-level MOSFET that turns fully on at 3.3 V or 5 V, such as the AO3400.
+- Put a resistor of about 100 Ω in series with the gate, and a 10 kΩ pull-down resistor from the gate to ground so it's off at power-up.
+
+<Warn title="Don't connect a motor straight to a pin">
+A motor draws several times its running current when it starts, and it produces a back-EMF when switched off; connected directly to a pin, it will burn out the microcontroller. Inductive loads such as motors and relays need a flyback diode across them. For how large that starting current is, see [DC motors](/learn/motors/dc-motor).
+</Warn>
+
+## PWM plus RC: a simple DAC
+
+Add an RC low-pass filter after the PWM pin to filter out the switching frequency, and what's left is the average voltage. Turn on “Add an RC low-pass filter” on the bench to see the effect.
+
+What the filter doesn't remove is **ripple**. When the PWM period is much shorter than $RC$, the ripple's peak-to-peak value is about:
+
+$$
+\Delta V \approx V_H \cdot D(1 - D) \cdot \frac{T}{RC}
+$$
+
+$R$ = 10 kΩ, $C$ = 1 μF ($RC$ = 10 ms), 5 V, 30%, 1 kHz: $\Delta V \approx 5 \times 0.3 \times 0.7 \times (1\ \text{ms} / 10\ \text{ms}) = 0.105\ \text{V}$. Raise the frequency to 20 kHz and the ripple drops to about 5 mV.
+
+The price is a slower response: after the duty cycle changes, the output takes about 5 times $RC$ (50 ms here) to settle.
+
+<Quiz
+  question="When PWM controls a DC motor's speed, the frequency is often chosen above 20 kHz. What is the main reason?"
+  options={["To stay out of the range human ears can hear, so the motor doesn't whine", "To make the motor spin faster", "To improve the duty cycle's resolution"]}
+  answer={0}
+  explain="The motor's windings vibrate at the PWM frequency and make a sound. Above 20 kHz, people can't hear it. The higher the frequency, the harder it actually is to get high resolution."
+  hints={["", "Speed follows the average voltage, which the duty cycle sets; frequency only changes how fast it switches.", "With a fixed clock, a higher PWM frequency leaves fewer steps per period, so resolution actually drops."]}
+/>
+
+## Summary
+
+- **Duty cycle** $D = t_{on} / T$; average voltage $V_{avg} = D \times V_H$.
+- The switch is either fully on or fully off, and it uses almost no power in either state, which is why PWM control is efficient.
+- Use a few hundred Hz or more for LED dimming and above 20 kHz for motors; servos use PWM differently, at 50 Hz with 1–2 ms pulses.
+- $N$ bits of resolution give $2^N$ steps; with a fixed clock, the higher the resolution, the lower the PWM frequency.
+- Drive large loads through a MOSFET; PWM plus an RC low-pass is a simple DAC, and the higher the frequency, the smaller the ripple.

@@ -1,0 +1,87 @@
+The last lesson ended with this: a capacitor's reactance gets smaller as the frequency rises. Wire it up with a resistor as a voltage divider, and the divider ratio changes with frequency. That's a **filter**: it lets some frequencies through and weakens others. The RC filter, made of just one resistor and one capacitor, is the most common kind in circuits.
+
+## A voltage divider that changes with frequency
+
+**Low-pass filter**: the resistor on top, the capacitor below, and the output taken across the capacitor.
+
+- At low frequencies the capacitive reactance is far larger than the resistance, so almost all the voltage lands on the capacitor and the output is about equal to the input.
+- At high frequencies the capacitive reactance is far smaller than the resistance, so the capacitor “shorts” the output to ground and the output is close to 0.
+
+Swap the resistor and the capacitor and take the output across the resistor, and you get a **high-pass filter**: high frequencies get through, while low frequencies and DC are blocked.
+
+## Cutoff frequency
+
+The dividing line between passing and weakening is the frequency where the capacitive reactance exactly equals the resistance. It's called the **cutoff frequency** $f_c$:
+
+$$
+f_c = \frac{1}{2\pi R C}
+$$
+
+With R = 1.5 kΩ and C = 100 nF:
+
+$$
+f_c = \frac{1}{2\pi \times 1500\ \Omega \times 100\ \text{nF}} \approx 1.06\ \text{kHz}
+$$
+
+At the cutoff frequency, the output amplitude is 0.707 times the input, shifted by 45°. Not half, because the voltages on the resistor and the capacitor are 90° apart and combine like a right triangle. 0.707 times is −3 dB in decibels, so the cutoff frequency is also called the “−3 dB point”.
+
+$RC$ is the time constant $\tau$ from the capacitors lesson, so $f_c = 1/(2\pi\tau)$: the slower an RC charges and discharges, the lower its cutoff frequency.
+
+<RcFilterLab />
+
+The top graph in the lab is called a **Bode plot**: frequency on the horizontal axis (log scale) and gain (in decibels) on the vertical one. It shows at a glance what the filter does to each frequency. How decibels work is left for the last lesson of this chapter; for now, remember two values: −3 dB is 0.707 times, and −20 dB is 1/10.
+
+<Quiz
+  question="A low-pass filter has R = 10 kΩ and C = 10 nF. Roughly what is its cutoff frequency?"
+  options={["1.6 kHz", "160 Hz", "16 kHz"]}
+  answer={0}
+  explain="fc = 1 / (2π × 10 kΩ × 10 nF) = 1 / (2π × 0.1 ms) ≈ 1.6 kHz."
+  hints={["", "160 Hz goes with RC = 1 ms. Redo 10 kΩ × 10 nF in seconds, remembering nF is 10⁻⁹ F.", "In the lesson, 1.5 kΩ with 100 nF cuts off near 1 kHz. Is this RC an order of magnitude smaller than that?"]}
+/>
+
+## Roll-off: −20 dB per decade
+
+Past the cutoff frequency, a low-pass filter's output doesn't vanish at once; it falls in inverse proportion to frequency:
+
+| Frequency | Output ÷ input | Decibels |
+| --- | --- | --- |
+| $0.1\,f_c$ | 0.995 | −0.04 dB |
+| $f_c$ | 0.707 | −3 dB |
+| $2\,f_c$ | 0.447 | −7 dB |
+| $10\,f_c$ | 0.1 | −20 dB |
+| $100\,f_c$ | 0.01 | −40 dB |
+
+Every time the frequency goes up 10 times, the output shrinks to 1/10. This slope is called “−20 dB per decade”, and every first-order filter shares it. For a high-pass filter, flip this table left to right: the lower the frequency, the more it's attenuated.
+
+That's also where its limits are:
+
+- **Not steep enough.** At twice the cutoff frequency, 45% of the signal is still left. If you want to keep 1 kHz and remove 2 kHz, a first-order RC can't do it; you need several stages or an active filter, which the op-amp lessons cover.
+- **Sensitive to loading.** Whatever circuit you connect to the output ends up in parallel with the capacitor (or the resistor) and changes the divider ratio and the cutoff frequency. The next stage's input impedance should be at least ten times R.
+
+## Using it in real circuits
+
+| Use | Type | Typical values | Cutoff frequency |
+| --- | --- | --- | --- |
+| Smoothing PWM into steady DC | Low-pass | 10 kΩ + 1 μF | 15.9 Hz |
+| Removing high-frequency noise at an ADC input | Low-pass | 1 kΩ + 100 nF | 1.59 kHz |
+| Debouncing a button | Low-pass | 10 kΩ + 100 nF | 159 Hz |
+| DC-blocking coupling for audio | High-pass | 1 μF + 10 kΩ | 15.9 Hz |
+
+<Tip title="Where to put the cutoff frequency">
+Keep the signal you want below 1/5 of $f_c$, and the interference you want to remove above 10 times $f_c$. For example, filtering 1 kHz PWM with a 15.9 Hz low-pass: the PWM frequency is 63 times the cutoff frequency, so the ripple is cut to about 1/63. The price is a slower output: with a 10 ms time constant, it takes about 50 ms to settle.
+</Tip>
+
+<Quiz
+  question="The input to a first-order low-pass filter is at 10 times its cutoff frequency. Roughly how large is the output compared with the input?"
+  options={["0.707 times", "1/10", "1/100"]}
+  answer={1}
+  explain="Past the cutoff frequency it falls by 20 dB per decade, which means the amplitude shrinks to 1/10."
+  hints={["0.707 holds only at the cutoff frequency. Above it, the output keeps falling.", "", "1/100 is −40 dB. How much does a first-order low-pass attenuate at 10 times its cutoff?"]}
+/>
+
+## Summary
+
+- An RC filter is a voltage divider whose ratio changes with frequency: output across the capacitor is low-pass, across the resistor is high-pass.
+- The cutoff frequency is $f_c = 1/(2\pi RC)$; there the output is 0.707 times the input, or −3 dB.
+- Well above the cutoff frequency it falls by 20 dB per decade: the amplitude shrinks to 1/10; from $f_c$ to $10f_c$ it only drops about 17 dB more (−3 dB to −20 dB).
+- A first-order filter has a gentle transition and is sensitive to loading; it's commonly used to smooth PWM, remove noise, block DC and debounce buttons.

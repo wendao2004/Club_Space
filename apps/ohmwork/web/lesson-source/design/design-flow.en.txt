@@ -1,0 +1,121 @@
+Earlier lessons taught parts and building blocks. This lesson lines them up into a pipeline that starts from a one-line requirement and ends with a working board. The whole way through, it uses the same small project: a battery-powered temperature and humidity logger.
+
+## Write the requirements as numbers
+
+“Make a temperature and humidity meter” isn't a requirement. **Requirements** answer five questions, and every answer has a number:
+
+| Question | The logger's answer |
+| --- | --- |
+| Function | Measure temperature and humidity once a minute, store it in flash, export it over serial |
+| Power | One CR2032 coin cell, lasting a full year |
+| Size | Board no larger than 40 mm × 30 mm |
+| Cost | Parts under $5 |
+| Environment | Indoors, 0–50°C |
+
+Every decision after this, you come back and check against this table.
+
+Think of the size together with the case. Turnery happens to take apart a [desktop thermo-hygrometer](https://turnery.linjiejim.com/en/learn/teardown/enclosure): how the two halves line up, and how the screw bosses clamp the board.
+
+## Draw a block diagram, choose the key parts
+
+A **system block diagram** breaks the requirements into boxes: one box per function, with the interface and voltage written on each link. This step doesn't worry about exactly how things are wired; it only settles which blocks there are and how they talk to each other.
+
+<Figure caption="System block diagram of the temperature and humidity logger">
+<LoggerBlockDiagram />
+</Figure>
+
+Picking a specific part number for each box is called **part selection**. Look at four things:
+
+| Look at | Ask yourself |
+| --- | --- |
+| Supply | Can I buy it now, at what price, and is it about to be discontinued |
+| Package | Can I solder it myself? Beginners should steer clear of BGA and fine-pitch QFN |
+| Documentation | Is the datasheet complete, and are there example projects |
+| Reference design | Is there an official development board schematic to copy from |
+
+## Work out the power before you start
+
+Whether “one coin cell for a year” is possible can be worked out before drawing anything. A battery-powered device spends most of its time asleep and wakes now and then to work briefly. If it wakes every $T$ and works for $t_{on}$ each time, the average current is a weighted average of the two parts:
+
+$$
+I_{avg} = I_{run} \times \frac{t_{on}}{T} + I_{sleep} \times \left(1 - \frac{t_{on}}{T}\right)
+$$
+
+With the microcontroller drawing 5 mA running and 2 μA asleep, waking for 0.2 s every 60 s:
+
+$$
+I_{avg} = 5\ \text{mA} \times \frac{0.2}{60} + 2\ \mu\text{A} \approx 16.7\ \mu\text{A} + 2\ \mu\text{A} = 18.7\ \mu\text{A}
+$$
+
+The sensor draws about 1 mA while working and about 0.2 μA asleep, which averages out the same way to about 3.5 μA, so the total is about 22 μA. Battery life is capacity divided by average current: 220 mAh ÷ 0.022 mA ≈ 9900 hours, about 413 days.
+
+That's an ideal estimate: it leaves out the current for writing and erasing the Flash, and a coin cell doesn't deliver its full rated capacity in the cold or under current pulses. With only 13% to spare over a year the margin is thin; once the board exists, measure the real current of one wake-up and check again.
+
+<PowerBudgetLab />
+
+Turn on an always-on indicator LED, or keep the microcontroller from sleeping, and battery life drops from a year to a few days. Finding a problem like this on paper is far cheaper than finding it on a board.
+
+<Tip title="The regulator draws current too">
+The common AMS1117 has a quiescent current of about 5 mA, over a thousand times the whole system's sleep current. For battery power, pick an LDO with a quiescent current of only a few microamps, or run straight from the 3 V cell.
+</Tip>
+
+<Quiz
+  question="The logger wakes for 0.2 s every 60 s and averages about 22 μA. Stretch the wake interval to 10 minutes and change nothing else. Roughly how many times longer does the battery last?"
+  options={["10 times: the battery lasts as many times longer as the interval", "No change", "About 5 times: the sleep current doesn't go away"]}
+  answer={2}
+  explain="The working part, about 20 μA for the microcontroller and sensor together, drops to a tenth, about 2 μA; but their combined 2.2 μA of sleep current is still there, so the average is about 4.2 μA, a fifth of before. Stretch the interval further and the sleep current is all that matters."
+  hints={["A longer interval only thins out the working part. The sleep current flows all the time; does it shrink to a tenth too?", "Waking a tenth as often shrinks the working part's share too, so the average current can't stay the same.", ""]}
+/>
+
+## Draw the schematic, check it item by item
+
+A schematic isn't drawn from a blank page: piece together the reference design and the typical application circuits from each part's datasheet, then adapt them to the requirements. When it's done, don't start the board yet; go through this checklist:
+
+| Check | Look at |
+| --- | --- |
+| Power | Is every voltage right, is there enough current, is there reverse protection |
+| Decoupling | 100 nF beside every supply pin |
+| Pull-ups | Do I²C, reset and open-drain outputs have pull-up resistors |
+| Unused pins | Handled as the datasheet says; no floating inputs |
+| Debug interface | Are the programming port and the serial port brought out |
+| Test points | Is there somewhere to put a probe on the supplies and key signals |
+
+## From PCB to power-up
+
+Next come PCB placement and routing, rule checks, fabrication, assembly and power-up, and then fixing what you found in the next revision. Click through to see what each step produces and where it tends to go wrong:
+
+<DesignFlowLab />
+
+Schematics and PCBs are drawn in **EDA** software. Three are common:
+
+| Software | Notes |
+| --- | --- |
+| KiCad | Free and open source, runs on all three major operating systems |
+| EasyEDA | Free and runs in the browser, with its parts library tied to LCSC ordering and JLCPCB fabrication |
+| Altium Designer | Commercial, common in companies |
+
+EDA software also exports the **BOM** (bill of materials): each part's number, package and quantity. Purchasing and costing both depend on it.
+
+<Warn title="The first power-up">
+Use an adjustable bench supply with the current limit set to a few tens of milliamps. Solder only the power section first, measure that the voltages are right, then solder the rest and power it up one block at a time. Put a battery straight in, and if anything is shorted, all you can do is watch it smoke.
+</Warn>
+
+<Tip title="Prove it before you draw the board">
+For any circuit you're not sure of, build it first on a breadboard with a development board and get it working. A board order takes days to arrive; changing a wire on a breadboard takes seconds.
+</Tip>
+
+<Quiz
+  question="The first prototype board is soldered. What's the safest way to power it up the first time?"
+  options={["Connect a current-limited bench supply and measure each supply voltage first", "Put in the battery and see whether it works", "Load the program first and take it from there"]}
+  answer={0}
+  explain="Check the power first. A current-limited supply drops its voltage on a short, which avoids most damage but doesn't guarantee nothing breaks, so switch off as soon as the current looks wrong; once every supply voltage is right, load the program and check the functions."
+  hints={["", "A battery doesn't limit current. If something on the board is shorted, how big is the current, and would you catch it in time?", "Before loading a program, the chip needs the right supply. With the voltages unchecked, you can't tell a power problem from a program problem."]}
+/>
+
+## Summary
+
+- The flow: requirements → block diagram → part selection → schematic → review → PCB → fabrication and assembly → bring-up → iterate.
+- Write requirements as numbers; for part selection look at supply, package, documentation and reference designs.
+- For battery power, work out the power first: the average current is the weighted average of working and sleeping, and battery life = capacity ÷ average current.
+- Start the schematic from the reference design and the datasheets' typical circuits, and check it against a list when done.
+- Power up the first time from a current-limited supply, one block at a time; prove any uncertain circuit on a breadboard first.

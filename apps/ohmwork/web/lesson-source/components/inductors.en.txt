@@ -1,0 +1,110 @@
+A capacitor keeps its voltage from jumping. An inductor is its mirror image: it keeps its **current** from jumping. Relays, motors and switching power supplies are full of coils, and if you don't understand this one rule, sooner or later you'll burn out a transistor.
+
+## An inductor is the inertia of current
+
+Wind a wire into a coil and you have an **inductor**. Current through the coil builds a magnetic field, and the field stores energy. To change the current you first have to change the field, and the field won't change right away: if the current tries to grow, the coil produces a voltage that pushes back; if the current tries to shrink, the coil produces a voltage that keeps it flowing.
+
+Think of water: an inductor is a heavy water wheel in the pipe. For the flow to speed up, the wheel has to be spun up first; if the flow is cut off, the wheel's inertia keeps shoving water forward.
+
+Inductance is written $L$ and measured in **henries** (H), usually mH and μH.
+
+## The voltage depends on how fast the current changes
+
+The voltage across a coil is proportional to how fast the current through it changes:
+
+$$
+V = L \frac{\Delta I}{\Delta t}
+$$
+
+Example: in a 100 mH coil, the current changes by 0.1 A in 1 ms, so $V = 0.1\ \text{H} \times 0.1\ \text{A} \div 0.001\ \text{s} = 10\ \text{V}$.
+
+The formula tells you two things:
+
+- When the current is steady, the voltage is 0. In DC steady state an inductor is just a piece of wire, with only the resistance of its winding left.
+- The faster the current changes, the higher the voltage. To drop the current to zero instantly would take an infinite voltage. So **the current through an inductor can't change instantly**.
+
+## Switching on: the current creeps up
+
+A real coil is an inductance $L$ in series with its winding resistance $R$. Once the supply is connected, the current rises exponentially with the **time constant**
+
+$$
+\tau = \frac{L}{R}
+$$
+
+and after about 5τ settles at $V / R$. The energy then stored in the magnetic field is
+
+$$
+E = \frac{1}{2} L I^2
+$$
+
+Example: 12 V across a 100 mH, 120 Ω coil. $\tau = 0.1 \div 120 \approx 0.83\ \text{ms}$, the steady current is $12 \div 120 = 100\ \text{mA}$, and the stored energy is $0.5 \times 0.1 \times 0.1^2 = 0.5\ \text{mJ}$.
+
+## Switching off: back-EMF and the flyback diode
+
+Open the switch and the current loses its path, but it can't change instantly. The coil drives the voltage higher and higher until something breaks down and lets the current keep flowing: an arc jumps between mechanical contacts, or a transistor breaks down. This high voltage is called **back-EMF**. It can be anywhere from tens to hundreds of volts, far above the supply voltage.
+
+The fix is a diode connected backward across the coil, called a **flyback diode**. In normal operation it doesn't conduct; at the instant of turn-off, the coil current detours through it back into the coil and is slowly used up in the winding resistance.
+
+<InductorKickLab />
+
+| After the switch opens | No diode | With a flyback diode |
+| --- | --- | --- |
+| Coil current | Cut off within tens of microseconds | Keeps flowing through the diode; takes several milliseconds to die away |
+| Voltage across the switch | A spike of several hundred volts | Supply voltage + 0.7 V |
+| Where the 0.5 mJ of stored energy goes | Burned in the contacts or the transistor | Used up in the winding resistance and the diode |
+
+The faster the current is cut off, the higher the voltage: that's $V = L\,\Delta I / \Delta t$ at work. The 350 V in the lab is an estimate based on the contacts arcing; the real figure depends on what breaks down first.
+
+<Warn title="Inductive loads need a flyback diode">
+Whenever a transistor or MOSFET drives a relay, motor or solenoid valve, put a flyback diode across the coil; the 1N4148 and 1N4007 are common choices. It goes in backward: the diode's cathode (the end with the stripe) faces the positive supply. Connecting it forward shorts out the supply.
+</Warn>
+
+<Quiz
+  question="12 V is connected to a coil with L = 50 mH and a winding resistance of 100 Ω. What are the time constant and the steady current?"
+  options={["5 ms, 120 mA", "0.5 ms, 120 mA", "0.5 ms, 240 mA"]}
+  answer={1}
+  explain="τ = L ÷ R = 0.05 ÷ 100 = 0.5 ms. In steady state the inductor acts like a wire, so I = 12 V ÷ 100 Ω = 120 mA."
+  hints={["τ = L / R. Convert 50 mH to henries before dividing by 100 Ω.", "", "240 mA is 12 ÷ 50, using the inductance figure. At steady state only the winding resistance limits the current."]}
+/>
+
+<Quiz
+  question="When a relay coil is switched off, why does a voltage far above the supply appear across the switch?"
+  options={["The coil current can't change instantly, so the coil induces a high voltage to keep it flowing", "The supply puts out a higher voltage at the instant it's disconnected", "The coil's resistance suddenly goes up"]}
+  answer={0}
+  explain="V = L·ΔI/Δt: the current is cut off in a very short time, so the rate of change is huge and the coil induces a very high voltage."
+  hints={["", "The supply stays at its voltage and can't produce more when the switch opens. Think about what's stored in the coil's magnetic field.", "The winding resistance belongs to the wire and doesn't change. What changes is the current; think of V = L·ΔI/Δt."]}
+/>
+
+## Common inductors
+
+| Kind | Where it's used | Key points |
+| --- | --- | --- |
+| Power inductor | Stores energy in DC-DC switching supplies | A few μH to a few hundred μH; check the saturation current and DC resistance |
+| Ferrite bead | In series with a power or signal line | Acts like a resistor at high frequencies, turning noise into heat; specified like “600 Ω @ 100 MHz” |
+| Common-mode choke | Power inlets and paired lines such as USB | Two windings on one core block common-mode noise and leave the normal signal almost untouched |
+
+A **transformer** is two coils sharing one core: it converts an AC voltage by the turns ratio, and the two sides are electrically isolated.
+
+When you choose a power inductor, look at two parameters first:
+
+- **Saturation current**: above it, the core saturates, the inductance drops sharply, and the current shoots up out of control.
+- **DC resistance** (DCR): the resistance of the winding, which sets the heating $I^2 R$.
+
+Relay and motor coils aren't called inductors, but that's exactly what they are, and all the rules above apply. A motor that is turning adds a second kind of back-EMF; that comes in [DC motors](/learn/motors/dc-motor).
+
+## Capacitors and inductors side by side
+
+| | Capacitor | Inductor |
+| --- | --- | --- |
+| What can't change instantly | Voltage | Current |
+| Basic relation | $I = C\,\Delta V / \Delta t$ | $V = L\,\Delta I / \Delta t$ |
+| Time constant | $RC$ | $L / R$ |
+| Stored energy | $\frac{1}{2} C V^2$ | $\frac{1}{2} L I^2$ |
+| In DC steady state | An open circuit | A wire |
+
+## Summary
+
+- **The current through an inductor can't change instantly**; $V = L\,\Delta I / \Delta t$, and in DC steady state it acts like a wire.
+- When a coil is switched on, its current rises with $\tau = L / R$, settles at $V / R$, and stores $\frac{1}{2} L I^2$.
+- Switching off an inductive load produces a **back-EMF** of tens to hundreds of volts, so it needs a **flyback diode** across it.
+- For power inductors, check the saturation current and DC resistance; ferrite beads and common-mode chokes deal with noise.

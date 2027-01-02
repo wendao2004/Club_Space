@@ -1,0 +1,107 @@
+Temperature, sound, light: quantities in the real world are voltages that vary continuously, while a microcontroller only knows numbers made of 0s and 1s. An **ADC** (analog-to-digital converter) turns a voltage into a number, and a **DAC** (digital-to-analog converter) turns a number back into a voltage. They're the gateways between the analog world and the digital one.
+
+## Sampling and quantization
+
+An ADC does two things:
+
+- **Sampling**: it looks at the input voltage at fixed intervals. How many times it looks per second is the **sample rate**.
+- **Quantization**: it rounds the voltage it sees to the nearest step and uses that step's number as the reading. How finely the steps are divided is the **resolution**.
+
+One makes the signal discrete in time, the other in amplitude. Both steps throw away some information, and the design job is to make sure what's thrown away doesn't matter.
+
+## Resolution and the LSB
+
+An $N$-bit ADC divides the range from 0 to its **reference voltage** $V_{ref}$ into $2^N$ steps. The gap between two neighboring steps is 1 **LSB**, the smallest change in voltage the ADC can resolve:
+
+$$
+\text{LSB} = \frac{V_{ref}}{2^N}
+$$
+
+12 bits with a 3.3 V reference: $3.3\ \text{V} \div 4096 \approx 0.806\ \text{mV}$, about 0.8 mV.
+
+To turn a reading $D$ back into a voltage, multiply it by the LSB:
+
+$$
+V_{in} \approx D \times \frac{V_{ref}}{2^N}
+$$
+
+With a reading of 2048, $V_{in} \approx 2048 \times 0.806\ \text{mV} \approx 1.65\ \text{V}$, exactly half the range.
+
+| Bits | Steps | LSB ($V_{ref}$ = 3.3 V) |
+| --- | --- | --- |
+| 8 | 256 | 12.9 mV |
+| 10 | 1024 | 3.22 mV |
+| 12 | 4096 | 0.806 mV |
+| 16 | 65536 | 50.4 μV |
+
+<AdcLab />
+
+Turn the resolution down to 2–3 bits and the steps get visibly taller; lower the sample rate and they get wider. Then push the input frequency above half the sample rate, and an extra dashed line appears on the plot. The next section explains it.
+
+<Warn title="Resolution is not accuracy">
+Resolution says how fine the steps are; accuracy says how far the reading is from the true value. A ruler marked to 0.1 mm but printed crooked has high resolution and poor accuracy. A 12-bit ADC's 1 LSB is only 0.024% of its range, but if you use the 3.3 V supply directly as the reference and the supply is 2% off, every reading is 2% off with it.
+</Warn>
+
+## The sampling theorem and aliasing
+
+How high does the sample rate need to be? The **sampling theorem** gives the lower limit: the sample rate must be more than twice the signal's highest frequency.
+
+$$
+f_s > 2 f_{max}
+$$
+
+Half the sample rate, $f_s / 2$, is called the **Nyquist frequency**. Components of the input above it don't disappear; they disguise themselves as a low-frequency signal and mix in. This is called **aliasing**. The false signal's frequency is the difference between the input frequency and a whole multiple of the sample rate:
+
+$$
+f_{alias} = |f_{in} - k f_s|
+$$
+
+Sample a 900 Hz sine wave at 1 kHz: $|900 - 1000| = 100\ \text{Hz}$, and the data looks like a 100 Hz signal. Once sampled, it's identical to a real 100 Hz signal, and no software can pick it out.
+
+So an analog low-pass filter **before** the ADC has to remove the components above $f_s / 2$. This filter is called an **anti-aliasing filter**. The simplest is the first-order low-pass from the lesson “RC filters”: with $R$ = 1 kΩ and $C$ = 100 nF, the cutoff frequency is $f_c = 1 / (2\pi RC) \approx 1.6\ \text{kHz}$. A first-order RC rolls off slowly, so in practice the sample rate is usually set to 5–10 times the signal's highest frequency, leaving the filter some room.
+
+<Quiz
+  question="An ADC samples at 8 kHz and the input is a 5 kHz sine wave. What frequency does the sampled data look like?"
+  options={["5 kHz", "4 kHz", "3 kHz"]}
+  answer={2}
+  explain="The Nyquist frequency is 4 kHz. 5 kHz is above it, so it aliases: |5 − 8| = 3 kHz."
+  hints={["5 kHz is above half the sample rate, so the samples can't keep up with it; it won't still look like 5 kHz.", "4 kHz is the Nyquist frequency, just the limit; work out how far 5 kHz is from 8 kHz.", ""]}
+/>
+
+## Two common kinds of ADC
+
+| Type | How it works | Features | Examples |
+| --- | --- | --- | --- |
+| **SAR** (successive approximation) | like weighing with a balance: compare bit by bit starting from the top, $N$ comparisons for $N$ bits | fast, 10–16 bits | the ADC built into a microcontroller |
+| **ΔΣ** (delta-sigma) | quantize very coarsely at a very high rate, then average with a digital filter | 16–24 bits, slow | HX711 (weighing), ADS1115 |
+
+## DACs: turning numbers back into voltages
+
+A DAC does the reverse. The classic structure is an **R-2R resistor ladder**: each bit controls a switch, the resistor network adds up each bit's contribution by its weight, and a value $D$ gives an output of $V_{ref} \times D / 2^N$. Some microcontrollers have a DAC built in; if yours doesn't, you can add an external MCP4725 (12 bits, I²C interface).
+
+There's also a homemade way that needs no DAC: output a square wave with an adjustable duty cycle using PWM, then average it with an RC low-pass stage. The next lesson is all about it.
+
+## Pitfalls of a microcontroller's built-in ADC
+
+| Pitfall | Symptom | Fix |
+| --- | --- | --- |
+| Source impedance too high | Inside the ADC is a sampling capacitor that has to charge fully within a very short sampling time. If the source's resistance is too large it can't, so the reading is low or carries leftovers from the previous channel | keep the source impedance under about 10 kΩ; put a 100 nF capacitor on the pin; add an op-amp follower; or lengthen the sampling time |
+| Inaccurate reference voltage | With the supply as the reference, the supply's ripple and its changes with load make the readings drift | for absolute voltages, use the chip's internal reference or an external reference; for dividers such as potentiometers and thermistors, run the divider and the ADC from the same reference so the errors cancel |
+| Noise | the input is constant but the last few digits of the reading jump around | average several samples. Averaging $n$ times reduces random noise to $1/\sqrt{n}$: 16 samples leave a quarter of the noise |
+| Input over range | an input above the reference just reads full scale; above the supply voltage it may damage the pin | divide it down first, and add clamp protection where needed |
+
+<Quiz
+  question="A 10-bit ADC with a 5 V reference reads 512. Roughly what is the input voltage?"
+  options={["About 2.5 V", "About 1.25 V", "About 5 V"]}
+  answer={0}
+  explain="LSB = 5 V ÷ 1024 ≈ 4.88 mV, and 512 × 4.88 mV ≈ 2.5 V. The reading is exactly half of full scale."
+  hints={["", "1.25 V is what a reading of 256 means; 10 bits give 1024 steps, so see what fraction 512 is.", "5 V is full scale, which takes a reading near 1023; 512 is nowhere near the top."]}
+/>
+
+## Summary
+
+- An ADC does two things: **sampling** (discrete in time) and **quantization** (discrete in amplitude).
+- $\text{LSB} = V_{ref} / 2^N$: about 0.8 mV for 12 bits with a 3.3 V reference. High resolution doesn't mean high accuracy; how accurate the reference is matters just as much.
+- The sample rate must be more than twice the signal's highest frequency, or **aliasing** happens; an ADC needs an anti-aliasing low-pass filter in front of it.
+- SAR ADCs are fast, ΔΣ ADCs have high resolution; a DAC turns numbers back into voltages with a resistor network, or with PWM plus an RC filter.
+- With a built-in ADC, watch the source impedance, the reference voltage and the noise, and average several readings.

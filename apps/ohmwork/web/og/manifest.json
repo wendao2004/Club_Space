@@ -1,0 +1,1575 @@
+{
+ "template": 1,
+ "cards": {
+  "/learn/basics": {
+   "kicker": "第一阶段 · 电路基础",
+   "title": "电的基础",
+   "summary": "电压、电流、电阻，以及把它们连起来的几条定律。",
+   "meta": [
+    "5 节课",
+    "约 48 分钟"
+   ]
+  },
+  "/learn/basics/voltage-current-resistance": {
+   "kicker": "电的基础 · 第 1 课",
+   "title": "电压、电流与电阻",
+   "summary": "用水流的画面理解电路里最基本的三个量。",
+   "meta": [
+    "入门",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/basics/ohms-law": {
+   "kicker": "电的基础 · 第 2 课",
+   "title": "欧姆定律",
+   "summary": "知道其中两个量，就能算出第三个。",
+   "meta": [
+    "入门",
+    "约 8 分钟"
+   ]
+  },
+  "/learn/basics/power-energy": {
+   "kicker": "电的基础 · 第 3 课",
+   "title": "功率与能量",
+   "summary": "算出元件发多少热、电池能撑多久。",
+   "meta": [
+    "入门",
+    "约 8 分钟"
+   ]
+  },
+  "/learn/basics/series-parallel": {
+   "kicker": "电的基础 · 第 4 课",
+   "title": "串联与并联",
+   "summary": "看懂两种最基本的连接方式，会算等效电阻。",
+   "meta": [
+    "入门",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/basics/voltage-divider": {
+   "kicker": "电的基础 · 第 5 课",
+   "title": "分压器与基尔霍夫定律",
+   "summary": "用两只电阻得到想要的电压，并学会列电路方程。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/components": {
+   "kicker": "第一阶段 · 电路基础",
+   "title": "基本元件",
+   "summary": "电阻、电容、电感和各种开关：认识它们，知道怎么选。",
+   "meta": [
+    "5 节课",
+    "约 56 分钟"
+   ]
+  },
+  "/learn/components/resistors": {
+   "kicker": "基本元件 · 第 1 课",
+   "title": "电阻器",
+   "summary": "读色环、认封装、选阻值和功率。",
+   "meta": [
+    "入门",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/components/capacitors": {
+   "kicker": "基本元件 · 第 2 课",
+   "title": "电容器",
+   "summary": "理解充放电和时间常数，知道去耦电容为什么到处都是。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/components/inductors": {
+   "kicker": "基本元件 · 第 3 课",
+   "title": "电感器",
+   "summary": "电流不能突变：电感储能、续流和反向电动势。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/components/switches-relays": {
+   "kicker": "基本元件 · 第 4 课",
+   "title": "开关、继电器与保护元件",
+   "summary": "认识按键、继电器、保险丝和 TVS，知道它们各自防什么。",
+   "meta": [
+    "入门",
+    "约 11 分钟"
+   ]
+  },
+  "/learn/components/contactor": {
+   "kicker": "基本元件 · 第 5 课",
+   "title": "按钮与交流接触器",
+   "summary": "松开启动按钮，电机为什么还在转？认实物和符号，对比点动和自保持，沿图找出给线圈供电的路。",
+   "meta": [
+    "基础",
+    "约 13 分钟"
+   ]
+  },
+  "/learn/ac-signals": {
+   "kicker": "第一阶段 · 电路基础",
+   "title": "交流与信号",
+   "summary": "电压随时间变化之后，电路多了频率这一维。",
+   "meta": [
+    "5 节课",
+    "约 56 分钟"
+   ]
+  },
+  "/learn/ac-signals/waveforms": {
+   "kicker": "交流与信号 · 第 1 课",
+   "title": "波形与它的参数",
+   "summary": "读懂幅度、频率、相位、有效值和占空比。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/ac-signals/impedance": {
+   "kicker": "交流与信号 · 第 2 课",
+   "title": "容抗、感抗与阻抗",
+   "summary": "电容和电感对不同频率的「阻力」不一样。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/ac-signals/rc-filters": {
+   "kicker": "交流与信号 · 第 3 课",
+   "title": "RC 滤波器",
+   "summary": "用一只电阻一只电容留下想要的频率。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/ac-signals/resonance": {
+   "kicker": "交流与信号 · 第 4 课",
+   "title": "LC 谐振",
+   "summary": "电感和电容互相倒腾能量，在某个频率上唱歌。",
+   "meta": [
+    "进阶",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/ac-signals/spectrum": {
+   "kicker": "交流与信号 · 第 5 课",
+   "title": "频谱与分贝",
+   "summary": "任何波形都是正弦波的叠加；用 dB 描述大小。",
+   "meta": [
+    "进阶",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/semiconductors": {
+   "kicker": "第二阶段 · 半导体与模拟电路",
+   "title": "半导体器件",
+   "summary": "二极管、三极管和 MOSFET 是怎么工作的，怎么当开关用。",
+   "meta": [
+    "4 节课",
+    "约 48 分钟"
+   ]
+  },
+  "/learn/semiconductors/diodes": {
+   "kicker": "半导体器件 · 第 1 课",
+   "title": "二极管",
+   "summary": "电流的单向阀：伏安特性、压降和常见用法。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/semiconductors/leds-zeners": {
+   "kicker": "半导体器件 · 第 2 课",
+   "title": "LED 与稳压二极管",
+   "summary": "会算 LED 的限流电阻，会用稳压管得到参考电压。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/semiconductors/bjt": {
+   "kicker": "半导体器件 · 第 3 课",
+   "title": "三极管（BJT）",
+   "summary": "用小电流控制大电流：截止、放大、饱和三个状态。",
+   "meta": [
+    "基础",
+    "约 14 分钟"
+   ]
+  },
+  "/learn/semiconductors/mosfet": {
+   "kicker": "半导体器件 · 第 4 课",
+   "title": "MOSFET",
+   "summary": "用电压控制的开关：阈值电压、导通电阻和驱动。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/analog": {
+   "kicker": "第二阶段 · 半导体与模拟电路",
+   "title": "模拟电路",
+   "summary": "运放和三极管搭出的放大器、比较器和振荡器。",
+   "meta": [
+    "4 节课",
+    "约 52 分钟"
+   ]
+  },
+  "/learn/analog/opamp-basics": {
+   "kicker": "模拟电路 · 第 1 课",
+   "title": "运算放大器入门",
+   "summary": "两条黄金法则，看懂大部分运放电路。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/analog/opamp-circuits": {
+   "kicker": "模拟电路 · 第 2 课",
+   "title": "运放的常用电路",
+   "summary": "反相、同相、跟随、加法：增益由两只电阻决定。",
+   "meta": [
+    "进阶",
+    "约 14 分钟"
+   ]
+  },
+  "/learn/analog/transistor-amplifier": {
+   "kicker": "模拟电路 · 第 3 课",
+   "title": "三极管放大电路",
+   "summary": "给三极管设好静态工作点，让它不失真地放大。",
+   "meta": [
+    "进阶",
+    "约 14 分钟"
+   ]
+  },
+  "/learn/analog/oscillators-555": {
+   "kicker": "模拟电路 · 第 4 课",
+   "title": "振荡器与 555 定时器",
+   "summary": "电路怎么自己产生节拍：RC 振荡、555 和晶振。",
+   "meta": [
+    "进阶",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/power": {
+   "kicker": "第二阶段 · 半导体与模拟电路",
+   "title": "电源",
+   "summary": "每个电路都要先解决供电：整流、稳压、电池。",
+   "meta": [
+    "4 节课",
+    "约 46 分钟"
+   ]
+  },
+  "/learn/power/rectifiers": {
+   "kicker": "电源 · 第 1 课",
+   "title": "整流与滤波",
+   "summary": "把交流变成直流：半波、全波、桥式和滤波电容。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/power/linear-regulators": {
+   "kicker": "电源 · 第 2 课",
+   "title": "线性稳压器",
+   "summary": "LDO 怎么稳压，为什么会发烫，什么时候不该用它。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/power/switching-regulators": {
+   "kicker": "电源 · 第 3 课",
+   "title": "开关电源：Buck 与 Boost",
+   "summary": "靠电感和高速开关高效地降压、升压。",
+   "meta": [
+    "进阶",
+    "约 14 分钟"
+   ]
+  },
+  "/learn/power/batteries": {
+   "kicker": "电源 · 第 4 课",
+   "title": "电池与充电",
+   "summary": "看懂容量、放电曲线和锂电池的充电过程。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/digital": {
+   "kicker": "第三阶段 · 数字、传感器与电机",
+   "title": "数字电路",
+   "summary": "逻辑门、触发器，以及模拟世界和数字世界的接口。",
+   "meta": [
+    "5 节课",
+    "约 54 分钟"
+   ]
+  },
+  "/learn/digital/logic-gates": {
+   "kicker": "数字电路 · 第 1 课",
+   "title": "逻辑电平与逻辑门",
+   "summary": "高低电平怎么表示 1 和 0，七种门各做什么。",
+   "meta": [
+    "入门",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/digital/combinational": {
+   "kicker": "数字电路 · 第 2 课",
+   "title": "二进制与组合逻辑",
+   "summary": "用门电路做加法、译码和选择。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/digital/sequential": {
+   "kicker": "数字电路 · 第 3 课",
+   "title": "触发器与时序逻辑",
+   "summary": "电路有了记忆：触发器、计数器和移位寄存器。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/digital/adc-dac": {
+   "kicker": "数字电路 · 第 4 课",
+   "title": "ADC 与 DAC",
+   "summary": "采样、量化、分辨率，以及混叠是怎么回事。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/digital/pwm": {
+   "kicker": "数字电路 · 第 5 课",
+   "title": "PWM 脉宽调制",
+   "summary": "只用开和关，得到中间的亮度和速度。",
+   "meta": [
+    "入门",
+    "约 8 分钟"
+   ]
+  },
+  "/learn/mcu": {
+   "kicker": "第三阶段 · 数字、传感器与电机",
+   "title": "单片机与通信接口",
+   "summary": "单片机的引脚怎么用，芯片之间怎么说话。",
+   "meta": [
+    "5 节课",
+    "约 54 分钟"
+   ]
+  },
+  "/learn/mcu/gpio": {
+   "kicker": "单片机与通信接口 · 第 1 课",
+   "title": "单片机与 GPIO",
+   "summary": "推挽、开漏、上拉下拉，按键和 LED 怎么接。",
+   "meta": [
+    "入门",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/mcu/uart": {
+   "kicker": "单片机与通信接口 · 第 2 课",
+   "title": "UART 串口",
+   "summary": "两根线、一个约定好的波特率：一帧数据长什么样。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/mcu/i2c": {
+   "kicker": "单片机与通信接口 · 第 3 课",
+   "title": "I²C 总线",
+   "summary": "两根线挂很多芯片：地址、应答和上拉电阻。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/mcu/spi": {
+   "kicker": "单片机与通信接口 · 第 4 课",
+   "title": "SPI 总线",
+   "summary": "四根线的高速同步通信：时钟极性和相位。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/mcu/buses-overview": {
+   "kicker": "单片机与通信接口 · 第 5 课",
+   "title": "CAN、RS-485 与 USB 一览",
+   "summary": "走得更远、更抗干扰的总线，以及怎么选接口。",
+   "meta": [
+    "进阶",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/sensors": {
+   "kicker": "第三阶段 · 数字、传感器与电机",
+   "title": "传感器",
+   "summary": "把温度、光、运动和力变成电信号，再读进单片机。",
+   "meta": [
+    "5 节课",
+    "约 56 分钟"
+   ]
+  },
+  "/learn/sensors/sensor-basics": {
+   "kicker": "传感器 · 第 1 课",
+   "title": "传感器与信号调理",
+   "summary": "灵敏度、量程、精度和分辨率，以及信号怎么送进 ADC。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/sensors/temperature": {
+   "kicker": "传感器 · 第 2 课",
+   "title": "温度传感器",
+   "summary": "热敏电阻、数字温度芯片和热电偶，各适合什么场合。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/sensors/light-distance": {
+   "kicker": "传感器 · 第 3 课",
+   "title": "光与距离传感器",
+   "summary": "光敏电阻、光电二极管、红外和超声波测距。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/sensors/motion": {
+   "kicker": "传感器 · 第 4 课",
+   "title": "运动与位置传感器",
+   "summary": "加速度计、陀螺仪、霍尔元件和编码器。",
+   "meta": [
+    "进阶",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/sensors/force-environment": {
+   "kicker": "传感器 · 第 5 课",
+   "title": "力、压力与环境传感器",
+   "summary": "应变片和电桥怎么称重，湿度气压气体怎么测。",
+   "meta": [
+    "进阶",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/motors": {
+   "kicker": "第三阶段 · 数字、传感器与电机",
+   "title": "电机与驱动",
+   "summary": "让东西动起来：五种电机各怎么转，驱动电路怎么选、为什么会烧。",
+   "meta": [
+    "5 节课",
+    "约 59 分钟"
+   ]
+  },
+  "/learn/motors/dc-motor": {
+   "kicker": "电机与驱动 · 第 1 课",
+   "title": "直流电机",
+   "summary": "转起来只要 0.15 A，卡住却要 5 A：反电动势、转矩，以及堵转为什么会烧。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/motors/h-bridge": {
+   "kicker": "电机与驱动 · 第 2 课",
+   "title": "H 桥与驱动芯片",
+   "summary": "四只开关让电机正转、反转、刹车、滑行；同侧两只一起开会怎样。",
+   "meta": [
+    "进阶",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/motors/stepper": {
+   "kicker": "电机与驱动 · 第 3 课",
+   "title": "步进电机",
+   "summary": "一个脉冲走 1.8°：一步怎么迈出去，细分换来什么，为什么转快了就丢步。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/motors/servo": {
+   "kicker": "电机与驱动 · 第 4 课",
+   "title": "舵机与闭环",
+   "summary": "脉宽怎么变成角度：舵机自己量、自己比、自己改；过冲和抖动从哪来。",
+   "meta": [
+    "基础",
+    "约 11 分钟"
+   ]
+  },
+  "/learn/motors/brushless": {
+   "kicker": "电机与驱动 · 第 5 课",
+   "title": "无刷电机与电调",
+   "summary": "没有电刷，谁来给线圈换电流？三相六步换相、怎么知道转子在哪、KV 值怎么用。",
+   "meta": [
+    "进阶",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/rf": {
+   "kicker": "第四阶段 · 无线与设计实战",
+   "title": "射频与无线",
+   "summary": "信号离开导线之后：电磁波、调制、天线和匹配。",
+   "meta": [
+    "5 节课",
+    "约 62 分钟"
+   ]
+  },
+  "/learn/rf/em-waves": {
+   "kicker": "射频与无线 · 第 1 课",
+   "title": "电磁波与无线电频谱",
+   "summary": "频率、波长，以及各个频段都被谁占着。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/rf/modulation": {
+   "kicker": "射频与无线 · 第 2 课",
+   "title": "调制：把信息装上载波",
+   "summary": "调幅、调频、调相，以及数字调制和星座图。",
+   "meta": [
+    "进阶",
+    "约 14 分钟"
+   ]
+  },
+  "/learn/rf/antennas": {
+   "kicker": "射频与无线 · 第 3 课",
+   "title": "天线",
+   "summary": "天线怎么把电流变成电磁波：长度、方向图和增益。",
+   "meta": [
+    "进阶",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/rf/transmission-lines": {
+   "kicker": "射频与无线 · 第 4 课",
+   "title": "传输线与阻抗匹配",
+   "summary": "为什么是 50 Ω，不匹配时信号怎么被反射回来。",
+   "meta": [
+    "进阶",
+    "约 14 分钟"
+   ]
+  },
+  "/learn/rf/link-budget": {
+   "kicker": "射频与无线 · 第 5 课",
+   "title": "链路预算与常见无线技术",
+   "summary": "算一算信号能传多远；Wi-Fi、蓝牙、LoRa、NFC 各自的位置。",
+   "meta": [
+    "进阶",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/schematics": {
+   "kicker": "第四阶段 · 无线与设计实战",
+   "title": "读懂原理图",
+   "summary": "把一张陌生的原理图拆成认识的小块。",
+   "meta": [
+    "4 节课",
+    "约 46 分钟"
+   ]
+  },
+  "/learn/schematics/symbols": {
+   "kicker": "读懂原理图 · 第 1 课",
+   "title": "原理图符号",
+   "summary": "认全常见符号，分清国标和美标两种画法。",
+   "meta": [
+    "入门",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/schematics/reading-schematics": {
+   "kicker": "读懂原理图 · 第 2 课",
+   "title": "原理图怎么读",
+   "summary": "网络标号、电源符号、总线：按信号流向读图。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/schematics/common-blocks": {
+   "kicker": "读懂原理图 · 第 3 课",
+   "title": "常见单元电路",
+   "summary": "去耦、复位、晶振、电平转换、防反接：见到就认得。",
+   "meta": [
+    "基础",
+    "约 14 分钟"
+   ]
+  },
+  "/learn/schematics/datasheets": {
+   "kicker": "读懂原理图 · 第 4 课",
+   "title": "读懂数据手册",
+   "summary": "极限参数、典型值和曲线图，从哪儿读起。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/design": {
+   "kicker": "第四阶段 · 无线与设计实战",
+   "title": "电路与 PCB 设计",
+   "summary": "从一个想法到一块能工作的板子，以及怎么调试它。",
+   "meta": [
+    "5 节课",
+    "约 63 分钟"
+   ]
+  },
+  "/learn/design/design-flow": {
+   "kicker": "电路与 PCB 设计 · 第 1 课",
+   "title": "从需求到电路：设计流程",
+   "summary": "需求、框图、选型、原理图、PCB、打样、调试的全过程。",
+   "meta": [
+    "基础",
+    "约 10 分钟"
+   ]
+  },
+  "/learn/design/pcb-basics": {
+   "kicker": "电路与 PCB 设计 · 第 2 课",
+   "title": "PCB 基础",
+   "summary": "层、走线、过孔和封装；线该画多宽。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/design/layout-emc": {
+   "kicker": "电路与 PCB 设计 · 第 3 课",
+   "title": "布局、接地与 EMC",
+   "summary": "电流总要回来：回流路径、去耦环路和干扰。",
+   "meta": [
+    "进阶",
+    "约 14 分钟"
+   ]
+  },
+  "/learn/design/measurement": {
+   "kicker": "电路与 PCB 设计 · 第 4 课",
+   "title": "仪器与调试",
+   "summary": "万用表、示波器、逻辑分析仪怎么用，板子不工作先查什么。",
+   "meta": [
+    "基础",
+    "约 12 分钟"
+   ]
+  },
+  "/learn/design/review-ai-circuit": {
+   "kicker": "电路与 PCB 设计 · 第 5 课",
+   "title": "审一份 AI 给的电路",
+   "summary": "型号都对、数字具体的一张图，十条结论里有几条经得起算？用前面学过的逐条核对。",
+   "meta": [
+    "进阶",
+    "约 15 分钟"
+   ]
+  },
+  "/learn/boards": {
+   "kicker": "拆板子 · 开源开发板",
+   "title": "拆开源开发板",
+   "summary": "从供电读到主芯片：先猜，再一步步读图，然后动手试。",
+   "meta": [
+    "3 节课",
+    "约 90 分钟"
+   ]
+  },
+  "/learn/boards/arduino-uno": {
+   "kicker": "拆开源开发板 · 第 1 课",
+   "title": "拆一块 Arduino Uno",
+   "summary": "电源怎么自动切换，程序怎么下载进去，打开串口为什么会复位。",
+   "meta": [
+    "进阶",
+    "约 30 分钟"
+   ]
+  },
+  "/learn/boards/raspberry-pi-pico": {
+   "kicker": "拆开源开发板 · 第 2 课",
+   "title": "拆一块 Raspberry Pi Pico",
+   "summary": "一颗升降压芯片怎么从 1.8–5.5 V 稳出 3.3 V，程序放在哪，按住 BOOTSEL 为什么会变成 U 盘。",
+   "meta": [
+    "进阶",
+    "约 30 分钟"
+   ]
+  },
+  "/learn/boards/esp32-devkitc": {
+   "kicker": "拆开源开发板 · 第 3 课",
+   "title": "拆一块 ESP32-DevKitC",
+   "summary": "模组里藏着什么，两只三极管怎么让它自己进下载模式，开机时哪几个脚碰不得。",
+   "meta": [
+    "进阶",
+    "约 30 分钟"
+   ]
+  },
+  "/circuits": {
+   "kicker": "电路台",
+   "title": "和助教一起画电路",
+   "summary": "说一句想要什么电路，助教画出原理图；点元件、看连线，按步骤看电流怎么走。自带 15 个常用电路。"
+  },
+  "/tools": {
+   "kicker": "工具箱",
+   "title": "电子电路常用计算器",
+   "summary": "电阻色环、LED 限流电阻、电阻串联与并联、欧姆定律与功率等，改参数马上出结果。",
+   "meta": [
+    "12 个工具"
+   ]
+  },
+  "/tools/color-code": {
+   "kicker": "工具箱",
+   "title": "电阻色环",
+   "summary": "在线计算器，改参数马上出结果。原理见「电阻器」一课。"
+  },
+  "/tools/led": {
+   "kicker": "工具箱",
+   "title": "LED 限流电阻",
+   "summary": "在线计算器，改参数马上出结果。原理见「LED 与稳压二极管」一课。"
+  },
+  "/tools/series-parallel": {
+   "kicker": "工具箱",
+   "title": "电阻串联与并联",
+   "summary": "在线计算器，改参数马上出结果。原理见「串联与并联」一课。"
+  },
+  "/tools/ohm": {
+   "kicker": "工具箱",
+   "title": "欧姆定律与功率",
+   "summary": "在线计算器，改参数马上出结果。原理见「欧姆定律」一课。"
+  },
+  "/tools/divider": {
+   "kicker": "工具箱",
+   "title": "分压器",
+   "summary": "在线计算器，改参数马上出结果。原理见「分压器与基尔霍夫定律」一课。"
+  },
+  "/tools/battery": {
+   "kicker": "工具箱",
+   "title": "电池续航",
+   "summary": "在线计算器，改参数马上出结果。原理见「功率与能量」一课。"
+  },
+  "/tools/rc": {
+   "kicker": "工具箱",
+   "title": "RC 时间常数与截止频率",
+   "summary": "在线计算器，改参数马上出结果。原理见「RC 滤波器」一课。"
+  },
+  "/tools/lc": {
+   "kicker": "工具箱",
+   "title": "LC 谐振频率",
+   "summary": "在线计算器，改参数马上出结果。原理见「LC 谐振」一课。"
+  },
+  "/tools/decibel": {
+   "kicker": "工具箱",
+   "title": "分贝换算",
+   "summary": "在线计算器，改参数马上出结果。原理见「频谱与分贝」一课。"
+  },
+  "/tools/wavelength": {
+   "kicker": "工具箱",
+   "title": "频率与波长",
+   "summary": "在线计算器，改参数马上出结果。原理见「电磁波与无线电频谱」一课。"
+  },
+  "/tools/adc": {
+   "kicker": "工具箱",
+   "title": "ADC 分辨率",
+   "summary": "在线计算器，改参数马上出结果。原理见「ADC 与 DAC」一课。"
+  },
+  "/tools/555": {
+   "kicker": "工具箱",
+   "title": "555 无稳态振荡",
+   "summary": "在线计算器，改参数马上出结果。原理见「振荡器与 555 定时器」一课。"
+  },
+  "/symbols": {
+   "kicker": "速查",
+   "title": "原理图符号",
+   "summary": "原理图上的常见符号：长什么样、位号用什么字母、怎么读。"
+  },
+  "/glossary": {
+   "kicker": "速查",
+   "title": "术语表",
+   "summary": "电子电路课程里出现的名词和缩写，每个一两句话，附讲它的那一课。"
+  },
+  "/en/learn/basics": {
+   "kicker": "Stage 1 · Circuit basics",
+   "title": "Electricity basics",
+   "summary": "Voltage, current, resistance, and the few laws that tie them together.",
+   "meta": [
+    "5 lessons",
+    "About 48 min"
+   ]
+  },
+  "/en/learn/basics/voltage-current-resistance": {
+   "kicker": "Electricity basics · Lesson 1",
+   "title": "Voltage, current and resistance",
+   "summary": "The three basic quantities of a circuit, pictured as water in pipes.",
+   "meta": [
+    "Beginner",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/basics/ohms-law": {
+   "kicker": "Electricity basics · Lesson 2",
+   "title": "Ohm's law",
+   "summary": "Know any two of the three and you can work out the third.",
+   "meta": [
+    "Beginner",
+    "About 8 min"
+   ]
+  },
+  "/en/learn/basics/power-energy": {
+   "kicker": "Electricity basics · Lesson 3",
+   "title": "Power and energy",
+   "summary": "Work out how hot a part gets and how long a battery lasts.",
+   "meta": [
+    "Beginner",
+    "About 8 min"
+   ]
+  },
+  "/en/learn/basics/series-parallel": {
+   "kicker": "Electricity basics · Lesson 4",
+   "title": "Series and parallel",
+   "summary": "The two basic ways to connect parts, and their equivalent resistance.",
+   "meta": [
+    "Beginner",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/basics/voltage-divider": {
+   "kicker": "Electricity basics · Lesson 5",
+   "title": "Voltage dividers and Kirchhoff's laws",
+   "summary": "Get the voltage you want from two resistors, and learn to write circuit equations.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/components": {
+   "kicker": "Stage 1 · Circuit basics",
+   "title": "Basic components",
+   "summary": "Resistors, capacitors, inductors, switches: what they do, how to choose.",
+   "meta": [
+    "5 lessons",
+    "About 56 min"
+   ]
+  },
+  "/en/learn/components/resistors": {
+   "kicker": "Basic components · Lesson 1",
+   "title": "Resistors",
+   "summary": "Read color bands, recognize packages, choose value and power rating.",
+   "meta": [
+    "Beginner",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/components/capacitors": {
+   "kicker": "Basic components · Lesson 2",
+   "title": "Capacitors",
+   "summary": "Charging, discharging and the time constant, and why decoupling capacitors are everywhere.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/components/inductors": {
+   "kicker": "Basic components · Lesson 3",
+   "title": "Inductors",
+   "summary": "Current can't change instantly: stored energy, flyback and back-EMF.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/components/switches-relays": {
+   "kicker": "Basic components · Lesson 4",
+   "title": "Switches, relays and protection",
+   "summary": "Buttons, relays, fuses and TVS diodes, and what each one guards against.",
+   "meta": [
+    "Beginner",
+    "About 11 min"
+   ]
+  },
+  "/en/learn/components/contactor": {
+   "kicker": "Basic components · Lesson 5",
+   "title": "Pushbuttons and AC contactors",
+   "summary": "Match five parts to their symbols, then find out why the motor keeps running after you release Start.",
+   "meta": [
+    "Core",
+    "About 13 min"
+   ]
+  },
+  "/en/learn/ac-signals": {
+   "kicker": "Stage 1 · Circuit basics",
+   "title": "AC and signals",
+   "summary": "Once voltage changes over time, frequency enters the picture.",
+   "meta": [
+    "5 lessons",
+    "About 56 min"
+   ]
+  },
+  "/en/learn/ac-signals/waveforms": {
+   "kicker": "AC and signals · Lesson 1",
+   "title": "Waveforms and their parameters",
+   "summary": "Amplitude, frequency, phase, RMS and duty cycle.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/ac-signals/impedance": {
+   "kicker": "AC and signals · Lesson 2",
+   "title": "Reactance and impedance",
+   "summary": "Capacitors and inductors resist different frequencies differently.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/ac-signals/rc-filters": {
+   "kicker": "AC and signals · Lesson 3",
+   "title": "RC filters",
+   "summary": "Keep the frequencies you want with one resistor and one capacitor.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/ac-signals/resonance": {
+   "kicker": "AC and signals · Lesson 4",
+   "title": "LC resonance",
+   "summary": "An inductor and a capacitor trade energy back and forth, and ring at one frequency.",
+   "meta": [
+    "Advanced",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/ac-signals/spectrum": {
+   "kicker": "AC and signals · Lesson 5",
+   "title": "Spectrum and decibels",
+   "summary": "Every waveform is a sum of sine waves; decibels describe how big.",
+   "meta": [
+    "Advanced",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/semiconductors": {
+   "kicker": "Stage 2 · Semiconductors and analog",
+   "title": "Semiconductor devices",
+   "summary": "How diodes, BJTs and MOSFETs work, and how to use them as switches.",
+   "meta": [
+    "4 lessons",
+    "About 48 min"
+   ]
+  },
+  "/en/learn/semiconductors/diodes": {
+   "kicker": "Semiconductor devices · Lesson 1",
+   "title": "Diodes",
+   "summary": "A one-way valve for current: the I–V curve, forward drop and common uses.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/semiconductors/leds-zeners": {
+   "kicker": "Semiconductor devices · Lesson 2",
+   "title": "LEDs and Zener diodes",
+   "summary": "Size an LED's resistor, and get a reference voltage from a Zener.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/semiconductors/bjt": {
+   "kicker": "Semiconductor devices · Lesson 3",
+   "title": "Bipolar transistors (BJT)",
+   "summary": "A small current controls a large one: cut-off, active and saturation.",
+   "meta": [
+    "Core",
+    "About 14 min"
+   ]
+  },
+  "/en/learn/semiconductors/mosfet": {
+   "kicker": "Semiconductor devices · Lesson 4",
+   "title": "MOSFETs",
+   "summary": "A voltage-controlled switch: threshold, on-resistance and gate drive.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/analog": {
+   "kicker": "Stage 2 · Semiconductors and analog",
+   "title": "Analog circuits",
+   "summary": "Amplifiers, comparators, oscillators, from op-amps and transistors.",
+   "meta": [
+    "4 lessons",
+    "About 52 min"
+   ]
+  },
+  "/en/learn/analog/opamp-basics": {
+   "kicker": "Analog circuits · Lesson 1",
+   "title": "Op-amp basics",
+   "summary": "Two golden rules explain most op-amp circuits.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/analog/opamp-circuits": {
+   "kicker": "Analog circuits · Lesson 2",
+   "title": "Common op-amp circuits",
+   "summary": "Inverting, non-inverting, follower, summing: two resistors set the gain.",
+   "meta": [
+    "Advanced",
+    "About 14 min"
+   ]
+  },
+  "/en/learn/analog/transistor-amplifier": {
+   "kicker": "Analog circuits · Lesson 3",
+   "title": "Transistor amplifiers",
+   "summary": "Bias a transistor at the right operating point so it amplifies without distortion.",
+   "meta": [
+    "Advanced",
+    "About 14 min"
+   ]
+  },
+  "/en/learn/analog/oscillators-555": {
+   "kicker": "Analog circuits · Lesson 4",
+   "title": "Oscillators and the 555 timer",
+   "summary": "How circuits keep their own beat: RC oscillators, the 555 and crystals.",
+   "meta": [
+    "Advanced",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/power": {
+   "kicker": "Stage 2 · Semiconductors and analog",
+   "title": "Power supplies",
+   "summary": "Every circuit starts with power: rectifying, regulating, batteries.",
+   "meta": [
+    "4 lessons",
+    "About 46 min"
+   ]
+  },
+  "/en/learn/power/rectifiers": {
+   "kicker": "Power supplies · Lesson 1",
+   "title": "Rectifiers and filtering",
+   "summary": "From AC to DC: half-wave, full-wave, bridges and the smoothing capacitor.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/power/linear-regulators": {
+   "kicker": "Power supplies · Lesson 2",
+   "title": "Linear regulators",
+   "summary": "How an LDO regulates, why it gets hot, and when not to use one.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/power/switching-regulators": {
+   "kicker": "Power supplies · Lesson 3",
+   "title": "Switching regulators: buck and boost",
+   "summary": "Step voltage down or up efficiently with an inductor and a fast switch.",
+   "meta": [
+    "Advanced",
+    "About 14 min"
+   ]
+  },
+  "/en/learn/power/batteries": {
+   "kicker": "Power supplies · Lesson 4",
+   "title": "Batteries and charging",
+   "summary": "Capacity, discharge curves, and how a lithium cell is charged.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/digital": {
+   "kicker": "Stage 3 · Digital, sensors and motors",
+   "title": "Digital circuits",
+   "summary": "Logic gates, flip-flops, and the bridge from analog to digital.",
+   "meta": [
+    "5 lessons",
+    "About 54 min"
+   ]
+  },
+  "/en/learn/digital/logic-gates": {
+   "kicker": "Digital circuits · Lesson 1",
+   "title": "Logic levels and gates",
+   "summary": "How high and low voltages mean 1 and 0, and what the seven gates do.",
+   "meta": [
+    "Beginner",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/digital/combinational": {
+   "kicker": "Digital circuits · Lesson 2",
+   "title": "Binary and combinational logic",
+   "summary": "Adding, decoding and selecting with gates.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/digital/sequential": {
+   "kicker": "Digital circuits · Lesson 3",
+   "title": "Flip-flops and sequential logic",
+   "summary": "Circuits with memory: flip-flops, counters and shift registers.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/digital/adc-dac": {
+   "kicker": "Digital circuits · Lesson 4",
+   "title": "ADCs and DACs",
+   "summary": "Sampling, quantization, resolution, and what aliasing is.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/digital/pwm": {
+   "kicker": "Digital circuits · Lesson 5",
+   "title": "PWM",
+   "summary": "Only on and off, yet every brightness and speed in between.",
+   "meta": [
+    "Beginner",
+    "About 8 min"
+   ]
+  },
+  "/en/learn/mcu": {
+   "kicker": "Stage 3 · Digital, sensors and motors",
+   "title": "Microcontrollers and buses",
+   "summary": "How to use a microcontroller's pins, and how chips talk to each other.",
+   "meta": [
+    "5 lessons",
+    "About 54 min"
+   ]
+  },
+  "/en/learn/mcu/gpio": {
+   "kicker": "Microcontrollers and buses · Lesson 1",
+   "title": "Microcontrollers and GPIO",
+   "summary": "Push-pull, open-drain, pull-ups and pull-downs; wiring buttons and LEDs.",
+   "meta": [
+    "Beginner",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/mcu/uart": {
+   "kicker": "Microcontrollers and buses · Lesson 2",
+   "title": "UART serial",
+   "summary": "Two wires and an agreed baud rate: what a frame looks like.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/mcu/i2c": {
+   "kicker": "Microcontrollers and buses · Lesson 3",
+   "title": "The I²C bus",
+   "summary": "Many chips on two wires: addresses, acknowledgements and pull-ups.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/mcu/spi": {
+   "kicker": "Microcontrollers and buses · Lesson 4",
+   "title": "The SPI bus",
+   "summary": "Fast synchronous transfers on four wires: clock polarity and phase.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/mcu/buses-overview": {
+   "kicker": "Microcontrollers and buses · Lesson 5",
+   "title": "CAN, RS-485 and USB at a glance",
+   "summary": "Buses that reach further and shrug off noise, and how to pick an interface.",
+   "meta": [
+    "Advanced",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/sensors": {
+   "kicker": "Stage 3 · Digital, sensors and motors",
+   "title": "Sensors",
+   "summary": "Turning heat, light, motion and force into signals a chip can read.",
+   "meta": [
+    "5 lessons",
+    "About 56 min"
+   ]
+  },
+  "/en/learn/sensors/sensor-basics": {
+   "kicker": "Sensors · Lesson 1",
+   "title": "Sensors and signal conditioning",
+   "summary": "Sensitivity, range, accuracy and resolution, and getting a signal into an ADC.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/sensors/temperature": {
+   "kicker": "Sensors · Lesson 2",
+   "title": "Temperature sensors",
+   "summary": "Thermistors, digital temperature chips and thermocouples, and where each fits.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/sensors/light-distance": {
+   "kicker": "Sensors · Lesson 3",
+   "title": "Light and distance sensors",
+   "summary": "Photoresistors, photodiodes, infrared and ultrasonic ranging.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/sensors/motion": {
+   "kicker": "Sensors · Lesson 4",
+   "title": "Motion and position sensors",
+   "summary": "Accelerometers, gyroscopes, Hall sensors and encoders.",
+   "meta": [
+    "Advanced",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/sensors/force-environment": {
+   "kicker": "Sensors · Lesson 5",
+   "title": "Force, pressure and environment sensors",
+   "summary": "Weighing with strain gauges and bridges; measuring humidity, pressure and gas.",
+   "meta": [
+    "Advanced",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/motors": {
+   "kicker": "Stage 3 · Digital, sensors and motors",
+   "title": "Motors and drivers",
+   "summary": "Making things move: how each motor turns, and how to choose a driver.",
+   "meta": [
+    "5 lessons",
+    "About 59 min"
+   ]
+  },
+  "/en/learn/motors/dc-motor": {
+   "kicker": "Motors and drivers · Lesson 1",
+   "title": "DC motors",
+   "summary": "0.15 A running free, 5 A when jammed: back-EMF, torque, and why a stalled motor burns.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/motors/h-bridge": {
+   "kicker": "Motors and drivers · Lesson 2",
+   "title": "H-bridges and driver chips",
+   "summary": "Four switches make a motor run forward, reverse, brake or coast, and what happens when two on one side are on together.",
+   "meta": [
+    "Advanced",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/motors/stepper": {
+   "kicker": "Motors and drivers · Lesson 3",
+   "title": "Stepper motors",
+   "summary": "One pulse, 1.8°: how a step is taken, what microstepping buys, and why it loses steps when it goes fast.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/motors/servo": {
+   "kicker": "Motors and drivers · Lesson 4",
+   "title": "Servos and closed loops",
+   "summary": "How a pulse width becomes an angle: a servo measures, compares and corrects by itself; where overshoot and jitter come from.",
+   "meta": [
+    "Core",
+    "About 11 min"
+   ]
+  },
+  "/en/learn/motors/brushless": {
+   "kicker": "Motors and drivers · Lesson 5",
+   "title": "Brushless motors and ESCs",
+   "summary": "With no brushes, who switches the coils? Six-step commutation, finding the rotor, and what KV means.",
+   "meta": [
+    "Advanced",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/rf": {
+   "kicker": "Stage 4 · Wireless and real design",
+   "title": "RF and wireless",
+   "summary": "When signals leave the wire: waves, modulation, antennas and matching.",
+   "meta": [
+    "5 lessons",
+    "About 62 min"
+   ]
+  },
+  "/en/learn/rf/em-waves": {
+   "kicker": "RF and wireless · Lesson 1",
+   "title": "Electromagnetic waves and the radio spectrum",
+   "summary": "Frequency, wavelength, and who uses which band.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/rf/modulation": {
+   "kicker": "RF and wireless · Lesson 2",
+   "title": "Modulation: putting information on a carrier",
+   "summary": "AM, FM, PM, digital modulation and constellation diagrams.",
+   "meta": [
+    "Advanced",
+    "About 14 min"
+   ]
+  },
+  "/en/learn/rf/antennas": {
+   "kicker": "RF and wireless · Lesson 3",
+   "title": "Antennas",
+   "summary": "How an antenna turns current into waves: length, pattern and gain.",
+   "meta": [
+    "Advanced",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/rf/transmission-lines": {
+   "kicker": "RF and wireless · Lesson 4",
+   "title": "Transmission lines and matching",
+   "summary": "Why 50 Ω, and how a mismatch reflects the signal back.",
+   "meta": [
+    "Advanced",
+    "About 14 min"
+   ]
+  },
+  "/en/learn/rf/link-budget": {
+   "kicker": "RF and wireless · Lesson 5",
+   "title": "Link budgets and common radios",
+   "summary": "Work out how far a signal reaches; where Wi-Fi, Bluetooth, LoRa and NFC fit.",
+   "meta": [
+    "Advanced",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/schematics": {
+   "kicker": "Stage 4 · Wireless and real design",
+   "title": "Reading schematics",
+   "summary": "Break an unfamiliar schematic into blocks you recognize.",
+   "meta": [
+    "4 lessons",
+    "About 46 min"
+   ]
+  },
+  "/en/learn/schematics/symbols": {
+   "kicker": "Reading schematics · Lesson 1",
+   "title": "Schematic symbols",
+   "summary": "The common symbols, in both the IEC and the US style.",
+   "meta": [
+    "Beginner",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/schematics/reading-schematics": {
+   "kicker": "Reading schematics · Lesson 2",
+   "title": "How to read a schematic",
+   "summary": "Net labels, power symbols, buses: follow the signal.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/schematics/common-blocks": {
+   "kicker": "Reading schematics · Lesson 3",
+   "title": "Common building blocks",
+   "summary": "Decoupling, reset, crystals, level shifting, reverse protection: recognize them on sight.",
+   "meta": [
+    "Core",
+    "About 14 min"
+   ]
+  },
+  "/en/learn/schematics/datasheets": {
+   "kicker": "Reading schematics · Lesson 4",
+   "title": "Reading datasheets",
+   "summary": "Absolute maximums, typical values and graphs: where to start.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/design": {
+   "kicker": "Stage 4 · Wireless and real design",
+   "title": "Circuit and PCB design",
+   "summary": "From an idea to a working board, and how to debug it.",
+   "meta": [
+    "5 lessons",
+    "About 63 min"
+   ]
+  },
+  "/en/learn/design/design-flow": {
+   "kicker": "Circuit and PCB design · Lesson 1",
+   "title": "From requirements to a circuit",
+   "summary": "Requirements, block diagram, parts, schematic, PCB, prototype, debug: the whole path.",
+   "meta": [
+    "Core",
+    "About 10 min"
+   ]
+  },
+  "/en/learn/design/pcb-basics": {
+   "kicker": "Circuit and PCB design · Lesson 2",
+   "title": "PCB basics",
+   "summary": "Layers, traces, vias and footprints; how wide a trace should be.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/design/layout-emc": {
+   "kicker": "Circuit and PCB design · Lesson 3",
+   "title": "Layout, grounding and EMC",
+   "summary": "Current always comes back: return paths, decoupling loops and interference.",
+   "meta": [
+    "Advanced",
+    "About 14 min"
+   ]
+  },
+  "/en/learn/design/measurement": {
+   "kicker": "Circuit and PCB design · Lesson 4",
+   "title": "Instruments and debugging",
+   "summary": "Using a multimeter, an oscilloscope and a logic analyzer, and what to check first when a board won't work.",
+   "meta": [
+    "Core",
+    "About 12 min"
+   ]
+  },
+  "/en/learn/design/review-ai-circuit": {
+   "kicker": "Circuit and PCB design · Lesson 5",
+   "title": "Reviewing a circuit from an AI",
+   "summary": "Real part numbers, exact figures: how many of its ten claims survive the sums? Check them one by one with what you have learned.",
+   "meta": [
+    "Advanced",
+    "About 15 min"
+   ]
+  },
+  "/en/learn/boards": {
+   "kicker": "Teardowns · open-source boards",
+   "title": "Open-source board teardowns",
+   "summary": "From power input to main chip: predict, read the schematic, try it.",
+   "meta": [
+    "3 lessons",
+    "About 90 min"
+   ]
+  },
+  "/en/learn/boards/arduino-uno": {
+   "kicker": "Open-source board teardowns · Lesson 1",
+   "title": "Taking apart an Arduino Uno",
+   "summary": "How it picks its power source, how sketches get uploaded, and why opening the serial monitor resets it.",
+   "meta": [
+    "Advanced",
+    "About 30 min"
+   ]
+  },
+  "/en/learn/boards/raspberry-pi-pico": {
+   "kicker": "Open-source board teardowns · Lesson 2",
+   "title": "Taking apart a Raspberry Pi Pico",
+   "summary": "How one buck-boost chip makes 3.3 V from anything between 1.8 and 5.5 V, where the program lives, and why holding BOOTSEL turns the board into a USB drive.",
+   "meta": [
+    "Advanced",
+    "About 30 min"
+   ]
+  },
+  "/en/learn/boards/esp32-devkitc": {
+   "kicker": "Open-source board teardowns · Lesson 3",
+   "title": "Taking apart an ESP32-DevKitC",
+   "summary": "What the module hides, how two transistors put the chip into download mode by themselves, and which pins you can't tie up at boot.",
+   "meta": [
+    "Advanced",
+    "About 30 min"
+   ]
+  },
+  "/en/circuits": {
+   "kicker": "Circuits",
+   "title": "Draw circuits with the tutor",
+   "summary": "Say what circuit you want and the tutor draws the schematic. Press a part, follow a wire, and watch the current step by step. Comes with 15 common circuits."
+  },
+  "/en/tools": {
+   "kicker": "Toolbox",
+   "title": "Everyday electronics calculators",
+   "summary": "Resistor color code, LED resistor, Series and parallel, Ohm's law and power and more. Change a value, see the result.",
+   "meta": [
+    "12 tools"
+   ]
+  },
+  "/en/tools/color-code": {
+   "kicker": "Toolbox",
+   "title": "Resistor color code",
+   "summary": "An online calculator. Change a value, see the result. The lesson “Resistors” explains it."
+  },
+  "/en/tools/led": {
+   "kicker": "Toolbox",
+   "title": "LED resistor",
+   "summary": "An online calculator. Change a value, see the result. The lesson “LEDs and Zener diodes” explains it."
+  },
+  "/en/tools/series-parallel": {
+   "kicker": "Toolbox",
+   "title": "Series and parallel",
+   "summary": "An online calculator. Change a value, see the result. The lesson “Series and parallel” explains it."
+  },
+  "/en/tools/ohm": {
+   "kicker": "Toolbox",
+   "title": "Ohm's law and power",
+   "summary": "An online calculator. Change a value, see the result. The lesson “Ohm's law” explains it."
+  },
+  "/en/tools/divider": {
+   "kicker": "Toolbox",
+   "title": "Voltage divider",
+   "summary": "An online calculator. Change a value, see the result. The lesson “Voltage dividers and Kirchhoff's laws” explains it."
+  },
+  "/en/tools/battery": {
+   "kicker": "Toolbox",
+   "title": "Battery life",
+   "summary": "An online calculator. Change a value, see the result. The lesson “Power and energy” explains it."
+  },
+  "/en/tools/rc": {
+   "kicker": "Toolbox",
+   "title": "RC timing and cutoff",
+   "summary": "An online calculator. Change a value, see the result. The lesson “RC filters” explains it."
+  },
+  "/en/tools/lc": {
+   "kicker": "Toolbox",
+   "title": "LC resonance",
+   "summary": "An online calculator. Change a value, see the result. The lesson “LC resonance” explains it."
+  },
+  "/en/tools/decibel": {
+   "kicker": "Toolbox",
+   "title": "Decibel converter",
+   "summary": "An online calculator. Change a value, see the result. The lesson “Spectrum and decibels” explains it."
+  },
+  "/en/tools/wavelength": {
+   "kicker": "Toolbox",
+   "title": "Wavelength",
+   "summary": "An online calculator. Change a value, see the result. The lesson “Electromagnetic waves and the radio spectrum” explains it."
+  },
+  "/en/tools/adc": {
+   "kicker": "Toolbox",
+   "title": "ADC resolution",
+   "summary": "An online calculator. Change a value, see the result. The lesson “ADCs and DACs” explains it."
+  },
+  "/en/tools/555": {
+   "kicker": "Toolbox",
+   "title": "555 astable",
+   "summary": "An online calculator. Change a value, see the result. The lesson “Oscillators and the 555 timer” explains it."
+  },
+  "/en/symbols": {
+   "kicker": "Reference",
+   "title": "Schematic symbols",
+   "summary": "The common schematic symbols: what they look like, their reference letters, how to read them."
+  },
+  "/en/glossary": {
+   "kicker": "Reference",
+   "title": "Glossary",
+   "summary": "Every term and abbreviation in the course, in a sentence or two, with the lesson that explains it."
+  }
+ }
+}

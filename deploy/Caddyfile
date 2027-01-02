@@ -114,9 +114,29 @@
 		#
 		# 这一项只放开 wasm 编译，**不含** 'unsafe-eval'（字符串 eval / new Function
 		# 依然被禁）。别为了省一个词换成 'unsafe-eval'，那是完全不同量级的放开。
-		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
+
+	# 内容安全策略。默认全站严格；只有两个应用各有一处例外：
+	#   - /bento/（在线协作PPT）：单文件产物用一段内联 <script> 引导解压内嵌运行时
+	#     （且"保存即改写自身"的模型依赖这一整份 HTML 原样存在），所以 script-src
+	#     必须带 'unsafe-inline'；协作中继与更新检查连 bento.page / sync.bento.page
+	#     （E2EE 中继，不传文档明文）。
+	#   - /ohmwork/（电子电路学堂）：产物里没有内联脚本（主题引导脚本已外置为
+	#     theme-init.js），script-src 与默认策略逐字相同；只多放开 connect-src 的
+	#     https://api.deepseek.com —— 读者填自己的 DeepSeek key，从浏览器直连提问，
+	#     key 加密存在浏览器里，不经过本站。
+	# 其余路径的 CSP 与原来逐字一致，不放宽。
+	@notBento {
+		not path /bento /bento/* /ohmwork /ohmwork/*
+	}
+	header @notBento Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+
+	@bento path /bento /bento/*
+	header @bento Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://bento.page https://sync.bento.page wss://sync.bento.page; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+
+	@ohmwork path /ohmwork /ohmwork/*
+	header @ohmwork Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://api.deepseek.com; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
 }
 
 # ---------------------------------------------------------------------------

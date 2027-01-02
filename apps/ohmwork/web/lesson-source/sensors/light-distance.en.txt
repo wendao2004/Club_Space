@@ -1,0 +1,103 @@
+Light can be the thing you measure: how bright is it right now? Light can also be a tool: send a beam out and see whether it comes back, and how long it takes. This lesson first covers a few devices that measure light, then how infrared, ultrasound and lasers are used to detect objects and measure distance.
+
+## Photoresistors: the simplest way to measure light
+
+A **photoresistor** (LDR) is a resistor made of cadmium sulfide whose resistance falls as the light gets stronger: above 1 MΩ in total darkness, a few kΩ under indoor lighting, and only tens to hundreds of ohms in sunlight. You use it the same way as a thermistor: put it in series with a fixed resistor to make a divider.
+
+Follow it with a comparator and you have a lamp that “turns on automatically when it gets dark”:
+
+<LdrLab />
+
+The plot's horizontal axis is logarithmic. From moonlight to sunlight, illuminance spans six orders of magnitude, the resistance follows as a power law, and the divider output becomes a gentle S-curve. Where the threshold line crosses the curve is the light level at which the lamp turns on.
+
+Photoresistors are cheap and easy to use, but their drawbacks are clear too: they're slow (tens of milliseconds, and slower still to recover after it gets dark), they vary a lot from one part to the next, and they can only tell “bright” from “dark”. They can't serve as a light meter.
+
+## Photodiodes, phototransistors and light-sensor chips
+
+| Device | Output | Speed | How to connect it | Where it's used |
+| --- | --- | --- | --- | --- |
+| Photoresistor | A change in resistance | Slow, tens of milliseconds | Divider | Light-activated switches |
+| Photodiode | A tiny current proportional to light intensity | Fast, nanoseconds to microseconds | Op-amp transimpedance amplifier | Optical communication, precise light measurement |
+| Phototransistor | An amplified photocurrent | Medium, microseconds | One series resistor | Infrared sensor pairs, optocouplers |
+| BH1750 | The illuminance directly | About 120 ms per reading | I²C | Automatic screen brightness |
+
+With a reverse voltage across a **photodiode**, the current through it is proportional to the light intensity. It's linear and fast, but only microamps. Let that current flow through an op-amp's feedback resistor and it becomes a voltage: 1 μA × 1 MΩ = 1 V. This circuit is called a **transimpedance amplifier**.
+
+A **phototransistor** is like a photodiode followed by a transistor stage. Its current is much larger, so one series resistor is enough to connect it to a GPIO pin, at the cost of some speed.
+
+If you just want to know “how many lux right now”, use an ambient light chip such as the BH1750: its range is 1 to 65535 lx, and its response to color is close to the human eye's.
+
+## Infrared sensor pairs and remote-control receivers
+
+An infrared LED paired with a phototransistor makes an **infrared sensor pair**:
+
+- **Reflective** (such as the TCRT5000): both parts face the same way, and a light-colored object in front reflects the light back. Line-following robots use it to tell a white floor from a black line. Its working distance is only a few millimeters to a centimeter or two.
+- **Through-beam** (a slotted optical switch): the two parts face each other, and the beam breaks when something blocks the gap between them. It's used to count gear teeth and as a limit switch.
+
+A remote control uses an infrared LED too, but its light has to cross the whole living room. Sunlight and lamps also give off plenty of infrared, and a bare receiver can't tell which part came from the remote. The answer is to make the LED flash at 38 kHz and send data as “this flashing is there or it isn't”. An integrated receiver module (such as the VS1838B) contains a band-pass filter that only lets 38 kHz through. Ambient light is either constant or flickers at only 100 Hz (120 Hz on 60 Hz mains), so it's all filtered out. This technique is called **modulation**, and you'll meet it again in the RF chapter.
+
+<Quiz
+  question="Why does a remote control's infrared light flash at 38 kHz?"
+  options={["To save power", "So the receiver can tell it apart from sunlight and lamplight", "Infrared at 38 kHz travels farther"]}
+  answer={1}
+  explain="Infrared light in the surroundings is constant or changes slowly. The receiver responds only to the 38 kHz component, so it keeps all of that out."
+  hints={["Saving power isn't the point; think about what the receiver's 38 kHz band-pass filter keeps out.", "", "38 kHz is how fast the LED blinks, not the frequency of the light; the infrared itself is unchanged."]}
+/>
+
+## Ultrasonic ranging: the HC-SR04
+
+The module sends out a burst of 40 kHz sound, then times how long it takes to hit an obstacle and bounce back. The time multiplied by the speed of sound is the round-trip distance; divide by 2 for the distance to the obstacle:
+
+$$
+d = \frac{v \cdot t}{2}
+$$
+
+Worked example: the echo takes 5.83 ms, so $d = 343\ \text{m/s} \times 5.83\ \text{ms} \div 2 = 1.00\ \text{m}$.
+
+One measurement takes three steps: the microcontroller holds Trig high for at least 10 μs; the module sends eight 40 kHz pulses; the module pulls Echo high, then pulls it low when the echo arrives. **The width of the high pulse on Echo is the sound's round-trip time.**
+
+<UltrasonicLab />
+
+| Limit | Value | Cause and remedy |
+| --- | --- | --- |
+| Blind zone | Within 2 cm | The echo arrives before the transmission has finished |
+| Range | About 4 m | Farther away there's no echo; Echo times out after about 38 ms, and that has to be treated as an invalid reading |
+| Beam angle | About 15° | A table leg off to the side reflects too; a slanted surface bounces the sound away, and felt absorbs it |
+| Temperature | Speed of sound ≈ 331 + 0.6 × air temperature (m/s) | 0 °C and 30 °C differ by about 5%; for accuracy, correct for the air temperature |
+| Measurement interval | At least 60 ms | Wait for the echoes of the last measurement to die away |
+
+<Warn title="Echo is 5 V">
+The HC-SR04 runs on 5 V, and its Echo output is 5 V as well. Before connecting it to a 3.3 V microcontroller such as an ESP32 or STM32, divide it down with two resistors.
+</Warn>
+
+## Laser ranging and motion detection
+
+A **time-of-flight** (ToF) sensor works on the same idea as ultrasound, with a laser in place of sound. The VL53L0X emits 940 nm infrared laser light and measures the photons' round-trip time; its range is about 2 m, and it reports millimeters directly over I²C. Its beam is narrow, it's fast, and it's no bigger than a grain of rice. On the downside, strong sunlight shortens its range, and dark objects reflect weakly.
+
+A **PIR** (passive infrared) module doesn't emit anything itself. It senses **changes** in the infrared given off by people. When an HC-SR501 detects someone moving, it outputs a high pulse for a while. If the person sits still, it can't detect them, and after power-up it needs a few tens of seconds to settle.
+
+## Comparison
+
+| Sensor | What it measures | Range | Interface | Features |
+| --- | --- | --- | --- | --- |
+| Photoresistor | Bright or dark | Moonlight to sunlight | Analog | Cheapest, slow, imprecise |
+| BH1750 | Illuminance | 1 to 65535 lx | I²C | Reads lux directly |
+| TCRT5000 | Whether a reflective object is close by | Within a centimeter or two | Analog or on/off | Line following, counting |
+| HC-SR04 | Distance | 2 to 400 cm | Trig / Echo pulse width | Cheap, wide beam, affected by air temperature |
+| VL53L0X | Distance | Within about 2 m | I²C | Small, fast, narrow beam, dislikes bright light |
+| HC-SR501 | Whether someone is moving | A few meters | On/off | Only responds to a moving heat source |
+
+<Quiz
+  question="An HC-SR04's Echo stays high for 2.9 ms. About how far away is the obstacle?"
+  options={["About 100 cm", "About 25 cm", "About 50 cm"]}
+  answer={2}
+  explain="343 m/s × 2.9 ms ≈ 0.99 m is the round trip; divide by 2 for about 50 cm. A shortcut for mental math: the time in microseconds divided by 58 is the distance in centimeters."
+  hints={["343 m/s × 2.9 ms is the round trip the sound travels; you haven't divided by 2 yet.", "That looks like dividing by 2 twice; the Echo width is the round-trip time, so divide once.", ""]}
+/>
+
+## Summary
+
+- A **photoresistor** works with just a divider and is good for telling light from dark; for speed use a **photodiode** with a transimpedance amplifier, and for a reading in lux use a BH1750.
+- Infrared remotes use 38 kHz **modulation** so the receiver can pick the signal out of the ambient light.
+- Ultrasonic ranging: distance = speed of sound × echo time ÷ 2. Mind the 2 cm blind zone, the range of about 4 m, the beam angle of about 15° and the effect of air temperature.
+- A laser **ToF** sensor is smaller and faster; a **PIR** sensor can only detect people who are moving.

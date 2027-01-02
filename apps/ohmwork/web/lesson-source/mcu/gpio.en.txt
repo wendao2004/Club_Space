@@ -1,0 +1,108 @@
+The logic gates, flip-flops, ADCs and PWM from the last chapter are rarely built on their own in a product. They've all been put into one chip: the microcontroller. This lesson introduces it, then explains the pins it uses to deal with the outside world.
+
+## What a microcontroller is
+
+A **microcontroller** (MCU) is a small computer on one chip: a CPU, flash memory to hold the program, RAM to hold variables, and **peripherals** such as timers, an ADC and serial ports, all inside. Give it power and a program, and it can read buttons, light LEDs and take readings from sensors.
+
+| Common platform | Supply | In one line |
+| --- | --- | --- |
+| Arduino Uno (ATmega328P) | 5 V | 8-bit, the most documentation, the easiest start |
+| STM32 | 3.3 V | 32-bit ARM core, the most common in products |
+| ESP32 | 3.3 V | Built-in Wi-Fi and Bluetooth, good for connected devices |
+
+## GPIO: inputs and outputs
+
+Most of a microcontroller's pins are **GPIO** (general-purpose input/output). The program decides whether each pin is an input or an output.
+
+- **Output**: the program writes 1 and the pin outputs a high level (about the supply voltage); it writes 0 and the pin outputs 0 V.
+- **Input**: the pin drives nothing and only “looks” at whether the voltage outside is high or low. It is then **high-impedance**: its impedance is huge and it draws almost no current.
+
+## An input pin must not float
+
+If nothing is connected to a high-impedance pin, nothing decides its voltage, and the reading jumps around. That's why a button always has a resistor next to it: a **pull-up resistor** holds the pin high by default, and pressing the button connects it to ground. A **pull-down resistor** does the opposite.
+
+<PullResistorLab />
+
+The value has two ends to watch:
+
+| Value | What happens |
+| --- | --- |
+| Too small (a few hundred Ω) | A large current flows while the button is held, wasting power |
+| 4.7 kΩ–10 kΩ | The usual choice |
+| Too large (several hundred kΩ or more) | A little interference is enough to push the level off |
+
+The current through the resistor while the button is held, from Ohm's law:
+
+$$
+I = \frac{V_{DD}}{R} = \frac{3.3\ \text{V}}{10\ \text{k}\Omega} = 0.33\ \text{mA}
+$$
+
+<Tip title="Internal pull-ups">
+Most pins have a pull-up resistor inside that the program can switch on, usually a few tens of kΩ. It's enough for a button and saves you the external one.
+</Tip>
+
+<Quiz
+  question="One side of a button goes to ground, the other to a GPIO pin with its internal pull-up switched on. What does the program read while the button is released?"
+  options={["0", "1", "Nothing definite: it jumps around"]}
+  answer={1}
+  explain="The pull-up resistor holds the pin high, so it reads 1. Pressing the button connects the pin to ground and it reads 0. This wiring is “pressed reads 0”."
+  hints={["With the button released, the pin isn't connected to ground; think about which way the pull-up pulls it.", "", "The internal pull-up is on, so the pin isn't floating; it has a default level."]}
+/>
+
+## Buttons bounce
+
+When mechanical contacts close, they bounce a few times, making and breaking contact several times within a few milliseconds. A microcontroller is fast enough to count every one of them.
+
+<DebounceLab />
+
+The most common way to **debounce** is in software: when the level changes, wait for it to stay steady for 10–20 ms before accepting it. You can also put a 100 nF capacitor across the button and let the RC filter out the glitches.
+
+## Push-pull and open drain
+
+Inside an output pin are two MOSFETs: the upper one connects to the supply, the lower one to ground.
+
+<OutputStageLab />
+
+| Comparison | Push-pull | Open drain |
+| --- | --- | --- |
+| Output 1 | The upper transistor turns on and actively pulls high | The lower transistor turns off; an external pull-up resistor pulls high |
+| Output 0 | The lower transistor turns on and pulls low | The lower transistor turns on and pulls low |
+| Used for | Lighting LEDs, ordinary digital signals | Several outputs sharing one wire |
+
+**Push-pull** is the default choice. **Open drain** can only pull low, so several open-drain outputs on the same wire never fight each other: whichever one pulls low wins. The I²C bus coming up relies on exactly this.
+
+## How much load a pin can drive
+
+When the pin outputs a high level and current flows out of it, it is **sourcing** current; when it outputs a low level and current flows in, it is **sinking** current. Each pin can handle something on the order of 10–20 mA, and the whole chip also has a limit on its total current. The datasheet has the exact numbers.
+
+Lighting one LED is fine, but it needs a current-limiting resistor in series. The LED can go between the pin and ground (lit when the pin outputs 1), or between the supply and the pin (lit when it outputs 0). Driving a red LED (about 2 V drop) from 3.3 V at 5 mA:
+
+$$
+R = \frac{3.3\ \text{V} - 2\ \text{V}}{5\ \text{mA}} = 260\ \Omega
+$$
+
+Use the nearest standard value, 270 Ω.
+
+Motors, relays and LED strips easily draw hundreds of milliamps, which a pin can't supply. Have the pin control a transistor (S8050) or a MOSFET (AO3400), and let that switch the load.
+
+<Warn title="Don't connect 5 V and 3.3 V directly">
+Most pins on a 3.3 V microcontroller can't take 5 V. Connecting the output of a 5 V device straight to one can destroy the pin. Put a resistor divider or a level-shifting circuit in between; the “Common building blocks” lesson covers them.
+</Warn>
+
+The same pin can often be switched to another function: ADC input, PWM output, external interrupt, serial port and so on. These are its **alternate functions**. Which pin can take which function is in the pin table of the datasheet.
+
+<Quiz
+  question="You want a 3.3 V microcontroller to control a 12 V relay whose coil draws 40 mA. How do you wire it?"
+  options={["The pin drives a transistor through a resistor, the transistor switches the coil, and a flyback diode goes across the coil", "Connect the pin straight to the relay coil", "Tie three pins together to drive the coil"]}
+  answer={0}
+  explain="The pin only has 3.3 V and can't supply 40 mA either. Let a transistor or MOSFET switch the 12 V coil, and since the coil is an inductive load, don't forget the flyback diode."
+  hints={["", "A pin gives only 3.3 V and something like 10–20 mA; a 12 V, 40 mA coil is beyond it.", "However many pins you tie together, they still only reach 3.3 V, not the 12 V the coil needs."]}
+/>
+
+## Summary
+
+- A **microcontroller** puts a CPU, memory and peripherals on one chip; **GPIO** pins are inputs and outputs controlled by the program.
+- An input pin is high-impedance and must not float: give it a default level with a 4.7 kΩ–10 kΩ pull-up or pull-down resistor (or the internal pull-up).
+- Mechanical buttons bounce; in software, wait 10–20 ms before accepting a change.
+- **Push-pull** can actively output both high and low; **open drain** can only pull low and relies on a pull-up resistor for the high level.
+- Each pin can usually supply only something on the order of 10–20 mA, and the chip has a total limit too; the datasheet has the numbers: an LED needs a current-limiting resistor, and large loads go through a transistor or MOSFET. Between 5 V and 3.3 V you need level shifting.

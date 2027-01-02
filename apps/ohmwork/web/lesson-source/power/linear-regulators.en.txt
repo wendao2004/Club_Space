@@ -1,0 +1,118 @@
+The DC that comes out of a rectifier and filter carries ripple, and a battery's voltage falls all the way down as it drains, yet a microcontroller wants a steady 3.3 V. Turning a “roughly right” voltage into an accurate, stable one is the job of a **regulator**. The simplest and quietest kind is the linear regulator.
+
+## How it works: a resistor that adjusts itself
+
+Put a variable resistor in series between the supply and the load, and together with the load it forms a voltage divider. When the input voltage rises, turn the resistance up a little; when the load current grows, turn it down a little. As long as you adjust it fast enough, the output never changes.
+
+A **linear regulator** automates this:
+
+- The “variable resistor” is a transistor, called the **pass transistor**.
+- The “person adjusting it” is an op-amp. It compares the output voltage (through a divider) with a very accurate reference voltage inside the chip, and turns the pass transistor down when the output is high and up when it's low.
+
+That's exactly the negative feedback you've already met. Three properties follow directly: the output can only be lower than the input; the input current is about equal to the output current; and all the extra voltage sits across the pass transistor and turns into heat.
+
+## Dropout: how much higher the input has to be
+
+Even with the pass transistor fully on, a little voltage is left across it. The input has to be at least that much above the output for the regulator to regulate. This minimum is called the **dropout voltage**.
+
+| Type | Typical part | Dropout | Input needed for a 5 V output |
+| --- | --- | --- | --- |
+| 78xx series | 7805 | about 2 V | above 7 V |
+| Early low-dropout parts | AMS1117 | about 1.1 V, up to about 1.3 V at full load | above 6.3 V |
+| Modern CMOS LDOs | ME6211, RT9013 | 0.1–0.3 V | above 5.3 V |
+
+A regulator with a small dropout is called an **LDO** (low-dropout regulator). As soon as the input falls below “output + dropout”, the output can't hold, and it falls along with the input.
+
+A classic trap: using an AMS1117-3.3 on a board powered by a single lithium cell. With a dropout of about 1.1 V it needs more than 4.4 V at its input to regulate, and a fully charged lithium cell is only 4.2 V. The dropout shrinks a little at light load, but across the battery's whole voltage range it can't guarantee 3.3 V. With an LDO whose dropout is 0.2 V instead, it holds 3.3 V until the battery is down to 3.5 V.
+
+## Efficiency and heat
+
+The voltage across the pass transistor is $V_{in} - V_{out}$ and the load current $I$ flows through it, so the power it turns into heat is
+
+$$
+P = (V_{in} - V_{out}) \times I
+$$
+
+The input and output currents are almost equal, so the efficiency depends only on the ratio of the voltages:
+
+$$
+\eta \approx \frac{V_{out}}{V_{in}}
+$$
+
+Let's work one out: an AMS1117 bringing 12 V down to 3.3 V, with a 0.5 A load.
+
+$$
+P = (12 - 3.3)\ \text{V} \times 0.5\ \text{A} = 4.35\ \text{W}, \qquad \eta \approx \frac{3.3}{12} = 27.5\%
+$$
+
+The load gets only 1.65 W, while 4.35 W turns into heat, and that heat has to get out of a package the size of a fingernail. A package's ability to shed heat is given by its **thermal resistance** $\theta_{JA}$, in °C/W: how many degrees the inside of the chip rises above its surroundings for each watt of heat. The temperature inside the chip (the junction temperature) is
+
+$$
+T_J = T_A + P \times \theta_{JA}
+$$
+
+$T_A$ is the ambient temperature. A SOT-223 package has a thermal resistance of about 90 °C/W, which gives 25 + 4.35 × 90 ≈ 417 °C. The chip never gets there: its thermal protection shuts it down long before.
+
+<LdoLab />
+
+The bench starts out as this example. Drag the input down to 5 V and the heat drops to 0.85 W, with a junction temperature of about 102 °C: now it's usable. A linear regulator only suits jobs with a small voltage drop and a small current.
+
+<Quiz
+  question="A 7805 brings 9 V down to 5 V with a load current of 200 mA. How much heat does the regulator itself produce?"
+  options={["1 W", "1.8 W", "0.8 W"]}
+  answer={2}
+  explain="(9 − 5) V × 0.2 A = 0.8 W. The load gets 5 V × 0.2 A = 1 W, and the input supplies 1.8 W in total."
+  hints={["1 W is what the load gets, 5 V × 0.2 A; the regulator's heat depends on the voltage across itself.", "1.8 W is the total drawn from the input, which includes the part delivered to the load.", ""]}
+/>
+
+<Quiz
+  question="A single lithium cell (3.0–4.2 V) has to power a 3.3 V microcontroller. Which regulator suits it?"
+  options={["An LDO with a dropout around 0.2 V", "7805", "AMS1117-3.3 (dropout about 1.1 V)"]}
+  answer={0}
+  explain="The input must be above “output + dropout”. With a dropout of about 1.1 V the AMS1117 needs more than 4.4 V, which even a full battery can't guarantee; an LDO with a 0.2 V dropout needs only 3.5 V."
+  hints={["", "A 7805 puts out 5 V, higher than the battery itself; a linear regulator can only step down.", "Add the 1.1 V dropout to 3.3 V and compare that with a full cell's 4.2 V."]}
+/>
+
+## Using it in real circuits
+
+### Common parts
+
+| Part | Maximum current | Quiescent current | Features |
+| --- | --- | --- | --- |
+| 7805 | 1 A | about 5 mA | dropout about 2 V, input up to 35 V, TO-220 package easy to heatsink |
+| AMS1117-3.3 | 0.8–1 A, depending on the maker and datasheet revision | about 5 mA | dropout about 1.1–1.3 V, varying with current and maker; the old standby for 5 V to 3.3 V |
+| HT7333 | 250 mA | about 4 μA | input up to 12 V, common in battery devices |
+| XC6206 | 200 mA | about 1 μA | small SOT-23 package, very low quiescent current |
+| ME6211 | 500 mA | about 40 μA | small dropout, common on small ESP32 boards |
+| RT9013 | 500 mA | about 25 μA | low noise, good for powering RF and analog circuits |
+
+The last three are only rated for about 6 V at the input and can't go straight onto 12 V.
+
+### Don't skip the input and output capacitors
+
+Inside a regulator is a feedback loop, and the output capacitor is part of that loop; without it the output may oscillate. Use the values the datasheet recommends, one right at each pin: a modern LDO usually takes a 1 μF ceramic capacitor at both input and output, and the AMS1117's datasheet recommends 22 μF at the output. Some older parts also care about what kind of output capacitor you use, so read the datasheet before substituting parts.
+
+### Quiescent current
+
+A regulator uses some power just to run itself. This is its **quiescent current**, and it flows whether or not the load is drawing anything. The AMS1117 takes about 5 mA: a 2000 mAh battery would be flat in 400 hours (under 17 days) just keeping it running. The XC6206 takes only about 1 μA, which you can ignore. For a device that sits on standby on batteries for a long time, choose an LDO with a quiescent current in the μA range.
+
+### LDO or DC-DC
+
+A **DC-DC converter** (a switching supply) doesn't step down by burning off the extra voltage. Its efficiency is usually above 85%, and it can step up too; that's the next lesson.
+
+| Situation | Choice |
+| --- | --- |
+| Small drop (5 V to 3.3 V), current up to a few hundred milliamps | LDO |
+| Powering noise-sensitive circuits such as ADCs, RF and audio | LDO |
+| Large drop or large current, so the heat works out above roughly 1 W | DC-DC |
+| You need to step up | only DC-DC can |
+
+The two often work together: a DC-DC efficiently brings 12 V down to 5 V, and an LDO then takes it to 3.3 V, filtering out the switching noise along the way.
+
+## Summary
+
+- A linear regulator is a series resistor adjusted automatically by negative feedback; its output can only be lower than its input.
+- The input must be above “output + dropout”; one with a small dropout is called an LDO.
+- Heat $P = (V_{in} - V_{out}) \times I$, efficiency about $V_{out} / V_{in}$. Work out the heat and the junction temperature first, then choose the package.
+- Fit input and output capacitors as the datasheet says; for battery devices, check the quiescent current.
+- For a large drop, a large current, or to step up, switch to DC-DC.

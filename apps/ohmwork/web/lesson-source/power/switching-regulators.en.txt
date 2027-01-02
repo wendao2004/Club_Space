@@ -1,0 +1,129 @@
+A linear regulator burns the extra voltage off as heat; taking 12 V down to 3.3 V, it's only 27.5% efficient. A **switching power supply** (usually called a DC-DC converter) takes a different approach: a switch turns on and off very fast, and an inductor carries the energy to the output one small packet at a time. Efficiency reaches 85%–95%, and it can step up too. The price is more parts and more noise.
+
+## Why a switch hardly heats up
+
+The heat in a part equals the voltage across it times the current through it.
+
+- Switch fully on: the current is large, but the voltage across it is close to 0.
+- Switch fully off: the voltage is high, but the current is 0.
+
+In both states the product is close to 0. A linear regulator's pass transistor sits right in between, with both a voltage drop and a current, which is why it gets hot.
+
+A switch on its own only gives you a square wave. What turns the square wave back into smooth DC is an inductor and a capacitor: they only store and release energy, and ideally consume none.
+
+## Buck: stepping down
+
+A buck converter has four parts: a switch, a diode, an inductor and an output capacitor. Each period has two parts:
+
+| Phase | Current path | Voltage across the inductor | Inductor current |
+| --- | --- | --- | --- |
+| Switch on | input → switch → inductor → load | $V_{in} - V_{out}$ | rises; the inductor stores energy |
+| Switch off | inductor → load → diode → back to the inductor | $-V_{out}$ | falls; the inductor releases energy |
+
+At the moment the switch turns off, the inductor current can't change instantly, so it has to find its own path to keep flowing. That path is the diode, which is why it's called a freewheeling diode.
+
+In steady operation, the current falls in each period by exactly as much as it rises. The fraction of the period the switch is on is the **duty cycle** $D$, so
+
+$$
+(V_{in} - V_{out}) \cdot D = V_{out} \cdot (1 - D) \quad\Rightarrow\quad V_{out} = D \cdot V_{in}
+$$
+
+With a 12 V input and a 42% duty cycle, the output is 0.42 × 12 = 5.04 V. Another way to see it gives the same answer: the switch node is a square wave jumping between 0 and $V_{in}$, and the low-pass filter formed by the inductor and capacitor takes its average.
+
+The inductor current is a triangle wave swinging up and down around the load current. Its swing is called the ripple current:
+
+$$
+\Delta I = \frac{(V_{in} - V_{out}) \cdot D}{L \cdot f}
+$$
+
+12 V down to 5.04 V, a 22 μH inductor and a 500 kHz switching frequency: $\Delta I = 6.96 \times 0.42 \div (22\ \mu\text{H} \times 500\ \text{kHz}) \approx 0.27\ \text{A}$.
+
+<BuckBoostLab />
+
+Three things worth trying on the bench:
+
+- Change the duty cycle and the output voltage follows. If the input voltage changes, you have to change the duty cycle to bring the output back. A real chip does this with negative feedback: it compares the output with a reference voltage and adjusts the duty cycle automatically.
+- The larger the inductor and the higher the frequency, the smaller the current ripple.
+- Drag the load current down very low and the inductor current falls to 0 in every period. This is **discontinuous mode**, and $V_{out} = D \cdot V_{in}$ no longer holds.
+
+<Quiz
+  question="A buck converter has a 24 V input and you want 5 V out. Roughly what is the duty cycle?"
+  options={["48%", "21%", "79%"]}
+  answer={1}
+  explain="D = Vout ÷ Vin = 5 ÷ 24 ≈ 0.21."
+  hints={["At 48% the output would be about 11.5 V; a buck's output is the duty cycle times the input.", "", "79% is 1 − 5 / 24, the fraction of time the switch is off; the duty cycle counts the on time."]}
+/>
+
+## Boost: stepping up
+
+The same parts in different places: the inductor comes first, the switch goes to ground, and the diode comes after. Switch the bench to Boost and look at the two phases:
+
+- Switch on: the inductor sits straight across the input, and its current rises as it stores energy; meanwhile the output capacitor supplies the load.
+- Switch off: the inductor current can't change instantly, so the voltage induced across the inductor adds to the input voltage and pushes current through the diode to the output. That's why the output is higher than the input.
+
+The same “rises as much as it falls” argument gives
+
+$$
+V_{out} = \frac{V_{in}}{1 - D}
+$$
+
+One lithium cell at 3.7 V with a 26% duty cycle: 3.7 ÷ 0.74 = 5 V.
+
+Stepping up doesn't come free: the input current is $1/(1-D)$ times the output current. In the formula the output heads to infinity as $D$ approaches 1, but a real circuit has losses, and beyond 4–5 times the efficiency gets poor.
+
+When the input may be either above or below the output (a lithium cell at 3.0–4.2 V that has to give a steady 3.3 V), use a **buck-boost** chip, which combines the two circuits.
+
+<Quiz
+  question="A boost converter has a 5 V input and a 60% duty cycle. What is the ideal output voltage?"
+  options={["12.5 V", "8 V", "3 V"]}
+  answer={0}
+  explain="Vout = Vin ÷ (1 − D) = 5 V ÷ 0.4 = 12.5 V."
+  hints={["", "8 V is 5 V × 1.6, which treats 1 / (1 − D) as 1 + D.", "3 V is D × Vin, the buck formula; a boost's output is higher than its input."]}
+/>
+
+## Using it in real circuits
+
+### Typical chips
+
+| Part | Type | Input voltage | Switching frequency | Notes |
+| --- | --- | --- | --- | --- |
+| LM2596 | Buck | up to 40 V | 150 kHz | 3 A, an old, rugged favorite; large inductor and capacitors |
+| MP1584 | Buck | 4.5–28 V | up to 1.5 MHz | 3 A, common on small modules |
+| TPS5430 | Buck | 5.5–36 V | 500 kHz | 3 A, common in industrial equipment |
+| MT3608 | Boost | 2–24 V | 1.2 MHz | output up to 28 V; small modules that boost a lithium cell to 5 V |
+
+### Synchronous rectification
+
+A freewheeling diode drops 0.3–0.5 V while it conducts, and the lower the output voltage, the larger the share of power this loss takes. Replace the diode with a second MOSFET that's actively turned on when it's time to freewheel, and the drop is only tens of millivolts. This is **synchronous rectification**. All four chips in the table above need an external Schottky diode; most newer chips have both MOSFETs built in, leaving only the inductor and capacitors outside.
+
+### Choosing the inductor and capacitors
+
+- Inductance: aim for a ripple current of 20%–40% of the load current. Too small and the ripple is large; too large and size and cost go up.
+- The inductor's **saturation current** must be above the peak current. Once an inductor saturates, its inductance collapses and the current runs out of control.
+- The higher the frequency, the smaller the inductor and capacitors can be; but every switching event has a loss, so too high a frequency lowers efficiency.
+- Use low-ESR ceramic capacitors at the output. A buck's output ripple voltage is about $\Delta I / (8 f C)$: with 0.27 A, 500 kHz and 22 μF it's only about 3 mV.
+
+### Layout and noise
+
+The switch node's voltage jumps from 0 to $V_{in}$ in tens of nanoseconds, and the current switches abruptly in the loop formed by the switch, the diode and the input capacitor. That loop is the main source of interference, so when you lay out the board, keep its area as small as possible: input capacitor right next to the chip, no large copper pour on the switch node, feedback trace away from the inductor. The details wait for the lesson “Layout, grounding and EMC”.
+
+Noise is the price of a switching supply: the output always carries tens of millivolts of switching ripple and spikes. When it powers ADCs, RF or audio, an LDO stage is often added after it.
+
+### LDO and DC-DC compared
+
+| Aspect | LDO | DC-DC |
+| --- | --- | --- |
+| Efficiency | about $V_{out} / V_{in}$ | 85%–95% |
+| Step up | no | yes |
+| Output noise | very low | has switching ripple |
+| External parts | two capacitors | inductor, capacitors, feedback resistors, sometimes a diode |
+| Area and cost | small | larger |
+| Good for | low-current, small-drop, noise-sensitive circuits | high current, large drops, battery power, stepping up |
+
+## Summary
+
+- The switching transistor is either fully on or fully off, so it hardly heats up; the inductor and capacitor smooth the square wave into DC.
+- Ideal, in steady state, with continuous inductor current: buck steps down, $V_{out} = D \cdot V_{in}$; boost steps up, $V_{out} = V_{in} / (1 - D)$.
+- The inductor current is a triangle wave, with a ripple $\Delta I$ inversely proportional to $L \cdot f$; too light a load drops it into discontinuous mode.
+- Choose the inductor by ripple ratio and saturation current; in layout, keep the switching loop's area as small as possible.
+- Switching supplies are efficient and can step up, but they're noisy; follow them with an LDO for noise-sensitive circuits.

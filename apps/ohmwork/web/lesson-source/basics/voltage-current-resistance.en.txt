@@ -1,0 +1,107 @@
+Every circuit, from a flashlight to a phone, does the same thing: it makes electric charge flow the way we want. Three quantities are all it takes to describe that: **voltage**, **current** and **resistance**. This lesson has no formulas. It builds a picture of each one first.
+
+## Current: charge on the move
+
+A metal wire is full of electrons that are free to move. When they drift together in one direction, that is a **current**. The size of the current is how much charge passes through a cross-section of the wire each second.
+
+Current is written $I$ and measured in **amperes** (A), or “amps” for short. 1 A means 1 coulomb of charge passing each second, which is about $6.24 \times 10^{18}$ electrons.
+
+Currents in everyday circuits cover a huge range:
+
+| Situation | Current |
+| --- | --- |
+| A microcontroller asleep | a few μA |
+| One indicator LED | 5–20 mA |
+| A phone fast-charging | 2–5 A |
+| An electric kettle | about 8 A |
+
+## Voltage: the pressure that pushes charge
+
+Charge doesn't flow on its own; something has to push it. That push is **voltage**: the difference in electric potential between two points. A battery's positive terminal is at a higher potential than its negative terminal, and the difference between them is the battery's voltage.
+
+Voltage is written $V$ (or $U$) and measured in **volts** (V).
+
+Voltage is always between **two points**. Saying “this wire is at 5 V” is short for “this wire is 5 V above ground”.
+
+| Source | Voltage |
+| --- | --- |
+| One AA battery | 1.5 V |
+| A common microcontroller supply | 3.3 V |
+| A USB port | 5 V |
+| A car battery | 12 V |
+| A wall outlet | 220 V AC in China, 120 V AC in the US |
+
+## Resistance: holding back the current
+
+Wires, light bulb filaments, the human body… every material holds back the flow of charge to some degree. This property is **resistance**. It's written $R$ and measured in **ohms** (Ω).
+
+Materials with very low resistance, like copper and aluminum, are **conductors**. Materials with enormous resistance, like plastic, ceramic and dry air, are **insulators**. A component made to have a set resistance is a **resistor**.
+
+## Picture it as water
+
+Think of a circuit as a closed loop of water pipe, and each of the three quantities has a match:
+
+- A **pump** pushes the water along and provides pressure → a **battery** provides voltage
+- How much **water flows** → **current**
+- A **narrow pipe** that water can't easily get through → **resistance**
+
+<WaterCircuitLab />
+
+Once you've tried it, you should have spotted two rules: the higher the voltage, the larger the current; the larger the resistance, the smaller the current. Ohm's law, in the next lesson, turns those two sentences into one formula.
+
+<Note title="Where the water analogy breaks down">
+The analogy is useful, but don't take it too literally. Cut a water pipe and the water pours out; cut a wire and the charge doesn't “leak” out, it just stops moving. When we get to capacitors and inductors, we'll add new parts to the analogy.
+</Note>
+
+## Current needs a loop
+
+Open the switch in the experiment above and the current drops to 0 at once. The battery's voltage is still there, but the charge has no path back to the battery.
+
+This is the most basic rule of circuits: **current flows only in a closed loop**. It leaves the positive terminal of the source, passes through the components, and must be able to get back to the negative terminal. When a circuit doesn't work, the first thing to check is whether the loop is broken somewhere.
+
+<Quiz
+  question="A 1.5 V battery has nothing connected to its positive terminal. Only its negative terminal is wired to a bulb. Will the bulb light?"
+  options={["Yes, just dimly", "No, there's no closed loop", "Yes, the voltage is still there"]}
+  answer={1}
+  explain="Current has to leave the positive terminal and come back to the negative one. With only one end connected, the charge has nowhere to go and the current is 0."
+  hints={["Dim means a small current, but is there any current here? See if charge leaving the positive terminal can get back to the negative one.", "", "The voltage is still there when the switch is open, too. Voltage is only the push; the charge also needs a path."]}
+/>
+
+## Which way current flows
+
+By convention, the direction of current is **the direction positive charge would move**: out of the positive terminal of the source, through the outside circuit, and back into the negative terminal. The blue dots in this course all move this way.
+
+In a metal, what actually moves are negatively charged electrons, and they go the opposite way. The convention was set before the electron was discovered and has stuck ever since. Use the conventional direction whenever you analyze a circuit and you won't go wrong.
+
+## Unit prefixes
+
+Values in circuits are often very large or very small, so we write them with prefixes:
+
+| Prefix | Name | Multiplier | Example |
+| --- | --- | --- | --- |
+| M | mega | $10^{6}$ | 1 MΩ = 1,000,000 Ω |
+| k | kilo | $10^{3}$ | 4.7 kΩ = 4700 Ω |
+| m | milli | $10^{-3}$ | 20 mA = 0.02 A |
+| μ | micro | $10^{-6}$ | 100 μA = 0.0001 A |
+| n | nano | $10^{-9}$ | common for capacitors: 100 nF |
+| p | pico | $10^{-12}$ | common for capacitors: 22 pF |
+
+<Quiz
+  question="What is another way to write 0.0047 A?"
+  options={["4.7 mA", "47 mA", "470 μA"]}
+  answer={0}
+  explain="0.0047 A = 4.7 × 10⁻³ A = 4.7 mA."
+  hints={["", "47 mA is 0.047 A, ten times the value given. Convert again using 1 mA = 0.001 A.", "470 μA is 0.00047 A, a tenth of the value given. Count the zeros after the decimal point."]}
+/>
+
+<Warn title="Safety first">
+Voltages above about 50 V AC (60 V DC, the usual safety limit; China uses 36 V) can be dangerous to the human body, and household mains (220 V in China, 120 V in the US) can kill. While you're starting out, stick to low-voltage experiments powered by batteries or USB, and don't open up anything that plugs into the wall.
+</Warn>
+
+## Summary
+
+- **Current** $I$: how fast charge flows, in amperes (A).
+- **Voltage** $V$: the pressure that pushes charge, a potential difference between two points, in volts (V).
+- **Resistance** $R$: how much something holds back current, in ohms (Ω).
+- Current flows only in a **closed loop**. By convention it goes from the positive terminal through the outside circuit to the negative terminal.
+- The higher the voltage, the larger the current; the larger the resistance, the smaller the current.

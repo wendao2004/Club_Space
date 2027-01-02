@@ -1,0 +1,106 @@
+The last chapter used the transistor as a switch, which only needs its two extremes, cut-off and saturation. Amplifying uses the active region in between. The hard part isn't the amplifying itself but keeping the transistor steadily in the middle of the active region. Today most low-frequency amplification is left to op-amps, but the circuits in this lesson are all over the inside of op-amps, RF circuits and audio power amplifiers, and you need them to read those schematics.
+
+## Why bias is needed
+
+A transistor only conducts with more than 0.6 V between base and emitter. A microphone puts out just a few to a few tens of millivolts, and half the time it's negative. Apply that straight to the base and the transistor ignores it completely.
+
+The fix is to give the base a DC voltage first, so the transistor already carries a suitable current with no signal, and then add the signal on top of that DC. This DC is called **bias**. The DC state the circuit sits in with no signal ($I_C$ and $V_{CE}$) is the **Q point**, or bias point.
+
+## The load line
+
+With a resistor $R_c$ on the collector and $R_e$ on the emitter, the more current flows, the larger the drop across the resistors, and the less $V_{CE}$ is left for the transistor:
+
+$$
+V_{CE} = V_{CC} - I_C \times (R_c + R_e)
+$$
+
+Drawn on a $V_{CE}$–$I_C$ graph this is a straight line, the **load line**. The operating point can only move along it, and its two ends are the two states of a switching circuit:
+
+| End | State | $I_C$ | $V_{CE}$ |
+| --- | --- | --- | --- |
+| Lower right | cut-off | 0 | equal to $V_{CC}$ |
+| Upper left | saturation | $V_{CC} / (R_c + R_e)$ | about 0.2 V |
+
+Example: a 12 V supply with $R_c$ = 4.7 kΩ and $R_e$ = 470 Ω gives a saturation current of about 12 V ÷ 5.17 kΩ ≈ 2.3 mA. Put the Q point in the middle of the line (about 1.15 mA) and the signal has the most room to swing either way.
+
+## Divider bias and the emitter resistor
+
+The most common bias circuit: $R_1$ and $R_2$ form a divider that sets the base voltage $V_B$, and $R_e$ sits in series with the emitter.
+
+- The emitter is one junction drop below the base: $V_E = V_B - 0.65\ \text{V}$.
+- $R_e$ sets the emitter current: $I_E = V_E / R_e$, and $I_C \approx I_E$.
+
+Example: $V_B$ = 1.2 V, so $V_E$ ≈ 0.55 V, $I_C$ ≈ 0.55 V ÷ 470 Ω ≈ 1.17 mA, and the collector voltage = 12 V − 1.17 mA × 4.7 kΩ ≈ 6.5 V.
+
+β doesn't appear anywhere in that calculation. Here $R_e$ provides negative feedback: when a rise in temperature makes the current grow, $V_E$ rises with it, $V_{BE}$ gets squeezed, and the current is pushed back down. Swap in a transistor whose β is half or double, and the operating point barely moves.
+
+## The gain is about −Rc / Re
+
+When the signal changes the base voltage by $\Delta v$, the emitter follows almost exactly, so the current changes by $\Delta v / R_e$, and the collector voltage moves the opposite way by that current times $R_c$:
+
+$$
+A_v \approx -\frac{R_c}{R_e} = -\frac{4.7\ \text{k}\Omega}{470\ \Omega} = -10
+$$
+
+The minus sign means it's **inverting**: when the base voltage rises, the collector voltage falls.
+
+<CommonEmitterLab />
+
+With the bias near 1.2 V the Q point is in the middle of the load line and the output is a complete sine wave. Turn it up and the Q point slides toward the saturation end, and the bottom of the waveform gets flattened first; turn it down and the Q point slides toward cut-off, and the top gets flattened. The bench reads a gain of −9.5 rather than −10 because the emitter junction has a small resistance of its own, about 26 mV ÷ $I_E$ ≈ 22 Ω, in series with $R_e$.
+
+<Quiz
+  question="A common-emitter amplifier's output has its bottom flattened while the top is intact. What's the most likely cause?"
+  options={["The bias is too low and the transistor goes into cut-off", "The bias is too high and the transistor goes into saturation", "The coupling capacitor is too large"]}
+  answer={1}
+  explain="The bottom is where the collector voltage is lowest, which is when the current is largest. Once the voltage is only 0.2 V above the emitter it can't go any lower. That's saturation distortion, and it means the quiescent current is too high."
+  hints={["In cut-off the collector rises to the supply voltage, which flattens the top; think about what the bottom corresponds to.", "", "A larger coupling capacitor only passes low frequencies more easily; it won't flatten one side of the wave."]}
+/>
+
+## Coupling and bypass capacitors
+
+C1 and C2 in the schematic are **coupling capacitors**: they block DC and pass AC. They let the signal in and out without the DC voltages of the stages before and after upsetting the bias you worked to set. Audio circuits often use 1–10 μF.
+
+A large capacitor across $R_e$ is a **bypass capacitor**. DC doesn't see it, so the operating point stays just as stable; but it shorts the AC signal to ground, and $R_e$ no longer limits the gain:
+
+$$
+A_v \approx -\frac{R_c}{r_e} = -\frac{4.7\ \text{k}\Omega}{22\ \Omega} \approx -210
+$$
+
+The price is that the gain now varies with current and temperature, and large signals distort noticeably. A compromise is to split $R_e$ in two and bypass only one part.
+
+## The three configurations
+
+Which pin the signal goes in and which it comes out of decides the circuit's character. Each configuration is named after the pin that's neither input nor output:
+
+| Configuration | In / out | Voltage gain | Phase | Input / output impedance | Use |
+| --- | --- | --- | --- | --- | --- |
+| **Common emitter** | base / collector | large | inverted | medium / fairly high | voltage amplification |
+| **Common collector** (emitter follower) | base / emitter | about 1 | in phase | high / low | buffering, driving loads |
+| **Common base** | emitter / collector | large | in phase | low / high | high-frequency and RF amplification |
+
+The common-collector circuit is the transistor version of the voltage follower: the output sits 0.65 V below the input and follows it all the way.
+
+<Quiz
+  question="A common-emitter amplifier has Rc = 10 kΩ and Re = 1 kΩ, with no bypass capacitor. The input is a sine wave with a 20 mV peak. Roughly what is the output?"
+  options={["200 mV peak, in phase with the input", "20 mV peak, inverted relative to the input", "200 mV peak, inverted relative to the input"]}
+  answer={2}
+  explain="Gain ≈ −Rc / Re = −10: the amplitude is 10 times larger, and the minus sign means it's inverted."
+  hints={["Common-emitter gain carries a minus sign; when the base voltage rises, which way does the collector go?", "An unchanged amplitude means a gain of 1, which is the emitter follower; common-emitter gain comes from Rc over Re.", ""]}
+/>
+
+## Using it in real circuits
+
+<Tip title="Rules of thumb for design">
+- $V_E$ is often around a tenth of the supply voltage (a few tenths of a volt to just over 1 V): too small and it can't hold the operating point steady, too large and it wastes output swing.
+- Make the current through $R_1$ and $R_2$ at least 10 times the base current, so the base current doesn't pull the base voltage off.
+- Small-signal amplifiers commonly use parts such as the S9014, 2N3904 or BC547.
+- For small signals at audio frequencies and below, prefer an op-amp: accurate gain, low distortion, and no operating point to adjust.
+</Tip>
+
+## Summary
+
+- **Bias** keeps the transistor in the active region with no signal; $I_C$ and $V_{CE}$ at that moment are the **Q point**.
+- The operating point moves along the **load line**: too close to saturation clips the bottom, too close to cut-off clips the top, and the middle gives the largest swing.
+- Divider bias plus an emitter resistor uses negative feedback to hold the operating point steady, almost independent of β.
+- With $R_e$ the gain is about $-R_c / R_e$ and the output is inverted; a bypass capacitor across $R_e$ raises the gain a lot.
+- Common emitter amplifies voltage, common collector buffers, common base is for high frequencies.

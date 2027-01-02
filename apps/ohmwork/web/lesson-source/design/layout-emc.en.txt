@@ -1,0 +1,112 @@
+A wire on a schematic is ideal: no length, no inductance, no neighbors. Drawn on a board, it has all three. From the same schematic, one layout is quiet and another resets now and then and gives jumpy readings. The difference almost always comes down to one thing: the path the current takes back.
+
+## Current always flows in a loop
+
+The very first lesson of the course said it: current flows only in a closed loop. If signal current flows from chip A along a trace to chip B, an equal current must flow from B back to A. That way back is the **return path**. On the schematic it's just a ground symbol; on the board it really flows through the **ground plane** (a whole layer of copper poured as ground).
+
+Exactly where the return current goes depends on frequency:
+
+| | Low frequency (below a few kHz) | High frequency (tens of kHz and up) |
+| --- | --- | --- |
+| The path it takes | The path of least resistance | The path of least inductance, which is the path of smallest loop area |
+| What it looks like | Spreads out in the ground plane along the shortest straight line | Hugs the plane right under the signal trace |
+
+<ReturnPathLab />
+
+The area enclosed by the outgoing and returning paths is the **loop area**. The bigger it is, the more the loop behaves like an antenna: its own high-frequency current radiates out, and outside interference gets picked up. That's why the ground plane must be unbroken, with no slots or splits under fast traces.
+
+<Quiz
+  question="A 50 MHz clock trace runs over a ground plane that has a slot cut through it. What happens to the return current?"
+  options={["It jumps straight across the slot", "It detours to the end of the slot and back, and the loop area grows", "It returns through the power trace instead, with no effect"]}
+  answer={1}
+  explain="High-frequency return current wants to follow the signal trace, but there's no copper in the slot, so it has to go around. The extra loop both radiates and picks up interference."
+  hints={["There's no copper in the slot, so the return current has nothing to flow through there. Which way can it get back instead?", "", "Whatever other route the return current takes has a cost. The farther it runs from the signal trace, what happens to the loop area?"]}
+/>
+
+## Where the decoupling capacitor goes
+
+At the instant a digital chip switches internally, it draws a gulp of current within a few nanoseconds. The distant supply can't deliver it in time, so the decoupling capacitor next to the chip covers it. The trace from the capacitor to the supply pin has inductance, and when the current changes suddenly, that inductance pushes back with a voltage:
+
+$$
+V = L \frac{\Delta I}{\Delta t}
+$$
+
+Estimate trace inductance roughly at 1 nH per millimeter. A capacitor 10 mm away gives about 10 nH; with a 100 mA current step in 5 ns:
+
+$$
+V = 10\ \text{nH} \times \frac{0.1\ \text{A}}{5\ \text{ns}} = 0.2\ \text{V}
+$$
+
+A 0.2 V wobble on a 3.3 V supply pin is already more than 5%.
+
+<LoopInductanceLab />
+
+Placement comes down to four rules:
+
+- Right at the supply pin, one 100 nF per supply pin.
+- The current passes the capacitor's pads first, then goes into the chip.
+- Short, wide traces.
+- A via right at the capacitor's ground end, down to the ground plane.
+
+<Quiz
+  question="A 100 nF decoupling capacitor sits 20 mm from the supply pin. What's the main problem?"
+  options={["The inductance of that trace is too large, so the supply pin spikes when the current changes suddenly", "Its capacitance is too small", "The capacitor will get hot"]}
+  answer={0}
+  explain="20 mm is about 20 nH. When the current steps within a few nanoseconds, V = L·ΔI/Δt can reach several tenths of a volt. The problem isn't the capacitance; it's the distance."
+  hints={["", "100 nF is the usual decoupling value; what changed here is the position, not the capacitance. What does a 20 mm trace add?", "A decoupling capacitor only covers brief gulps of current, so it barely warms up. In V = L·ΔI/Δt, which term does distance affect?"]}
+/>
+
+## Place first, route later
+
+Put the parts in the right places and the traces come out short on their own. Place by signal flow and by function:
+
+| Area | Key points |
+| --- | --- |
+| Power | Keep the switching regulator's **hot loop** as small as possible. A buck's hot loop is the ring formed by the input capacitor, the high-side switch and the low-side switch |
+| Analog | Away from switching regulators and fast digital traces |
+| Digital | Crystal right next to the chip, short traces, unbroken ground underneath |
+| RF | At the board edge, with the clearance around the antenna the datasheet calls for |
+| Connectors | ESD protection right next to the connector, so static is dumped to ground the moment it comes in |
+
+Should analog ground and digital ground be separate? The common practice today is not to split them: use one solid ground plane, and lay out by area so digital currents don't flow under the analog section.
+
+When routing, remember two more things:
+
+- The two traces of a **differential pair** (USB, CAN, RS-485) are equal in length and spacing and always run side by side.
+- **Crosstalk**: when two traces run parallel, close together and for a long way, signals leak onto the neighbor. The **3W rule** keeps the center-to-center spacing of adjacent traces at least three times the trace width.
+
+## The three elements of EMC
+
+**EMC** (electromagnetic compatibility) means a device neither disturbs others nor is bothered by others' interference. Every interference problem has three elements, and removing any one solves it:
+
+| Element | Examples | Remedies |
+| --- | --- | --- |
+| Source | Switching regulators, clocks, motors | Smaller loop area, slower edges |
+| Coupling path | Shared ground wires, parallel traces, radiation through the air | Unbroken ground plane, more distance, filtering |
+| Victim | Small sensor signals, the ADC, the reset pin | Away from the source, filtering, shielding |
+
+<Quiz
+  question="A sensor's readings are disturbed by a nearby motor. Which of these cuts the coupling path?"
+  options={["Put a flyback diode and a capacitor across the motor", "Average the readings in software", "Route the sensor's signal wires away from the motor wires and switch to shielded cable"]}
+  answer={2}
+  explain="The diode and capacitor act on the source and averaging patches things up on the victim's side; only rerouting and shielding the wires deals with the path between them. You can work on any of the three, and the closer to the source, the more effective it usually is."
+  hints={["This works on the motor itself, which is the source. The coupling path is the stretch between the source and the victim.", "Averaging patches the readings after they've been disturbed, on the victim's side. What lies between the source and the victim?", ""]}
+/>
+
+## Common mistakes
+
+| Mistake | Consequence |
+| --- | --- |
+| Decoupling capacitor far from the chip | Spikes on the supply pin, occasional resets |
+| Fast trace crossing a slot or split in the ground plane | Bigger loop, radiated emissions over the limit |
+| Switching regulator's hot loop takes a long way round | Switching noise all over the board |
+| Other signals routed under the crystal | The clock gets disturbed, or disturbs others |
+| ESD device far from the connector | Static hits the chip first |
+
+## Summary
+
+- Current always flows in a loop. High-frequency return current runs right under the signal trace, so keep the ground plane unbroken and don't run fast traces across slots or splits.
+- The smaller the loop area, the less it radiates and the less it picks up.
+- Decoupling capacitors go right at the supply pin: $V = L\,\Delta I/\Delta t$, and every extra millimeter adds about 1 nH.
+- Place by functional area first, then route; the positions of the switching regulator's hot loop, the crystal and the ESD devices matter most.
+- Interference has three elements, source, coupling path and victim; remove one and it's solved.

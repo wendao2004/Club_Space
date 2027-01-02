@@ -1,0 +1,117 @@
+Up to the last chapter, signals stayed put inside wires. This chapter lets them leave: Wi-Fi, Bluetooth, remote controls and GPS all rely on electromagnetic waves. First we'll work out what they are, how frequency converts to wavelength, and how the frequencies in the air are divided up.
+
+## A changing current throws energy out
+
+A direct current has only a steady magnetic field around it, and the energy goes nowhere. Make the current change back and forth, and the magnetic field changes with it. A changing magnetic field induces an electric field, and a changing electric field in turn produces a magnetic field. The two carry each other outward, leave the wire and never come back. That is an **electromagnetic wave**.
+
+Think of shaking a long rope: keep your hand still and the rope stays still; shake your hand up and down and a wave travels along the rope. The faster you shake, the closer together the crests.
+
+In a vacuum and in air, electromagnetic waves travel at the speed of light:
+
+$$
+c \approx 3 \times 10^{8}\ \text{m/s}
+$$
+
+Radio, microwaves, infrared and visible light are the same thing at different frequencies. What electronics calls **radio frequency** (RF) is roughly the range from 100 kHz to 100 GHz.
+
+<EmWaveLab />
+
+The electric and magnetic fields rise and fall together, yet point at right angles to each other, and both at right angles to the direction of travel. Raise the frequency and more waves crowd into the same metre, each one shorter: that length is the wavelength, which the next section works out.
+
+## Wavelength: another way to say frequency
+
+The distance a wave travels during one oscillation is its **wavelength**, $\lambda$. The speed is fixed, so the higher the frequency, the shorter the wavelength:
+
+$$
+\lambda = \frac{c}{f}
+$$
+
+Try one: a 2.45 GHz Wi-Fi signal has
+
+$$
+\lambda = \frac{3 \times 10^{8}\ \text{m/s}}{2.45 \times 10^{9}\ \text{Hz}} \approx 0.122\ \text{m} = 12.2\ \text{cm}
+$$
+
+<Tip title="Mental math">
+Wavelength in meters ≈ 300 ÷ frequency in MHz. 100 MHz is 3 m, 433 MHz is 0.69 m, 2400 MHz is 0.125 m.
+</Tip>
+
+<WavelengthLab />
+
+Drag from the far left to the far right: the frequency goes up a million times, and the wavelength shrinks from 3 km to 3 mm.
+
+## Wavelength sets the size of things
+
+**The size of an antenna.** An antenna radiates well when it is about as big as the wavelength; the most common size is a quarter wavelength. An AM radio station's antenna is a steel tower over a hundred meters tall, a 433 MHz remote control's antenna is a 17 cm piece of wire, and a 2.4 GHz antenna is only 3 cm long, small enough to be drawn right on the circuit board.
+
+**Whether a wire counts as “long”.** When a wire is much shorter than the wavelength, the voltage changes almost at the same moment everywhere along it, and the circuit theory you've learned so far is enough. The rule of thumb:
+
+> Once a line is longer than 1/10 of the wavelength, treat it as RF.
+
+Signals on a circuit board travel about half as fast as in air, so at 2.4 GHz the wavelength on the board is about 6 cm, and any trace longer than 6 mm has to be designed as a **transmission line** (lesson four of this chapter). A 100 kHz signal on the same board has a wavelength of over a kilometer, and it doesn't matter how you route it.
+
+<Quiz
+  question="A device works at 915 MHz. About how long is its quarter-wave antenna?"
+  options={["About 3 cm", "About 8 cm", "About 33 cm"]}
+  answer={1}
+  explain="The wavelength ≈ 300 ÷ 915 ≈ 0.33 m, and a quarter of that is 8.2 cm. 33 cm is the whole wavelength."
+  hints={["3 cm is the quarter wave at 2.4 GHz; 915 MHz is much lower, so its wavelength is much longer.", "", "33 cm is a whole wavelength; the question asks for a quarter of one."]}
+/>
+
+## The radio spectrum
+
+The bands are named internationally by the order of magnitude of their wavelength:
+
+| Band | Frequency | Wavelength | Typical uses |
+| --- | --- | --- | --- |
+| LF, low frequency (long wave) | 30–300 kHz | 10–1 km | navigation, time signals |
+| MF, medium frequency (medium wave) | 300 kHz–3 MHz | 1 km–100 m | AM broadcasting |
+| HF, high frequency (shortwave) | 3–30 MHz | 100–10 m | shortwave broadcasting, NFC |
+| VHF, very high frequency | 30–300 MHz | 10–1 m | FM broadcasting, walkie-talkies |
+| UHF, ultra high frequency | 300 MHz–3 GHz | 1 m–10 cm | phones, Wi-Fi, Bluetooth, GPS |
+| SHF, super high frequency | 3–30 GHz | 10–1 cm | 5 GHz Wi-Fi, satellites, radar |
+| EHF, extremely high frequency | 30–300 GHz | 10–1 mm | millimeter-wave radar |
+
+Choosing a frequency is a trade-off:
+
+| | Low frequency (long wavelength) | High frequency (short wavelength) |
+| --- | --- | --- |
+| Diffraction, going through walls | good: bends around buildings and hills | poor: travels nearly in straight lines, easily blocked |
+| Available bandwidth | small, low data rate | large, high data rate |
+| Antenna | large | small |
+
+Here's one way to think about bandwidth: 1% of the carrier frequency is only 1 MHz at 100 MHz, but 100 MHz at 10 GHz. The more bandwidth, the more data you can send each second (the next lesson explains why). To go far and through walls, go low: LoRa uses a few hundred MHz. To go fast, go high: Wi-Fi uses 5 GHz and 6 GHz.
+
+## Bands anyone can use: ISM
+
+The spectrum is a shared resource, and most frequencies need a license to transmit on: broadcasting, phones and aviation each have their own territory. What's left for everyone to use without a license is mainly the **ISM bands** (industrial, scientific and medical), plus short-range device bands that each country sets aside:
+
+| Band | Region | Who uses it |
+| --- | --- | --- |
+| 13.56 MHz | worldwide | NFC, access cards |
+| 433 MHz | China, Europe and others | remote controls, wireless doorbells |
+| 470–510 MHz | China | LoRa, wireless meter reading |
+| 868 MHz | Europe | LoRa, wireless meter reading |
+| 915 MHz | the Americas | LoRa, Z-Wave |
+| 2.4 GHz | worldwide | Wi-Fi, Bluetooth, Zigbee |
+| 5.8 GHz | most countries | Wi-Fi, video links |
+
+<Warn title="License-free doesn't mean rule-free">
+Every band limits the transmit power and the bandwidth you may occupy, and the rules differ from country to country: an 868 MHz device that is legal in Europe may break the rules in China. A product that transmits radio generally has to go through the local radio compliance process before it goes on sale: FCC authorization in the US, CE under the Radio Equipment Directive in Europe, SRRC type approval in China. There are exceptions: in China, devices listed in and meeting MIIT's catalog and technical requirements for micro-power short-range transmitters are exempt from type approval, though they still have to meet those requirements. Check the rules for your class of device; whether a band is called ISM, or which technology a module uses, doesn't settle it.
+</Warn>
+
+<Quiz
+  question="A sensor is 1 km away with several houses in between, and it sends only a few dozen bytes a minute. Which band fits better?"
+  options={["5.8 GHz", "2.4 GHz", "433 MHz"]}
+  answer={2}
+  explain="A low frequency has a long wavelength, so it bends around obstacles and goes through walls better. The bandwidth is small and the data rate low, but with this little data that's no problem."
+  hints={["5.8 GHz brings bandwidth and speed, but its wavelength is only about 5 cm; it travels almost in straight lines and hates obstacles.", "A few dozen bytes a minute doesn't need 2.4 GHz's bandwidth; past houses at 1 km, ask which band bends around them best.", ""]}
+/>
+
+## Summary
+
+- A changing current radiates **electromagnetic waves**, which travel at the speed of light, $c \approx 3 \times 10^{8}$ m/s.
+- Wavelength $\lambda = c / f$. Mental math: wavelength in meters ≈ 300 ÷ frequency in MHz.
+- Antennas are about the size of the wavelength; a line longer than $\lambda / 10$ has to be treated as RF.
+- Low frequencies reach far but have little bandwidth; high frequencies have lots of bandwidth but are easily blocked.
+- The license-free ISM bands (433 MHz, 2.4 GHz and others) still have power and bandwidth limits.

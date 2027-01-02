@@ -1,0 +1,117 @@
+The wall socket supplies AC: 220 V at 50 Hz in China and much of the world, 120 V at 60 Hz in North America. The chips on a circuit board want a few volts of DC. The traditional way from AC to DC takes three steps: a transformer steps the voltage down, diodes **rectify** it, and a capacitor **filters** it. The last two steps are still inside every charger today.
+
+## First, a transformer steps the voltage down
+
+A **transformer** is two coils wound on the same iron core: the one connected to the mains is the primary, the one that delivers the output is the secondary. The ratio of the two voltages equals the ratio of their turns, so a transformer with a 220 : 9 turns ratio turns 220 V into 9 V (on 120 V mains, the ratio would be 120 : 9). No wire connects the two coils, so the secondary is isolated from the mains.
+
+The voltage printed on a transformer is the RMS value. A 9 V RMS sine wave has a peak of
+
+$$
+9\ \text{V} \times \sqrt{2} \approx 12.7\ \text{V}
+$$
+
+As you'll see below, the DC voltage after filtering is close to this peak, not 9 V.
+
+<Warn title="The mains side can kill">
+The transformer's primary is connected to the mains (220 V or 120 V), and a shock from it can be fatal. While you're starting out, don't wire mains yourself: use a ready-made enclosed transformer or power adapter, and only work on the low-voltage secondary side. After the power is off, a large filter capacitor still holds charge; make sure it's discharged before you touch it.
+</Warn>
+
+## Rectification: making current flow one way
+
+A diode lets current through in one direction only. Put one after an AC source and the half going the wrong way is blocked. This is **rectification**. There are three common arrangements:
+
+| Arrangement | Diodes | Voltage lost | Ripple frequency (50 / 60 Hz mains) | Features |
+| --- | --- | --- | --- | --- |
+| Half-wave | 1 | about 0.7 V | 50 / 60 Hz | the simplest, but the negative half is wasted |
+| Full-wave (center tap) | 2 | about 0.7 V | 100 / 120 Hz | the transformer secondary needs a center tap |
+| Bridge | 4 | about 1.4 V | 100 / 120 Hz | the most common; ready-made four-in-one bridge rectifiers exist |
+
+Of the four diodes in a bridge rectifier, the two on one diagonal conduct during each half-cycle, “flipping” both the positive and the negative halves to the same direction. The price is that the current passes through two diodes each time and loses two drops, so the output peak is
+
+$$
+12.7\ \text{V} - 2 \times 0.7\ \text{V} = 11.3\ \text{V}
+$$
+
+After rectification the voltage no longer changes direction, but it still falls to 0 V every cycle, like a row of humps. That's still a long way from DC.
+
+## Filtering: a capacitor fills in the dips
+
+Put a large capacitor across the output. When the voltage rises to its peak, the capacitor charges up; when the voltage falls, the diodes turn off and the capacitor gives up its stored charge to the load, holding the output up. The output no longer falls to 0; it only dips a little below the peak. This variation is called **ripple**.
+
+You can estimate the ripple. Between charges the capacitor supplies the load on its own for a time close to one ripple period, $1/f$, and gives up a charge of $I/f$, so
+
+$$
+\Delta V \approx \frac{I}{f \cdot C}
+$$
+
+$I$ is the load current; $f$ is the ripple frequency: 50 Hz for half-wave, and twice the mains frequency, 100 Hz, for full-wave and bridge (on 60 Hz mains, 60 Hz and 120 Hz).
+
+Let's work one out: a bridge rectifier, a load current of 105 mA, and a 470 μF capacitor.
+
+$$
+\Delta V \approx \frac{0.105\ \text{A}}{100\ \text{Hz} \times 470\ \mu\text{F}} \approx 2.2\ \text{V}
+$$
+
+<RectifierLab />
+
+The bench starts out as this example (on 50 Hz mains). The simulated ripple is 1.8 V, smaller than the estimated 2.2 V: the capacitor isn't discharging for the whole period. The estimate errs on the safe side, which is just right for choosing a capacitor.
+
+Two more things to notice:
+
+- Switch to half-wave and, with the same capacitor and load, the ripple roughly doubles, because the capacitor has to hold up alone for 20 ms instead of 10 ms.
+- With the capacitor in place, the diodes only conduct for a short moment near each peak, so what flows through them are narrow, tall current pulses.
+
+<Quiz
+  question="A transformer with a 12 V (RMS) secondary feeds a bridge rectifier and a large enough filter capacitor. With a very light load, roughly what DC voltage comes out?"
+  options={["About 15.6 V", "12 V", "About 17 V"]}
+  answer={0}
+  explain="The peak is 12 V × 1.414 ≈ 17 V; subtract the 1.4 V drop of two diodes and you get about 15.6 V."
+  hints={["", "12 V is the RMS value; the capacitor charges to near the peak of the sine wave.", "17 V is the secondary's peak, but the current passes through bridge diodes before reaching the capacitor."]}
+/>
+
+<Quiz
+  question="A bridge rectifier (50 Hz mains) supplies a load current of 0.5 A. To bring the ripple down to about 1 V, what filter capacitor should you choose?"
+  options={["470 μF", "4700 μF", "1000 μF"]}
+  answer={1}
+  explain="C ≈ I ÷ (f × ΔV) = 0.5 A ÷ (100 Hz × 1 V) = 5000 μF. Choose the nearest standard value, 4700 μF, or larger."
+  hints={["470 μF was for the 105 mA example; with nearly five times the current, the ripple would be around 10 V.", "", "Plug it back into ΔV ≈ I / (f · C): with 1000 μF the ripple is about 5 V, still too much."]}
+/>
+
+## Using it in real circuits
+
+### Rectifier diodes
+
+Two parameters decide the choice: the average current it can pass and its reverse voltage rating.
+
+| Part | Rating | Use |
+| --- | --- | --- |
+| 1N4007 | 1 A, 1000 V | the most common rectifier diode |
+| 1N5819 | 1 A, 40 V, Schottky | low-voltage rectification, with a lower drop |
+| MB6S | 0.5 A, 600 V, surface-mount bridge | low-power chargers |
+| KBP307 | 3 A, 1000 V, bridge | supplies of a few amps |
+
+### Filter capacitors
+
+- Work the capacitance back from the ripple you can accept: $C \approx I / (f \cdot \Delta V)$.
+- Rate the voltage for the peak, with margin. A 9 V secondary peaks at 12.7 V, a small transformer's output runs well above its rating at light load, and the mains itself varies, so choose a 25 V capacitor, not a 16 V one.
+- Electrolytic capacitors are polarized; connected backwards or over-voltage, they bulge or even burst.
+
+<Tip title="Ripple in your head">
+With a bridge rectifier on 50 Hz mains, 1000 μF per 1 A of load current gives about 10 V of ripple (about 8 V on 60 Hz mains). To bring the ripple at 1 A down to about 2 V, you need 4700 μF.
+</Tip>
+
+### A regulator still comes after
+
+Filtering only makes the variation smaller; it doesn't hold the voltage fixed: when the load changes or the mains fluctuates, the output changes with it. So a regulator usually follows the filter capacitor, and that's the next lesson. A regulator needs the bottom of its input's dips to stay above some value at all times; the common 5 V regulator 7805, for example, needs more than 7 V, and that's where the bench's pass mark comes from.
+
+### Today's chargers
+
+A 50 Hz transformer works through its iron core, and it's big and heavy. A modern phone charger doesn't step the voltage down first. It rectifies and filters the mains straight into DC (about 310 V from 220 V, about 170 V from 120 V), then uses a fast switch and a very small high-frequency transformer to bring the voltage down. That's a **switching power supply**, and the principle is in the lesson “Switching regulators: buck and boost”. A bridge rectifier and a 400 V electrolytic capacitor are still its first stage.
+
+## Summary
+
+- A transformer steps the voltage down and isolates you from the mains; its rating is an RMS value, so multiply by 1.414 for the peak.
+- Rectification turns AC into one-way pulses: half-wave uses one diode; a bridge uses four, with the current passing through two each time and losing about 1.4 V.
+- A filter capacitor fills in the dips, with ripple $\Delta V \approx I / (f \cdot C)$; for full-wave and bridge, $f$ is twice the mains frequency.
+- Rate the capacitor's voltage for the peak with plenty of margin; a regulator still has to come after the filter.
+- A phone charger is a switching power supply, but its first stage is still rectification and filtering.

@@ -1,0 +1,89 @@
+Open up any microcontroller schematic and the main chip is always surrounded by the same few things: some small capacitors, a reset button, a crystal, a few pull-up resistors. These are **building blocks**, fixed combinations that have settled out of countless boards. Once you know them, you can group a cluster of parts into one block at a glance and know what it's doing.
+
+This lesson goes through the most common ones: why each exists, what happens without it, and what values it usually takes.
+
+## Decoupling capacitors
+
+On almost every schematic, the most numerous part is the 100 nF capacitor next to each chip supply pin.
+
+When the transistors inside a digital chip switch, the chip suddenly draws a gulp of current within a few nanoseconds that lasts a few tens of nanoseconds. The regulator is far away and the trace in between has inductance, so the current can't arrive on demand. For that instant, the current has to come first from the capacitor beside the chip. The charge the capacitor supplies is $Q = I \times t$, and its own voltage drops by
+
+$$
+\Delta V \approx \frac{I \times t}{C}
+$$
+
+A 100 mA pulse lasting 42 ns draws 4.2 nC. Supplied by a 100 nF capacitor:
+
+$$
+\Delta V \approx \frac{4.2\ \text{nC}}{100\ \text{nF}} = 42\ \text{mV}
+$$
+
+That's only 1.3% of 3.3 V, which the chip won't notice. Without the capacitor, the same current all has to come through the trace inductance, and the supply pin sags a long way.
+
+<DecouplingLab />
+
+Drag the capacitor to “None” and the supply pin dips by two hundred-odd millivolts, then rings back and forth; fit 100 nF and the curve is almost flat. The real dip is a little smaller than the $Q / C$ estimate, because the trace supplies some of the current too.
+
+<Note title="Why 100 nF plus 10 μF">
+In the simulation, bigger is always better, because the model treats the capacitor as ideal. A real capacitor has a little inductance of its own, and the larger its capacitance, the lower its self-resonant frequency; above that frequency it acts more like an inductor and can't handle nanosecond-fast changes. That's why the usual combination is a 100 nF right at each supply pin for fast changes, plus a 10 μF per supply rail for slow ones. The distance from the capacitor to the pin matters just as much; see [Layout, grounding and EMC](/learn/design/layout-emc).
+</Note>
+
+<Quiz
+  question="You swap the decoupling capacitor from 100 nF to 1 μF and change nothing else. By the rough estimate ΔV ≈ I·t/C, how does the dip on the supply pin change?"
+  options={["10 times larger", "No change", "One tenth as large"]}
+  answer={2}
+  explain="The same charge comes from 10 times the capacitance, so the voltage drops only a tenth as much. That assumes the capacitor's parasitic inductance is small enough too, right at the pin."
+  hints={["C is in the denominator. When the capacitance goes up, does ΔV go up or down?", "I and t stay the same, but C changes. How many times 100 nF is 1 μF? Put that in the denominator.", ""]}
+/>
+
+## Building block catalog
+
+Pick the other common building blocks one at a time:
+
+<BlockExplorerLab />
+
+To watch where the current goes in circuits like these, open the [circuit bench](/circuits): it has 15 common ones to step through, and the tutor can draw you another.
+
+A few that aren't in the catalog are just as common on schematics:
+
+| Block | What it looks like | Typical values |
+| --- | --- | --- |
+| LED indicator | Pin or supply → current-limiting resistor → LED → ground | About 1 kΩ when driven from 3.3 V; around 1 mA is bright enough |
+| Connector ESD protection | An ESD diode from each signal line of USB and other external connectors to ground | A low-capacitance part like the USBLC6-2 on data lines, right next to the connector |
+| Supply TVS | A TVS diode from the power input to ground | SMAJ5.0A on a 5 V input. It only starts to conduct at 6.4–7.0 V and clamps to at most 9.2 V at a 43.5 A surge, so whatever follows has to survive that voltage |
+| ESP32 auto-download | Two cross-coupled NPN transistors that turn the USB-to-serial chip's DTR and RTS into the timing for EN and GPIO0 | S8050 plus two 10 kΩ; the download tool enters download mode on its own, with no need to hold the BOOT button |
+
+## Reverse protection: diode or P-MOS
+
+| Comparison | Series diode | P-MOS |
+| --- | --- | --- |
+| Part | A Schottky diode, such as the SS34 | A P-channel MOSFET, such as the AO3401 |
+| Drop | 0.3–0.5 V, more at higher current | $I \times R_{DS(on)}$, about 0.05 V at 1 A |
+| Heat | About 0.4 W at 1 A | About 0.05 W at 1 A |
+| Suits | Low current, where the drop doesn't matter | Battery power, where every 0.1 V counts |
+
+The P-MOS hookup is easy to read backward: drain to the input, source to the output, gate to ground. At power-up the current first flows through the body diode, the source voltage rises, the gate is now negative relative to the source, and the transistor turns on. With the supply reversed, the body diode is reverse-biased, the gate-source voltage is close to 0, and the transistor stays off too.
+
+<Warn title="A reversed lithium battery is no small thing">
+A lithium battery can deliver several to tens of amps instantly. Connected backward with no protection, a burned-out chip is the least of it: the traces and the battery itself can get hot and smoke. In a battery-powered product, make the battery holder impossible to insert backward, and add reverse protection to the circuit as well.
+</Warn>
+
+## Level shifting
+
+When a 5 V part talks to a 3.3 V microcontroller, bidirectional signals (such as I²C) need one BSS138 plus a pull-up resistor on each side: the “Level shifter” in the catalog. A simple resistor divider works for one-way, low-speed signals; for fast signals or many lines, use a dedicated level-shifter chip.
+
+<Quiz
+  question="In the BSS138 level shifter, when the part on the 5 V side pulls the line low, how does the 3.3 V side go low too?"
+  options={["The pull-up on the 3.3 V side disconnects", "The body diode first pulls the 3.3 V side to about 0.7 V, and the gate-source voltage then turns the transistor on", "The gate voltage drops to 0 V"]}
+  answer={1}
+  explain="The gate is tied to 3.3 V. Once the body diode pulls the source down, the gate-source voltage is close to 2.6 V, so the transistor turns on and pulls the source down to near 0 V as well."
+  hints={["The pull-up stays connected; a resistor doesn't switch itself off. When the 5 V side goes low, which part of the MOSFET conducts first?", "", "In this circuit the gate is tied to 3.3 V and never follows the signal. Which pin's voltage changes instead?"]}
+/>
+
+## Summary
+
+- A 100 nF right at each supply pin, and a 10 μF per supply rail; estimate the dip as $\Delta V \approx I t / C$.
+- A reset circuit is 10 kΩ plus 100 nF; a crystal gets one load capacitor on each side, commonly 10–22 pF.
+- Buttons get a pull-up, LEDs a current-limiting resistor; a relay coil is driven by a transistor, with a flyback diode across it.
+- Reverse protection: a diode is simple, a P-MOS drops less; external connectors get ESD or TVS protection right next to the connector.
+- Bidirectional level shifting uses a BSS138 and two pull-ups; a battery voltage goes through two 100 kΩ resistors as a divider before the ADC, with 100 nF from the ADC pin to ground to supply the sampling charge.

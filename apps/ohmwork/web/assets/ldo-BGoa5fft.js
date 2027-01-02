@@ -1,0 +1,1 @@
+var e={ams1117:1.1,modern:.2};export{e as t};

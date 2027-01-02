@@ -1,0 +1,93 @@
+A drone's motor has three wires, and connecting them to a battery does nothing. It needs an **ESC** (electronic speed controller) with a microcontroller inside, changing its connections thousands of times a second. The reward for all that trouble is no brushes: no sparks, no wear, and more power from the same size. This lesson looks at how those thousands of changes are made.
+
+## Transistors instead of brushes
+
+A [brushed motor](/learn/motors/dc-motor) has its coils on the rotor. Brushes and a commutator feed them, flipping the current by themselves as it turns. Brushes wear, spark, and lose their grip at high speed.
+
+A **brushless motor** turns this inside out: the magnets sit on the rotor and the coils are fixed to the case, so nothing has to carry current into a moving part. The price is that the commutator is gone. When the current must flip is now up to a circuit, and doing so is called **commutation**.
+
+The coils form three groups, A, B and C, called **three phases**, each with one wire. Each wire goes to a [half-bridge](/learn/motors/h-bridge), six MOSFETs in all. At any moment only two phases carry current: one is tied to the supply, one to ground, and the third floats. Pairs, times two directions, make exactly six patterns, so the field has six directions.
+
+| Step | A | B | C | Hall code |
+| --- | --- | --- | --- | --- |
+| 1 | + | − | floating | 100 |
+| 2 | + | floating | − | 110 |
+| 3 | floating | + | − | 010 |
+| 4 | − | + | floating | 011 |
+| 5 | − | floating | + | 001 |
+| 6 | floating | − | + | 101 |
+
+The magnet chases the field, and just before it catches up the next step is switched in, so the field always stays 60° to 120° ahead. After six steps the field has gone round once. This is **six-step commutation**.
+
+<SixStepLab />
+
+The timing matters. Switch 30° late or early and the average torque drops to 88%; 60° off and only half is left, with the current just as high. So the driver has to know where the rotor is right now.
+
+## Finding the rotor
+
+**With Hall sensors.** Three [Hall switches](/learn/sensors/motion) sit between the coils and flip as the magnets pass. Set 120° apart, they give exactly six different codes per turn, one for each pattern, so a lookup table is enough. 000 and 111 never occur; if you read one, a Hall wire is probably broken. Electric bikes and balance scooters mostly work this way: they know the position even at rest, and start strongly.
+
+**By listening to the back-EMF.** One phase is always floating, and the rotor sweeping past induces a [back-EMF](/learn/motors/dc-motor) in it. The moment that voltage crosses zero gives away the rotor's position. It saves three sensors and five wires; this is called **sensorless** drive, common in models and fans.
+
+It has one real weakness: no rotation, no back-EMF. A sensorless ESC has to start blind, stepping at a fixed rhythm to drag the rotor along until the back-EMF is large enough to take over. That is why a drone's motors twitch when they first spin up, and why starting under a heavy load often fails.
+
+<Quiz
+  question="An electric skateboard must start smoothly from rest with a person on it. With Hall sensors, or sensorless?"
+  options={["Sensorless: five fewer wires, more reliable", "With Hall sensors: they know where the rotor is at rest, so the first pattern is already the right one", "Either; the ESC takes care of it"]}
+  answer={1}
+  explain="Sensorless drive finds the position from the back-EMF, which is zero at rest, so it can only push blindly and may shudder or fail with a person on board. Hall sensors read at rest too. Fans and propellers have almost no load when they start, which is where sensorless fits."
+  hints={["Fewer wires is a plus. But how big is the back-EMF at rest, and what else does it have to go by?", "", "The ESC needs something to tell it which step comes next. At rest, does a sensorless one still have that?"]}
+/>
+
+## KV, pole pairs and the ESC
+
+The first number on a model motor is its **KV**: how many turns per minute it makes per volt with no load. It is the back-EMF constant of the earlier lessons turned upside down, and it is the same fact as the torque per ampere:
+
+$$
+n = KV \times V,\qquad K_t = \frac{9.55}{KV}\ \text{N·m/A}
+$$
+
+The common [A2212 1000KV](https://readytosky.com/e_productshow/?279-XXD-A2212-1000KV-Brushless-Motor-280.html=) on a full three-cell lithium battery, 12.6 V, runs at 12600 r/min with no load and makes only 9.5 mN·m per ampere. High KV means fast and weak, for small propellers; low KV means slow and strong, for large ones. Put a large propeller on a high-KV motor and the current passes its 12 A limit, burning motor and ESC together.
+
+Outrunner motors usually have many magnets. Fourteen make 7 pole pairs, so one turn of the shaft is 7 electrical turns and 42 commutations.
+
+<KvLab />
+
+An **ESC** contains just what we have met: six MOSFETs, gate drivers, a circuit that senses the back-EMF, and a microcontroller. Outside there are only three connections: the battery, the motor's three wires, and a signal wire. The signal reuses the [servo](/learn/motors/servo) pulse: 1 ms for stop, 2 ms for full throttle.
+
+- **Leave margin on the current**: the A2212 takes at most 12 A, and its maker recommends a 30 A ESC.
+- **To reverse it**, swap any two of the three wires. With the order reversed the field turns the other way.
+- **Start with the throttle at its lowest.** Most ESCs won't arm until they see it; that is a safety feature.
+
+<Warn title="Take the propeller off before you apply power">
+With a propeller fitted, one wrong throttle signal can cut your hand. Remove it before wiring, calibrating or changing the program, and clamp the motor down. A model's lithium pack has an internal resistance of a few to a few tens of milliohms and can deliver over a hundred amperes into a short: don't reverse the plug, and don't let the bare leads touch.
+</Warn>
+
+## Against brushed motors
+
+| | Brushed | Brushless |
+| --- | --- | --- |
+| Commutation | Brushes, automatic | A circuit; needs a controller |
+| Life | The brushes wear out | Mostly up to the bearings |
+| Interference | Sparks, noisy | Low |
+| Heat | In the rotor, hard to get out | In the case, easy to cool |
+| Cost | Cheap, runs from a battery | Motor and ESC both cost more |
+| Where | Toys, small cars, short jobs | Drones, fans, electric vehicles, tools |
+
+In six-step drive the torque dips slightly between steps. For something quieter and smoother, make the three currents sinusoidal and keep calculating from the rotor's angle. This is called **FOC** (field-oriented control), and gimbals and electric vehicles use it a lot. The principle is still one sentence: keep the field 90° ahead of the rotor.
+
+<Quiz
+  question="On the same 3S battery you want to fit larger propellers to save power in a hover. How should the motor change?"
+  options={["To a higher KV, for more speed", "Same KV, with an ESC that takes more current", "To a lower KV: more torque per ampere, enough to turn a large propeller"]}
+  answer={2}
+  explain="A large propeller needs torque, not speed. With a low KV, Kt = 9.55/KV is large, and the same current gives more force. A high-KV motor on a large propeller draws far more current, overheats and burns."
+  hints={["At higher speed a large propeller's drag grows even faster. Is it speed that's lacking, or torque?", "A bigger ESC only lets more current through. The motor itself can't take any more than before.", ""]}
+/>
+
+## Summary
+
+- A brushless motor has its magnets on the rotor and three phases of coil on the case. Six transistors commutate it, so it always needs a controller.
+- Six-step commutation: two phases carry current and one floats, and the field jumps every 60°. With the timing 60° off, only half the torque is left.
+- The rotor is found with Hall sensors (they work at rest) or from the floating phase's back-EMF (fewer wires, but nothing at rest, so it starts blind).
+- No-load speed is KV times voltage. The higher the KV, the lower the torque per ampere and the smaller the propeller must be.
+- Swap any two wires to reverse. Take the propeller off when working on it.

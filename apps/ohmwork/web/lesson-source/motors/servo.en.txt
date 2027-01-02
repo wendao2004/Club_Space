@@ -1,0 +1,84 @@
+One signal wire and a train of pulses are enough to make a **servo** turn to 37° and stop there, and if you push it, it pushes back. The motor inside is the same as in the lesson on [DC motors](/learn/motors/dc-motor). What it has besides is this: it knows where it is. This lesson looks at how it turns a pulse width into an angle, and why it sometimes overshoots or won't stop shaking.
+
+## Four things inside
+
+Open a servo and you find a small DC motor, a train of reduction gears, a [potentiometer](/learn/basics/voltage-divider) fixed to the output shaft, and a little circuit board with an [H-bridge](/learn/motors/h-bridge). The potentiometer turns with the shaft, so its resistance is the present angle.
+
+A pulse arrives on the signal wire every 20 ms, and the angle is written in the pulse's width. Duty cycle and average voltage have nothing to do with it, as the [PWM](/learn/digital/pwm) lesson mentioned.
+
+When a pulse comes in, the board makes one of its own, as wide as the potentiometer says. It compares the two, and the difference in length is the **error**:
+
+- The incoming pulse is longer: not far enough yet, so the motor turns toward larger angles.
+- It is shorter: too far, so the H-bridge reverses and turns it back.
+- They match: the motor is switched off.
+
+<ServoPulseLab />
+
+The bigger the difference, the harder it pushes: full speed when far away, slowing as it gets close. As the shaft turns, the potentiometer changes, its own pulse follows, and the error shrinks until it stops.
+
+<Note title="1–2 ms, or 0.5–2.5 ms?">
+By convention 1.5 ms is the center and 1 ms and 2 ms are the ends, which turns most servos through about 90°. For 180° the pulses have to stretch to roughly 0.5–2.4 ms, and the exact ends differ from one servo to the next. The labs here take 0.5–2.5 ms as 0–180°. With a real one, work outward from the center; if it starts to buzz, it has hit its stop, so back off at once.
+</Note>
+
+## Closed loop: measure, compare, correct
+
+The [stepper](/learn/motors/stepper) in the last lesson was sent pulses with no check on whether it had turned: that is **open loop**. A servo measures its position every 20 ms, compares it with what was asked, and decides which way to push and how hard. That is a **closed loop**, or **feedback**. The benefit is that if something knocks it aside, it comes back by itself.
+
+A closed loop has troubles of its own, and you can bring out each of them here:
+
+<ServoLoopLab />
+
+| What you see | Where it comes from | What to do |
+| --- | --- | --- |
+| It stops a little short | Holding a load takes constant effort, and effort takes an error | Use a stronger servo or a lighter load |
+| It goes past and comes back (**overshoot**) | What's on the arm has inertia and can't stop in time | A lighter, shorter arm; change the angle in several small steps |
+| It shakes around the target | It reacts too strongly: the slightest error calls for full power, and it shoots past | Leave a small error alone; this is the **dead band** |
+
+The SG90's dead band is 10 μs, less than 1° on the lab's scale. Too small and it shakes, too large and it can't stop where it should: two ends of the same knob. In an ordinary servo these settings are fixed at the factory. What you can change is how much hangs on the arm and how fast the pulse width moves.
+
+<Quiz
+  question="A servo holds up a weight and always stops 4° below the target, perfectly steady. Why?"
+  options={["Interference on the signal wire", "Holding the weight takes constant effort, and the 4° error is what produces that effort", "The potentiometer is broken"]}
+  answer={1}
+  explain="A servo pushes in proportion to the error; with no error there is no force. It stops where the force from the error equals the weight. A stronger servo or a lighter weight makes the gap smaller."
+  hints={["Interference would make it twitch or shake. This one is steady, just a little low.", "", "A broken potentiometer usually jumps about at certain angles. This is a constant 4° that depends on the load. How is effort related to error?"]}
+/>
+
+## In practice
+
+Look at these rows when choosing. The makers measure all of them at a stated voltage:
+
+| | [SG90](https://www.friendlywire.com/projects/ne555-servo-safe/SG90-datasheet.pdf) | [MG996R](https://www.electronicoscaldas.com/datasheet/MG996R_Tower-Pro.pdf) |
+| --- | --- | --- |
+| Weight | 9 g, plastic gears | 55 g, metal gears |
+| Stall torque | 1.8 kg·cm (4.8 V) | 9.4 kg·cm (4.8 V) |
+| Time for 60° | 0.1 s | 0.17 s |
+| Stall current | [360 mA](https://protosupplies.com/product/servo-motor-micro-sg90/) | 2.5 A (6 V) |
+
+- **Divide the torque by the arm's length.** 1.8 kg·cm means it can hold 1.8 kg at 1 cm; with a 6 cm arm only $1.8 \div 6 = 0.3\ \text{kg}$ is left. And that is the stall value. As a rule of thumb, use a third of it for long, so 100 g.
+- **Give it its own supply.** Four MG996Rs straining at once draw 10 A, far beyond the 5 V regulator on a microcontroller board. Use a separate 5–6 V supply with a few hundred μF of electrolytic capacitor beside the servos, and **join the two grounds**, or the signal has no reference.
+- **The signal wire goes straight to a pin.** It is only an input, and most servos accept 3.3 V directly.
+
+<Tip title="Three things to check when it jitters">
+If it shakes with no load, check in this order: whether the motor drags the supply voltage down; whether the grounds are properly joined; and whether the pulses come from software delays that stretch every time an interrupt gets in the way. An error of 10 μs is almost 1°. A hardware timer's PWM output cures it.
+</Tip>
+
+<Warn title="Don't leave it straining">
+At its mechanical stop, jammed, or against a load it can't move, a servo keeps pushing at its stall current. Given time, the motor overheats and plastic gears wear away. Where no holding force is needed once it has arrived, stop the pulses; most analog servos then let go and rest.
+</Warn>
+
+<Quiz
+  question="A 1.8 kg·cm servo has a 5 cm arm, and you want to hang 500 g from the end. Will it work?"
+  options={["Yes, 1.8 kg is far more than 0.5 kg", "Yes, just barely, with no margin", "No: 0.5 kg × 5 cm = 2.5 kg·cm, more than the stall torque"]}
+  answer={2}
+  explain="Torque is force times arm length: 0.5 × 5 = 2.5 kg·cm, more than 1.8, so it can't hold it. With the arm cut to 1 cm it is only 0.5 kg·cm, which leaves some margin."
+  hints={["kg·cm is force times distance. The 1.8 kg applies 1 cm from the shaft; how much is left at 5 cm?", "Multiply 0.5 kg by 5 cm, then compare with 1.8.", ""]}
+/>
+
+## Summary
+
+- A servo is a small DC motor, reduction gears, a potentiometer that measures the angle, and a control board with an H-bridge.
+- The angle is written in the pulse width: one pulse about every 20 ms, 1.5 ms for the center. The widths at the ends differ between makes; measure them.
+- A closed loop keeps measuring, comparing and correcting. A load leaves a gap, inertia makes it overshoot, too strong a reaction makes it shake; the dead band trades accuracy for calm.
+- Divide the torque by the arm's length to get the weight it can hold, and use only a third of the stall torque for long.
+- Power servos separately with the grounds joined, and don't leave one stalled.

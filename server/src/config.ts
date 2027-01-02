@@ -89,6 +89,11 @@ export interface ServedStaticApp {
 export const STATIC_APPS: ReadonlyArray<ServedStaticApp> = [
   { name: 'esp32sim', dist: join(SERVER_DIR, 'public', 'apps', 'esp32sim') },
   { name: 'typewords', dist: join(SERVER_DIR, 'public', 'apps', 'typewords'), spaFallback: '200.html' },
+  // 在线协作PPT（Bento Slides）：上游单文件产物，无自己的存储路由。
+  { name: 'bento', dist: join(SERVER_DIR, 'public', 'apps', 'bento') },
+  // 交互式电子电路学堂（Ohmwork）：上游是多页 SPA，产物里每个页面各有一份 HTML；
+  // 未知/深层路径回落到 index.html，由前端路由（basename=/ohmwork）接手。
+  { name: 'ohmwork', dist: join(SERVER_DIR, 'public', 'apps', 'ohmwork'), spaFallback: 'index.html' },
 ]
 
 /** 宿主按 `/<name>/` 托管的所有独立静态应用。 */

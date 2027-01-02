@@ -1,0 +1,124 @@
+A schematic only says who is connected to whom. A PCB (printed circuit board) turns those connections into copper and holds the parts in place along the way. This lesson looks at how a board is built, introduces packages and units, then answers the question asked most often: how wide should a trace be.
+
+## A board in cross-section
+
+Cut an ordinary board and look at it from the side, and you'll see these:
+
+| Layer | What it is | What it does |
+| --- | --- | --- |
+| **Substrate** | FR-4: woven glass fiber soaked in epoxy | Insulates and gives strength; 1.6 mm total is common |
+| **Copper foil** | Thin copper pressed onto the substrate, etched into a pattern | Traces, pads, copper pours |
+| **Solder mask** | A coat of lacquer over the copper, usually green | Prevents oxidation, keeps solder from bridging to nearby traces |
+| **Silkscreen** | Text and outlines printed on top | Marks designators, polarity, orientation |
+| **Surface finish** | Plating on the exposed copper pads, such as HASL or ENIG | Keeps the copper from oxidizing so it solders well |
+
+<StackupLab />
+
+The **layer count** is the number of copper layers. Two-layer boards are the cheapest. A four-layer board makes the two middle layers solid ground and power, the typical stack being “signal – ground – power – signal”; boards that are dense, fast or carry RF start at four layers.
+
+## Traces, pads and vias
+
+- **Trace**: a strip of copper left on the foil, matching one wire on the schematic.
+- **Pad**: the exposed copper a part's pin is soldered to.
+- **Via**: a hole drilled and plated with copper on its walls, connecting traces on different layers. The most common kind is a through hole from top to bottom; blind and buried vias, which connect only some layers, cost more and are used only on high-density boards.
+
+## Packages and units
+
+A **package** is a part's shape and pad dimensions. **Through-hole** parts have leads that pass through the board and are soldered on the back, and they fit a breadboard; **surface-mount** parts are soldered straight onto the surface, are small, and are the mainstream today.
+
+Surface-mount resistor and capacitor packages are named with four digits that come from their size in inches:
+
+| Package | Length × width | Hand soldering |
+| --- | --- | --- |
+| 0402 | 1.0 mm × 0.5 mm | Hard, needs tweezers and magnification |
+| 0603 | 1.6 mm × 0.8 mm | Moderate, the most common |
+| 0805 | 2.0 mm × 1.25 mm | Easy, good for beginners |
+
+For chip packages, look at where the pins are:
+
+| Package | What it looks like | Hand soldering |
+| --- | --- | --- |
+| SOT-23 | A small package with three to six leads, common for transistors and LDOs | Easy |
+| SOIC | Two rows of leads sticking out, 1.27 mm pitch | Easy |
+| QFN | No protruding leads; pads around the edge of the underside | Needs a hot-air gun or reflow |
+| BGA | A whole grid of solder balls underneath | Very hard by hand, and can't be inspected by eye |
+
+The PCB industry mixes inches and millimeters, so remember one conversion:
+
+$$
+1\ \text{mil} = 0.001\ \text{inch} = 0.0254\ \text{mm}
+$$
+
+The 2.54 mm pitch of pin headers is 100 mil; an 0603 is about 0.06 inch long and 0.03 inch wide.
+
+<Quiz
+  question="You set the EDA grid to 50 mil. What is that in metric?"
+  options={["0.5 mm", "5 mm", "1.27 mm"]}
+  answer={2}
+  explain="50 mil × 0.0254 mm = 1.27 mm, exactly the SOIC pitch, and half the 2.54 mm pin-header pitch."
+  hints={["A mil is a thousandth of an inch, not a hundredth of a millimeter. Multiply by 0.0254 mm per mil again.", "Check against the pin-header pitch: 2.54 mm is 100 mil. Is 50 mil more or less than that?", ""]}
+/>
+
+## How wide should a trace be
+
+A trace is a very thin layer of copper with resistance, and current through it makes heat. The widely used IPC-2221 rule of thumb gives the cross-sectional area a trace needs:
+
+$$
+A = \left(\frac{I}{k \cdot \Delta T^{0.44}}\right)^{1/0.725}
+$$
+
+$A$ is in mil², $I$ is the current (A), and $\Delta T$ is the allowed temperature rise (°C). For outer-layer traces $k = 0.048$; an inner layer is wrapped in board material and sheds heat poorly, so $k = 0.024$. Divide the area by the copper thickness to get the width. **Copper weight** is given in ounces (oz); 1 oz is about 35 μm, or 1.378 mil.
+
+Work one out: outer layer, 1 oz, 1 A, 10°C allowed rise.
+
+$$
+A = \left(\frac{1}{0.048 \times 10^{0.44}}\right)^{1/0.725} \approx 16.3\ \text{mil}^2
+$$
+
+$$
+w = \frac{16.3\ \text{mil}^2}{1.378\ \text{mil}} \approx 11.8\ \text{mil} \approx 0.3\ \text{mm}
+$$
+
+<TraceWidthLab />
+
+Two takeaways. Signal traces carry only a few milliamps, so draw them at the usual width; power traces need working out, and besides temperature rise you also have to watch the voltage drop: the 0.3 mm trace above, run for 50 mm, has about 82 mΩ of resistance and drops 82 mV at 1 A.
+
+How fine a trace can be is set by the fab's capabilities:
+
+| Item | Typical order |
+| --- | --- |
+| Minimum trace width and spacing | 0.1–0.15 mm (4–6 mil) |
+| Minimum drill | 0.2–0.3 mm |
+| Recommended signal width for beginners | 0.2–0.25 mm (8–10 mil) |
+
+These are only orders of magnitude. Before ordering, go by the capabilities the fab publishes, and enter them into your EDA tool's design rules so the software checks for you.
+
+<Quiz
+  question="With the same current and the same allowed temperature rise, you move a trace from an outer layer to an inner layer. How should its width change?"
+  options={["It must be wider, because an inner layer sheds heat poorly", "It can be narrower, since the board material protects it", "No change"]}
+  answer={0}
+  explain="On an inner layer k drops from 0.048 to 0.024. For the same 1 A and 10°C rise, an outer layer needs about 0.3 mm and an inner layer about 0.78 mm."
+  hints={["", "The board material around the trace blocks more than knocks; it also traps heat. What does that do to the temperature rise?", "The formula uses a different k for inner and outer layers. Check the inner k and see how the area A changes."]}
+/>
+
+<Tip title="When the board goes in a case">
+The board's outline, its screw holes and the position of its connectors are decided together with the case. Turnery has a lesson on [PCB layout and opening tolerances](https://turnery.linjiejim.com/en/learn/lesson/electronics-layout): how the board sits on its bosses, how much space the antenna needs, how large the USB opening should be. Reading it before you draw the outline can save you a board revision.
+</Tip>
+
+## Files for the fab
+
+| File | Contents |
+| --- | --- |
+| **Gerber files** | One file per layer: each copper layer, solder mask, silkscreen, board outline |
+| **Drill file** | The position and diameter of every hole |
+| BOM and placement file | Needed only if the fab assembles the parts for you: which parts, where they go, and their rotation |
+
+The silkscreen is for whoever solders and debugs the board: don't let parts cover the designators, and mark the polarity of diodes and electrolytic capacitors and the position of each chip's pin 1 clearly.
+
+## Summary
+
+- A PCB is a stack of FR-4 substrate, copper foil, solder mask and silkscreen; a four-layer board's typical stack is signal – ground – power – signal.
+- Traces connect within a layer, vias connect between layers; 0603 and 0805 surface-mount packages are the easiest to hand-solder.
+- 1 mil = 0.0254 mm, 100 mil = 2.54 mm.
+- Trace width follows IPC-2221 from current, temperature rise and copper weight: 1 A on 1 oz outer copper needs about 0.3 mm; inner layers need more, and power traces also need a look at voltage drop.
+- The fab gets Gerber and drill files; go by the fab's published capabilities.

@@ -1,0 +1,106 @@
+A microcontroller understands only voltages and numbers. Physical quantities such as temperature, light, distance and weight first have to be turned into electrical signals by a **sensor**, then tidied up before they can be read. This lesson covers the language every sensor shares: how to describe how good a sensor is, how a signal gets into an ADC, and how to make readings accurate and steady.
+
+## Analog and digital outputs
+
+What a sensor hands you falls roughly into three kinds:
+
+| Output | What you get | How to read it | Examples |
+| --- | --- | --- | --- |
+| Analog | A voltage, current or resistance that changes with the quantity measured | Divide or amplify it, then feed it to an ADC | LM35, thermistor, photoresistor |
+| Digital | A value already converted inside the chip | I²C, SPI, 1-Wire | DS18B20, BME280, MPU6050 |
+| On/off | Only two states, high or low | One GPIO pin | PIR motion module, Hall switch |
+
+A digital sensor builds the amplifier, the ADC and the calibration into the chip, so it's the easiest to wire up and program. Analog sensors are cheap and fast, but you build the signal chain yourself. This lesson is mostly about the second kind, because inside a digital sensor the signal travels the same chain.
+
+## Seven words that describe a sensor
+
+| Spec | In one line | Example |
+| --- | --- | --- |
+| **Range** | The smallest to the largest value it can measure | HC-SR04 ultrasonic: 2–400 cm |
+| **Sensitivity** | How much the output changes per unit change in the quantity | LM35: 10 mV/°C |
+| **Resolution** | The smallest change it can tell apart | DS18B20: 0.0625 °C |
+| **Accuracy** | How far the reading can be from the true value | DS18B20: ±0.5 °C |
+| **Linearity** | Whether the output is proportional to the quantity | The LM35 is a straight line; a thermistor is a curve |
+| **Response time** | How long the output takes to catch up after the quantity jumps | Microseconds for a photodiode, seconds for a temperature probe |
+| **Drift** | The reading creeps by itself while the quantity stays the same | A gyroscope's zero point, gas sensors |
+
+The two most easily confused are resolution and accuracy. One step of a DS18B20 reading is 0.0625 °C, yet it can be 0.5 °C away from the true temperature. High resolution only means the reading is “fine-grained”, not that it's “right”.
+
+<Quiz
+  question="A temperature sensor's datasheet says: resolution 0.1 °C, accuracy ±2 °C. When it shows 25.3 °C, the true temperature is:"
+  options={["Certainly between 25.2 and 25.4 °C", "Exactly 25.3 °C", "Anywhere from 23.3 to 27.3 °C"]}
+  answer={2}
+  explain="An accuracy of ±2 °C means the reading can differ from the true value by up to 2 °C. The 0.1 °C resolution only says the reading changes in steps of 0.1 °C."
+  hints={["That ±0.1 °C range comes from the resolution, which says how fine the steps are, not how accurate the reading is.", "A reading isn't the true value; look for the spec that says how far a reading can be off.", ""]}
+/>
+
+## Signal conditioning: getting the signal into shape for the ADC
+
+A sensor's raw signal is often too small, too noisy or in the wrong range. What you do between the sensor and the ADC is called **signal conditioning**, and it usually means three things:
+
+- **Amplify**: boost a small signal until it comes close to the ADC's full scale. Use a non-inverting op-amp circuit; two resistors set the gain.
+- **Filter**: an RC low-pass filter removes high-frequency noise and also prevents aliasing.
+- **Level shift**: if the signal goes negative or swings to 5 V, add an offset or a divider to move it into 0 to 3.3 V.
+
+Why does amplifying matter? The voltage of one ADC step (1 LSB) is fixed: the reference voltage divided by $2^N$. With 12 bits and a 3.3 V reference it's 0.806 mV. Converted back to the quantity being measured:
+
+$$
+\Delta x = \frac{V_{ref} / 2^{N}}{S \cdot G}
+$$
+
+$S$ is the sensor's sensitivity, $G$ is the gain, and $\Delta x$ is how much of the measured quantity each step of the reading stands for.
+
+Worked example: the LM35's sensitivity is 10 mV/°C. Connected straight to a 12-bit ADC, one step is 0.806 mV ÷ 10 mV/°C ≈ 0.081 °C. Amplify it 3.3 times first, and one step is 0.024 °C.
+
+<SensorChainLab />
+
+More gain isn't always better. Once the amplified voltage goes above the reference voltage, the ADC reading sticks at its maximum. This is called **saturation**. Work out the gain from the top of the range: at 100 °C the LM35 puts out 1 V, so the gain can be 3.3 at most.
+
+## Calibration: correcting readings with two known points
+
+Even a good sensor has some offset error and some slope error. **Two-point calibration** is the most common fix: have the sensor measure two known true values $y_1$ and $y_2$ in turn, note its readings $x_1$ and $x_2$, and from then on convert any reading $x$ along this straight line:
+
+$$
+y = y_1 + (x - x_1)\,\frac{y_2 - y_1}{x_2 - x_1}
+$$
+
+Worked example: a temperature probe reads 1.5 °C in ice water (0 °C) and 98.5 °C in boiling water (100 °C). When it later reads 30.0 °C, the true temperature is
+
+$$
+0 + (30.0 - 1.5) \times \frac{100 - 0}{98.5 - 1.5} \approx 29.4\ ^{\circ}\text{C}
+$$
+
+Two-point calibration fixes the offset and the slope, but not a curve. A sensor with a curved response needs more points, or its own formula.
+
+## Sampling and averaging: steadying the readings
+
+Read the same temperature several times in a row and the last digit or two keep jumping: that's noise. Average $N$ readings in a row and the random noise drops to roughly $1/\sqrt{N}$ of what it was: averaging 4 halves it, 16 brings it to 1/4, and 64 to 1/8.
+
+<AveragingLab />
+
+Averaging has two costs. First, it's slow: you wait for $N$ samples to get one steady number, and when the quantity jumps, the reading lags behind. Second, it only cures random noise, not a fixed offset; that's what calibration is for.
+
+<Quiz
+  question="The readings jitter randomly by ±0.4 °C. To bring that down to about ±0.1 °C, how many readings do you need to average at least?"
+  options={["16", "4", "64"]}
+  answer={0}
+  explain="Noise falls as 1/√N. To bring it down to 1/4, you need N = 16."
+  hints={["", "Averaging 4 only halves the noise, taking ±0.4 °C to ±0.2 °C, which isn't enough.", "64 brings it down to 1/8, more than you need; the question asks for the minimum."]}
+/>
+
+## What to check first in a sensor's datasheet
+
+| Check first | What to look for |
+| --- | --- |
+| Supply | Voltage range and operating current. A 5 V sensor's output can't go straight into a 3.3 V pin |
+| Output | Analog or digital, which interface, and what address |
+| Range and accuracy | Whether the accuracy is a typical or a maximum value, and under what conditions it holds |
+| Resolution and response time | How long one conversion takes, and how fast you can read it |
+| Typical application circuit | Wire the pull-up resistors and decoupling capacitors as shown |
+
+## Summary
+
+- A sensor turns a physical quantity into an electrical signal: for an analog output you build the signal chain yourself; a digital output gives you the number directly.
+- **Resolution** is how fine the reading is; **accuracy** is how right it is. They are not the same thing.
+- What one step of the reading stands for = 1 LSB ÷ (sensitivity × gain). Amplifying improves resolution; too much gain causes **saturation**.
+- **Two-point calibration** corrects the offset and the slope. **Averaging** $N$ readings cuts random noise to $1/\sqrt{N}$, at the cost of speed.

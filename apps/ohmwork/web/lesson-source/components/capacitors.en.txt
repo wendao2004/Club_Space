@@ -1,0 +1,113 @@
+A resistor can only turn electricity into heat. A capacitor can store it and give it back. That one difference brings “time” into a circuit for the first time: delays, filtering, and keeping a chip's supply steady all rely on it.
+
+## A capacitor stores charge
+
+Two conductors with a layer of insulation between them make a **capacitor**. Apply a voltage and equal amounts of positive and negative charge collect on the two conductors. The stored charge $Q$ is proportional to the voltage $V$, and the constant of proportionality is the **capacitance** $C$:
+
+$$
+Q = C V
+$$
+
+The unit is the **farad** (F). 1 F is very large; the everyday units are μF, nF and pF.
+
+Example: 100 μF charged to 5 V holds $100\ \mu\text{F} \times 5\ \text{V} = 500\ \mu\text{C}$ of charge.
+
+Think of water: a capacitor is a bucket, voltage is the water level, and capacitance is the area of the bucket's base. The wider the bucket, the more water it holds at the same level.
+
+## Voltage can't jump
+
+When you pour water into a bucket, the level can only rise bit by bit. A capacitor is the same: to change its voltage you have to move charge, and moving charge takes time.
+
+$$
+I = C \frac{\Delta V}{\Delta t}
+$$
+
+Example: charging 1 μF with 1 mA, the voltage rises only $1\ \text{mA} \times 1\ \text{ms} \div 1\ \mu\text{F} = 1\ \text{V}$ every millisecond.
+
+Remember this: **the voltage across a capacitor can't change instantly**. Turn it around: when the voltage holds steady, the current is 0, so to DC a capacitor looks like an open circuit.
+
+## RC charging and the time constant
+
+When a capacitor charges through a resistor, the voltage difference is large at first, so the current is large and it charges fast. The closer it gets to the supply voltage, the smaller the current and the slower it charges. The pace is set by the **time constant** $\tau$:
+
+$$
+\tau = R C \qquad V_C(t) = V_S \left(1 - e^{-t/\tau}\right)
+$$
+
+Example: 10 kΩ with 100 μF gives $\tau = 10^{4}\ \Omega \times 10^{-4}\ \text{F} = 1\ \text{s}$.
+
+<RcChargeLab />
+
+Whatever R and C are, the curve has the same shape; τ only stretches or squeezes it:
+
+| Time elapsed | 1τ | 2τ | 3τ | 5τ |
+| --- | --- | --- | --- | --- |
+| Charging: share of the supply voltage reached | 63% | 86% | 95% | 99% |
+| Discharging: share of the starting voltage left | 37% | 14% | 5% | under 1% |
+
+In practice, 5τ counts as fully charged or fully discharged.
+
+<Quiz
+  question="R = 47 kΩ, C = 10 μF. How long does it take to charge from 0 to 63% of the supply voltage?"
+  options={["4.7 s", "0.47 s", "47 ms"]}
+  answer={1}
+  explain="τ = RC = 47 kΩ × 10 μF = 0.47 s, and after 1τ it reaches 63%. Kilohms times microfarads gives milliseconds: 47 × 10 = 470 ms."
+  hints={["Convert to base units and multiply: 47000 Ω × 0.00001 F. Count the decimal places carefully.", "", "Kilohms times microfarads gives milliseconds. Did both the 47 and the 10 go into the product?"]}
+/>
+
+<Quiz
+  question="The capacitor is charged to 5 V. At the instant you flip the switch to “Discharge”, what is the voltage across it?"
+  options={["Still 5 V, and only then does it fall gradually", "It drops to 0 V at once", "It becomes −5 V"]}
+  answer={0}
+  explain="The voltage across a capacitor can't change instantly. Discharging starts at 5 V and falls gradually to 0 with the same τ."
+  hints={["", "Changing the voltage means moving charge, and that takes time. Can a bucket's water level drop to zero instantly?", "Discharging just lets the stored charge out; nothing charges it the other way. And the voltage can't jump anyway."]}
+/>
+
+## Three common kinds of capacitor
+
+| Kind | Capacitance range | Polarized | Traits |
+| --- | --- | --- | --- |
+| Ceramic chip (MLCC) | A few pF to tens of μF | No | Small, cheap, good at high frequencies; the real capacitance shrinks once a DC voltage is applied |
+| Aluminum electrolytic | 1 μF to tens of thousands of μF | Yes | Large capacitance, cheap; bulky, dislikes heat, dries out over the years |
+| Tantalum | 0.1 μF to a few hundred μF | Yes | Small, stable capacitance; dislikes overvoltage and reverse connection |
+
+Choose by two numbers: capacitance and **voltage rating**. Leave margin on the voltage rating: in a 12 V circuit, pick an electrolytic rated at least 16 V, and 25 V to be safe.
+
+Don't get the polarity backward: the stripe on an aluminum electrolytic marks the **negative** lead, but the mark on a chip tantalum is at the **positive** end.
+
+## What capacitors are used for
+
+| Use | How | Typical values |
+| --- | --- | --- |
+| Decoupling | Right next to a chip's power pin, to ground | 100 nF |
+| Filtering, energy storage | Across a supply output, to smooth out the ripples in its voltage | 10 μF to 1000 μF |
+| Timing | Paired with a resistor as an RC, using the charge time as a delay | Work it out from τ = RC |
+| DC blocking | In series in a signal path, blocks DC and passes AC | 100 nF to 10 μF |
+
+**Decoupling capacitors** are everywhere for this reason: when a chip's insides switch, it pulls a sudden gulp of current, the distant supply can't catch up in time, and the voltage dips. A 100 nF right next to the pin is like a small water tank by the door that tops it up on the spot.
+
+The energy a capacitor stores is $E = \frac{1}{2} C V^2$. 1000 μF charged to 12 V stores $0.5 \times 0.001 \times 12^2 = 0.072\ \text{J}$.
+
+## Series and parallel
+
+The rules are the opposite of resistors':
+
+| Connection | Formula | Two 100 μF |
+| --- | --- | --- |
+| Parallel | $C = C_1 + C_2$ | 200 μF |
+| Series | $\dfrac{1}{C} = \dfrac{1}{C_1} + \dfrac{1}{C_2}$ | 50 μF |
+
+Parallel is like two buckets side by side: their base areas add.
+
+<Warn title="Capacitors can hurt you">
+- An electrolytic or tantalum capacitor **connected backward or pushed past its voltage rating** heats up, bulges, and can even burst. Check polarity and voltage rating before you power up.
+- **A large capacitor stays charged after the power is off.** The high-voltage filter capacitor in a switching power supply can still hold about 300 V after you unplug it (around 170 V on 120 V mains). Before you touch anything, drain it through a resistor, then confirm with a multimeter.
+</Warn>
+
+## Summary
+
+- $Q = CV$: a capacitor stores charge; capacitance is measured in farads, usually μF, nF or pF.
+- **The voltage across a capacitor can't change instantly**; in DC steady state it looks like an open circuit.
+- An RC circuit's time constant is $\tau = RC$: 63% after 1τ, fully charged or discharged after about 5τ.
+- Choose by capacitance, voltage rating and polarity; put a 100 nF decoupling capacitor beside every chip's power pin.
+- In parallel, capacitances add; in series, work them out like resistors in parallel. A large capacitor may stay charged after the power is off.

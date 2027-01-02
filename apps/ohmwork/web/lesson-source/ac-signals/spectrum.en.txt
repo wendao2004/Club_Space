@@ -1,0 +1,122 @@
+Feed a 1 kHz square wave into an [RC low-pass filter](/learn/ac-signals/rc-filters) with a 2 kHz cutoff. The 1 kHz frequency is in the passband, so why do the edges look rounded on the oscilloscope?
+
+The scope shows voltage over time, a **time-domain** view. In the **frequency domain**, you break that same waveform into sine waves. Plot each one at its frequency, with height showing amplitude, and you have the signal's **amplitude spectrum**.
+
+## Every periodic waveform is a sum of sine waves
+
+Joseph Fourier found that any periodic waveform can be broken down into a set of sine waves added together. The square wave repeats every 1 ms, so its **fundamental frequency** is 1 kHz. The sine wave at that frequency is the **fundamental**. Components at whole-number multiples of that frequency are called **harmonics**. An ideal square wave with a 50% duty cycle has only odd harmonics, and the $n$th harmonic's amplitude is $1/n$ of the fundamental's: $1/3$ at 3 kHz, $1/5$ at 5 kHz. They complete three and five cycles in 1 ms, so their sum with the fundamental still repeats every 1 ms.
+
+The ideal square wave in the lab swings between −1 V and +1 V. Its Fourier series lists those components term by term:
+
+$$
+v(t) = \frac{4}{\pi}\left[\sin(\omega t) + \frac{1}{3}\sin(3\omega t) + \frac{1}{5}\sin(5\omega t) + \cdots\right]
+$$
+
+Choose “Square” in the lab below. Start with harmonic 1, then move the slider to 3 and then 5. As each new bar lights up, what happens to the edges in the plot above it?
+
+<FourierLab />
+
+The more harmonics, the steeper the edges. Drag the slider back to the left to take the high harmonics away, and the edges round off. That's what a low-pass filter does, except it doesn't cut sharply: the higher the frequency, the more it removes.
+
+| Waveform | Harmonics it contains | How the amplitude falls off |
+| --- | --- | --- |
+| Sine | Only the fundamental | None |
+| Square (50% duty cycle) | Odd | $1/n$ |
+| Sawtooth | All | $1/n$ |
+| Triangle | Odd | $1/n^2$ |
+
+Rectangular waves with other duty cycles also have even harmonics.
+
+<Quiz
+  question="Which of these frequencies won't show up in the spectrum of an ideal 1 kHz square wave with a 50% duty cycle?"
+  options={["1 kHz", "3 kHz", "2 kHz"]}
+  answer={2}
+  explain="A square wave contains only odd harmonics: 1 kHz, 3 kHz, 5 kHz … The even multiple, 2 kHz, has zero amplitude."
+  hints={["The component at the waveform's own frequency is the fundamental, the first term when a square wave is broken down.", "3 kHz is three times the fundamental, an odd harmonic. Check which harmonics a square wave contains.", ""]}
+/>
+
+## Spectrum for the signal, Bode plot for the circuit
+
+In the frequency sweeps of the last two lessons, you applied one frequency at a time. A Bode plot and a spectrum both have frequency on the horizontal axis, but they describe different things:
+
+| Plot | Vertical axis | Describes |
+| --- | --- | --- |
+| Bode magnitude plot | Gain at each frequency, usually in dB | **The circuit** |
+| Amplitude spectrum | Amplitude of each component in one signal | **The signal** |
+
+Now you can answer the opening question. The RC circuit is linear and its parameters don't change, so each component goes through on its own: multiply its input amplitude by the gain ratio at its frequency to get its output amplitude. A low-pass filter with a 2 kHz cutoff has a gain of about 0.89, 0.55 and 0.37 at 1, 3 and 5 kHz. The fundamental loses only about a tenth, while the higher harmonics that build the corners lose much more, so the edges round off. To draw the output waveform accurately, you also have to add each frequency's phase shift.
+
+In the time domain, this is the capacitor charging and discharging with its time constant: $\tau = RC \approx 80\ \mu\text{s}$, so rising from 10% to 90% takes about $2.2\tau \approx 175\ \mu\text{s}$, more than a third of the 500 μs half-period. The two descriptions are the same thing.
+
+## The steeper the edge, the more high frequencies
+
+The square wave has abrupt jumps, and its harmonics fall off more slowly than the triangle wave's. It takes more high-frequency content to build a steeper edge.
+
+**Not enough bandwidth, and a square wave stops being square.** To keep a square wave roughly square, the bandwidth needs to be at least 5 times the fundamental frequency: to look at a 10 MHz clock, you need a scope with at least 50 MHz of bandwidth.
+
+**The edge sets the bandwidth.** How high a signal's frequency content reaches depends on its rise time $t_r$, not on how often it repeats. The usual estimate is:
+
+$$
+BW \approx \frac{0.35}{t_r}
+$$
+
+An edge with a 1 ns rise time has an equivalent bandwidth of about 350 MHz: a channel needs at least that much to pass the edge roughly intact. Components above it aren't zero; they just fall off faster. The 0.35 comes from a first-order low-pass: its 10%–90% rise time is the $2.2RC$ from above, and multiplied by its bandwidth $1/(2\pi RC)$ that gives about 0.35; other response shapes give a somewhat different factor.
+
+Even a 1 MHz clock with edges that fast has components in the hundreds of megahertz. Recall [parasitic LC ringing](/learn/ac-signals/resonance): if the edge has enough energy near the circuit's resonant frequency and damping is weak, the circuit oscillates a few times before it settles. The circuit sets how fast it rings, not the clock. Those high-frequency components also radiate from the traces, a common source of electromagnetic compatibility (EMC) problems, so don't use edges faster than you need.
+
+## Decibels
+
+Now you can work out the two values the RC lesson asked you to remember. **Decibels** (dB) express the ratio of two quantities on a logarithmic scale:
+
+$$
+\text{dB} = 10\lg\frac{P_2}{P_1} = 20\lg\frac{V_2}{V_1}
+$$
+
+Here lg is the base-10 logarithm. A voltage that drops to 0.707 times gives $20\lg 0.707 \approx -3\,\text{dB}$; one that drops to 1/10 gives $20\lg 0.1 = -20\,\text{dB}$. In the LC lesson, the two frequencies where the response falls to 0.707 of its peak mark the ends of the −3 dB bandwidth.
+
+Power ratios get 10, voltage ratios get 20. Power is proportional to voltage squared: across the same resistor, a voltage that drops to 1/10 means power that drops to 1/100, and both work out to −20 dB.
+
+The components in a spectrum often differ in size by thousands or tens of thousands of times, which a linear scale can't show. Switch the Fourier lab's spectrum scale to “Decibels”, and the weak harmonics hugging the axis come into view.
+
+<DecibelLab />
+
+| dB | Voltage ratio | Power ratio |
+| --- | --- | --- |
+| +3 | 1.41 | 2 |
+| +6 | 2 | 4 |
+| +10 | 3.16 | 10 |
+| +20 | 10 | 100 |
+| −3 | 0.707 | 1/2 |
+| −20 | 1/10 | 1/100 |
+
+<Tip title="dB turns multiplication into addition">
+When ratios multiply, their dB values add. 26 dB = 20 dB + 6 dB, so the voltage ratio is 10 × 2 = 20. Chain amplifiers, attenuators and filters stage after stage, and the total gain is just the sum of each stage's dB.
+</Tip>
+
+dB on its own is only a ratio. Add a letter after it and it becomes an absolute quantity relative to a fixed reference: **dBm** is relative to 1 mW (0 dBm is 1 mW, 20 dBm is 100 mW), and **dBV** is relative to 1 V RMS. The RF chapter uses dBm all the time for link budgets.
+
+<Quiz
+  question="An amplifier has a voltage gain of 40 dB. How many times does it amplify the voltage?"
+  options={["40 times", "100 times", "10,000 times"]}
+  answer={1}
+  explain="Every 20 dB is 10 times in voltage. 40 dB = 20 dB + 20 dB, which is 10 × 10 = 100 times."
+  hints={["dB is the logarithm of a ratio, not the ratio itself. Check the table for the voltage ratio at +20 dB.", "", "10,000 is the power ratio for 40 dB. Voltage ratios use 20 lg, not 10 lg."]}
+/>
+
+## FFT: computing a spectrum from a waveform
+
+The **FFT** (fast Fourier transform) is the algorithm that computes a spectrum from a block of sampled data. A digital oscilloscope usually has it in its Math menu; an instrument built to show spectra is called a spectrum analyzer. Common uses:
+
+- Finding a switching supply's switching frequency and its harmonics in the supply ripple.
+- Seeing how high a clock signal's harmonics reach, to judge interference.
+- Spotting 50 Hz (or 60 Hz) mains hum in a sensor signal.
+
+When reading an FFT, remember two things: the highest frequency you can see is half the sample rate; the frequency resolution is the sample rate divided by the number of samples, so to resolve finer detail you have to capture a longer stretch of time.
+
+## Summary
+
+- The same signal can be viewed in the time domain (voltage against time) or in the frequency domain (amplitude against frequency). A spectrum describes a signal and a Bode plot describes a circuit. For a linear circuit with fixed parameters, such as the RC filter, each component's steady-state output amplitude is its input amplitude times the gain at that frequency, and drawing the waveform also takes the phase shifts.
+- A periodic waveform is a fundamental plus harmonics. A square wave has only odd harmonics, falling off as $1/n$.
+- The steeper the edge, the more high-frequency content: equivalent bandwidth $BW \approx 0.35 / t_r$. That matters for whether the bandwidth is enough, and for EMC.
+- Decibels are the logarithm of a ratio: $10\lg$ for power ratios, $20\lg$ for voltage ratios. +6 dB doubles the voltage, +20 dB multiplies it by 10.
+- The FFT computes a spectrum from a sampled waveform, and you can use it on oscilloscopes and spectrum analyzers.

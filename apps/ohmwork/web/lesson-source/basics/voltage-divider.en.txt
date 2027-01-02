@@ -1,0 +1,112 @@
+All you have is 5 V, but a chip's pin can only take 3.3 V. You want a microcontroller to measure a 12 V battery, but its ADC (the input that reads a voltage as a number) accepts 3.3 V at most. Two resistors solve problems like these, and the circuit is called a **voltage divider**. Before we get to it, the series and parallel rules from the last lesson get upgraded into two laws that work everywhere.
+
+## Kirchhoff's current law (KCL)
+
+**The sum of the currents flowing into a node equals the sum of the currents flowing out of it.**
+
+A **node** is a point where several wires meet. Charge doesn't pile up at a node, and it doesn't appear out of nowhere, so whatever goes in comes out.
+
+**Example:** 5 mA flows into a node and one branch takes away 3 mA, so the other branch must carry $5 - 3 = 2\ \text{mA}$.
+
+<KclNodeLab />
+
+The last lesson said “the total current in parallel is the sum of the branch currents”. That's KCL applied to a parallel circuit.
+
+## Kirchhoff's voltage law (KVL)
+
+**Around any closed loop, the sum of the voltage rises equals the sum of the voltage drops.**
+
+It's like hiking: start at the foot of a hill, and however you wander, by the time you're back where you started you've climbed exactly as much as you've come down. A battery raises the potential; a resistor lowers it.
+
+**Example:** The 6 V battery from the last lesson with 1 kΩ, 2 kΩ and 3 kΩ in series. The drops across the three resistors are 1 V, 2 V and 3 V, and $6 = 1 + 2 + 3$.
+
+| Law | What it covers | In one line |
+| --- | --- | --- |
+| KCL | the currents at a node | what flows in equals what flows out |
+| KVL | the voltages around a loop | the rises equal the drops |
+
+These two laws hold for every circuit, whether it's made of resistors, diodes or transistors.
+
+## The voltage divider
+
+Put two resistors in series across an input voltage $V_{\text{in}}$ and take a wire off the point between them: that's a voltage divider. The output voltage $V_{\text{out}}$ is the voltage across the lower resistor, $R_2$.
+
+The series current is $I = V_{\text{in}} / (R_1 + R_2)$ and the drop across $R_2$ is $I \times R_2$, so:
+
+$$
+V_{\text{out}} = V_{\text{in}} \times \frac{R_2}{R_1 + R_2}
+$$
+
+**Example:** $V_{\text{in}}$ = 5 V, $R_1$ = 10 kΩ, $R_2$ = 20 kΩ:
+
+$$
+V_{\text{out}} = 5\ \text{V} \times \frac{20}{10 + 20} \approx 3.33\ \text{V}
+$$
+
+| Case | Output |
+| --- | --- |
+| $R_1 = R_2$ | exactly half the input |
+| $R_2$ much larger than $R_1$ | close to $V_{\text{in}}$ |
+| $R_2$ much smaller than $R_1$ | close to 0 |
+| Both resistors 10 times larger | unchanged: only the ratio matters |
+
+<VoltageDividerLab />
+
+You can read both laws straight off the schematic. KVL: the drop across $R_1$ plus $V_{\text{out}}$ equals $V_{\text{in}}$. KCL: with a load connected, $I_1 = I_2 + I_L$.
+
+## The loading effect
+
+The divider formula assumes nothing is connected to the output (it's **unloaded**), so no current flows out of it. As soon as you connect a **load** (anything that draws power from the output), the load resistance $R_L$ is in parallel with $R_2$. The bottom half's resistance gets smaller, and $V_{\text{out}}$ drops with it. This is the **loading effect**.
+
+**Example:** Connect a 10 kΩ load to the divider above. 20 kΩ in parallel with 10 kΩ is 6.67 kΩ:
+
+$$
+V_{\text{out}} = 5\ \text{V} \times \frac{6.67}{10 + 6.67} = 2\ \text{V}
+$$
+
+3.33 V has fallen to 2 V. Turn on “Connect a load” on the bench and you'll see the same numbers.
+
+<Tip title="The 10× rule">
+When the load resistance is at least 10 times $R_2$, the output is pulled down by less than 10%, which is usually acceptable.
+
+A more precise way to put it: to the load, the divider looks like a source whose internal resistance is $R_1$ and $R_2$ in parallel. The larger the load is compared with that internal resistance, the steadier the output.
+</Tip>
+
+<Quiz
+  question="A 10 kΩ + 10 kΩ divider turns 5 V into 2.5 V. You connect a 10 kΩ load to the output. What happens to the output voltage?"
+  options={["It stays at 2.5 V", "It drops to about 1.67 V", "It rises to about 3.33 V"]}
+  answer={1}
+  explain="The load in parallel with R2 makes 5 kΩ, so Vout = 5 V × 5 ÷ (10 + 5) ≈ 1.67 V."
+  hints={["2.5 V is the unloaded value. The load draws current too; think about how it's connected to R2.", "", "A load puts a resistor in parallel with R2. That can only make the bottom half smaller, so the output can't rise."]}
+/>
+
+## Where it works and where it doesn't
+
+| Use | How |
+| --- | --- |
+| An ADC reading a battery's voltage | Three lithium cells in series reach 12.6 V when full. 30 kΩ and 10 kΩ divide that by 4 to 3.15 V, within 3.3 V |
+| Potentiometer | The wiper splits one resistive track into two parts: a divider with an adjustable ratio. Volume knobs work this way |
+| Level shifting | A 5 V signal through 10 kΩ and 20 kΩ becomes 3.33 V for a 3.3 V input pin. Only for one-way, low-speed signals |
+
+What these uses have in common: what comes after the divider is an ADC or a chip's input pin, which draws almost no current, so the loading effect can be ignored.
+
+Values that are too small waste power; values that are too large pick up interference more easily and suffer more from loading. The usual range is 1 kΩ to 100 kΩ.
+
+<Warn title="A divider is not a power supply">
+Using a divider to get 3.3 V from 5 V to power a module won't work. Whenever the module's current draw changes, its equivalent resistance changes, and the output voltage jumps around with it. Making both resistors very small eases the problem, but then the resistors waste a lot of power themselves and get hot. To power a circuit, use a regulator such as the AMS1117-3.3.
+</Warn>
+
+<Quiz
+  question="R1 = 30 kΩ, R2 = 10 kΩ, and the input is 12 V. What is the output with no load?"
+  options={["4 V", "9 V", "3 V"]}
+  answer={2}
+  explain="Vout = 12 V × 10 ÷ (30 + 10) = 3 V. 9 V is the drop across R1; you get it if you mix up R1 and R2."
+  hints={["4 V is 12 × 10 ÷ 30, comparing R2 with R1 alone. The divider formula divides by the sum of both.", "9 V is the drop across the 30 kΩ resistor. Which resistor is the output taken across?", ""]}
+/>
+
+## Summary
+
+- **KCL**: the current flowing into a node equals the current flowing out. **KVL**: around a loop, the voltage rises equal the voltage drops.
+- **Voltage divider**: $V_{\text{out}} = V_{\text{in}} \times R_2 / (R_1 + R_2)$. The output depends only on the ratio of the two resistors.
+- With a load connected, $R_L$ is in parallel with $R_2$ and the output is pulled down. The load resistance should be more than 10 times $R_2$.
+- A divider is good for feeding a voltage to an ADC or an input pin, not for powering a load.

@@ -1,0 +1,114 @@
+Sound, sensor readings, a string of bits: the information you want to send is all low in frequency, but an electromagnetic wave needs a high frequency to transmit well. **Modulation** puts low-frequency information onto a high-frequency wave. This lesson looks at the ways to do it and what each one costs.
+
+## Why not send it directly
+
+**You can't build the antenna.** A 1 kHz sound in air has a wavelength of only about 34 cm, but turn it into an electrical signal and radiate that directly as an electromagnetic wave, and the wavelength is 300 km, so a quarter-wave antenna would be 75 km long. Switch to a 100 MHz wave and the antenna is only 75 cm.
+
+**Everyone shares the same sky.** If everyone sent their sound signals directly, they would all mix together. Each station carries its information on a high-frequency wave of a different frequency, and a receiver picks out the one it wants with a filter (see the lesson LC resonance), so they don't interfere with each other.
+
+The high-frequency sine wave that does the carrying is the **carrier**, and the low-frequency signal to be sent is the **baseband signal**. A sine wave has only three parameters you can change:
+
+$$
+v(t) = A \cos(2\pi f t + \varphi)
+$$
+
+Modulation means letting the baseband signal change the amplitude $A$, the frequency $f$ or the phase $\varphi$:
+
+| What changes | Analog modulation | Digital modulation |
+| --- | --- | --- |
+| Amplitude | AM, amplitude modulation | ASK; the simplest is OOK: carrier on is 1, off is 0 |
+| Frequency | FM, frequency modulation | FSK: two frequencies stand for 0 and 1 |
+| Phase | PM, phase modulation | PSK; BPSK uses two phases 180° apart for 0 and 1 |
+| Amplitude and phase | | QAM |
+
+<ModulationLab />
+
+A few things worth trying:
+
+- Drag the AM modulation depth past 100% and the envelope gets distorted. This is called overmodulation.
+- FM keeps the amplitude constant and hides the information in how tightly the cycles are packed, so interference on the amplitude doesn't hurt it. The price is bandwidth: FM broadcasting deviates by ±75 kHz, and one station takes about 200 kHz; an AM station takes only 9 kHz (10 kHz in the Americas).
+- With BPSK, the waveform flips suddenly where one bit meets the next.
+- Set the FSK deviation to 250 Hz: you can hardly see the frequency change, but the receiver can still tell.
+
+<Note title="The carrier in the plots is slowed down">
+So you can see each cycle, the carrier in the lab is only 3 kHz. In real systems the carrier is thousands of times faster than the data: Bluetooth's carrier is 2.4 GHz, with 2400 cycles in each bit.
+</Note>
+
+<Quiz
+  question="What kind of modulation is OOK (on-off keying)?"
+  options={["ASK: whether the carrier is there or not stands for 1 and 0", "FSK: two frequencies stand for 0 and 1", "PSK: a phase flip stands for 0 and 1"]}
+  answer={0}
+  explain="OOK is ASK at 100% modulation depth: a 1 sends the carrier, and a 0 has zero amplitude."
+  hints={["", "OOK uses one carrier frequency and simply switches it off for a 0; it never moves between two frequencies.", "OOK sends the carrier for a 1 and nothing for a 0; with no carrier there's no phase to flip."]}
+/>
+
+## How many bits in a symbol
+
+Each state a digital modulation sends is a **symbol**. BPSK has only two phases, so one symbol is 1 bit. With four phases (QPSK), a symbol can stand for 00, 01, 10 or 11 and carries 2 bits. Change the amplitude and the phase together and you can lay out even more states. That's **QAM**:
+
+| Modulation | States | Bits per symbol |
+| --- | --- | --- |
+| BPSK | 2 | 1 |
+| QPSK | 4 | 2 |
+| 16-QAM | 16 | 4 |
+| 64-QAM | 64 | 6 |
+| 256-QAM | 256 | 8 |
+
+The rule: bits per symbol $= \log_2(\text{states})$.
+
+$$
+\text{bit rate} = \text{symbol rate} \times \text{bits per symbol}
+$$
+
+The bandwidth used is roughly equal to the symbol rate. A million symbols a second takes about 1 MHz: with QPSK that's 2 Mbit/s, and with 16-QAM it's 4 Mbit/s in the same bandwidth.
+
+So why not keep adding states? Draw each state as a point on a plane, with its distance from the origin as the amplitude and its direction as the phase. This picture is a **constellation diagram**:
+
+<ConstellationLab />
+
+The received points always carry noise and scatter into a cloud around their ideal positions. The more tightly the points are packed, the more easily neighboring clouds overlap, and the receiver misreads them. Drag the signal-to-noise ratio to 12 dB: 16-QAM goes wrong in swaths, while QPSK holds steady. That's why Wi-Fi shifts gears automatically with signal quality: close to the router it uses 256-QAM or even 1024-QAM, and as you move away it falls back step by step to BPSK.
+
+## The limit on data rate
+
+For a channel with bandwidth $B$ and signal-to-noise ratio $S/N$, the **Shannon formula** gives the highest possible data rate:
+
+$$
+C = B \log_2\left(1 + \frac{S}{N}\right)
+$$
+
+Try one: 20 MHz of bandwidth and a 30 dB signal-to-noise ratio (1000 times):
+
+$$
+C = 20\ \text{MHz} \times \log_2(1001) \approx 20 \times 9.97 \approx 199\ \text{Mbit/s}
+$$
+
+There are only two ways to go faster: more bandwidth or a higher signal-to-noise ratio. Bandwidth multiplies directly, while the signal-to-noise ratio sits inside a logarithm, so adding bandwidth pays off far better. That's why the last lesson said “the higher the frequency, the faster”: only the high bands have room for wide bandwidths.
+
+## What common wireless technologies use
+
+| Technology | Modulation | Why |
+| --- | --- | --- |
+| 433 MHz remote control | OOK | the simplest, cheapest circuit |
+| Bluetooth Low Energy | GFSK | constant amplitude: a simple, efficient power amplifier |
+| Zigbee | O-QPSK with spread spectrum | resists interference, low power |
+| LoRa | chirp spread spectrum (CSS) | trades bandwidth and data rate for sensitivity, so it reaches very far |
+| Wi-Fi, 4G, 5G | OFDM, subcarriers using BPSK up to 1024-QAM | high data rate, resists multipath |
+| NFC | ASK | the card has no battery, so the simpler the circuit the better |
+
+GFSK first rounds off the corners of the bits with a Gaussian filter and then does FSK, which gives a narrower spectrum. OFDM cuts one wide channel into many narrow subcarriers side by side, each doing its own QAM. **Spread spectrum** deliberately transmits with far more bandwidth than it needs, and gets resistance to interference and better sensitivity in return; how many dB that's worth, you'll see when we work out link budgets in the last lesson.
+
+<Quiz
+  question="The symbol rate stays the same, and you switch from QPSK to 64-QAM. What happens?"
+  options={["The bit rate triples, and so does the bandwidth", "The bit rate triples, but you need a higher signal-to-noise ratio", "The bit rate stays the same, and it resists noise better"]}
+  answer={1}
+  explain="Each symbol goes from 2 bits to 6 bits, so the bit rate triples; the bandwidth is set by the symbol rate and doesn't change. The price is that the constellation points are packed more tightly, which needs a higher signal-to-noise ratio."
+  hints={["The bandwidth is set mostly by the symbol rate, and the question keeps that fixed.", "", "How many bits does a 64-QAM symbol carry? And with the points packed tighter, does it resist noise better or worse?"]}
+/>
+
+## Summary
+
+- **Modulation** lets the baseband signal change the carrier's amplitude, frequency or phase: AM, FM and PM, with ASK, FSK and PSK as the digital versions.
+- QAM changes amplitude and phase together; 16-QAM carries 4 bits in each symbol.
+- Bit rate = symbol rate × bits per symbol, and the bandwidth is roughly the symbol rate.
+- The more tightly packed the constellation, the higher the data rate, and the higher the signal-to-noise ratio it needs.
+- The Shannon formula $C = B \log_2(1 + S/N)$ gives the limit on data rate: adding bandwidth pays off better than adding power.

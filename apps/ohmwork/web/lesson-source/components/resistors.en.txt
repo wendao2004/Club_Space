@@ -1,0 +1,119 @@
+In the lessons so far, a “resistor” was just a symbol on a schematic. To actually buy one and solder it in, you have to answer four questions: how many ohms it is, how accurate it is, how much power it can take, and what it looks like. This lesson covers all four.
+
+## Three common kinds of resistor
+
+| Kind | Looks | Traits |
+| --- | --- | --- |
+| Carbon film | Through-hole, beige, usually 4 color bands | Cheap, ±5% tolerance |
+| Metal film | Through-hole, blue, usually 5 color bands | ±1% tolerance, less affected by temperature |
+| Chip (SMD) | Small black block with digits printed on top | Tiny, placed by machine; almost every mass-produced board uses them |
+
+Through-hole resistors suit breadboards and hand soldering. The values follow the same rules for all three; only the marking differs.
+
+## Reading the color bands
+
+A through-hole resistor is too small to print digits on, so colors stand in for them:
+
+| Color | Black | Brown | Red | Orange | Yellow | Green | Blue | Violet | Gray | White |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Digit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+
+- **4 bands**: the first two bands are significant digits, the third is the **multiplier** (how many zeros to add), and the fourth is the tolerance.
+- **5 bands**: the first three bands are significant digits, the fourth is the multiplier, and the fifth is the tolerance.
+
+The multiplier band has two extra colors: gold is ×0.1 and silver is ×0.01. The most common tolerance bands are gold for ±5% and brown for ±1%.
+
+Example: yellow, violet, red, gold gives $47 \times 100 = 4700\ \Omega = 4.7\ \text{k}\Omega$, with ±5% tolerance.
+
+<ColorCodeLab />
+
+<Tip title="Which end to start from">
+The gap between the tolerance band and the others is usually wider, and gold or silver only ever appear at the far end. If you still can't tell, measure it with a multimeter. That beats guessing.
+</Tip>
+
+<Quiz
+  question="A 4-band resistor reads brown, black, orange, gold. What is it?"
+  options={["1 kΩ ±5%", "10 kΩ ±5%", "103 Ω ±5%"]}
+  answer={1}
+  explain="Brown 1 and black 0 give the significant digits 10, and orange is ×1000: 10 × 1000 = 10 kΩ. Gold is ±5%."
+  hints={["The significant digits are the two-digit number from brown and black. Then check how many zeros orange adds.", "", "On a 4-band resistor only the first two bands are digits. The third is the multiplier, not a third digit."]}
+/>
+
+## The digits on chip resistors
+
+You read these the same way as color bands, only the digits are printed directly:
+
+| Marking | How to read it | Value |
+| --- | --- | --- |
+| 103 | 10 followed by 3 zeros | 10 kΩ |
+| 472 | 47 followed by 2 zeros | 4.7 kΩ |
+| 1002 | Four digits: 100 followed by 2 zeros | 10 kΩ (±1%) |
+| 4R7 | R is the decimal point | 4.7 Ω |
+| 000 | The significant digits are 0 | 0 Ω, used as a jumper |
+
+<SmdCodeLab />
+
+The “104” on a ceramic capacitor uses the same code, with the unit changed to pF: $10 \times 10^{4}\ \text{pF} = 100\ \text{nF}$.
+
+<Quiz
+  question="A chip resistor is marked 100. What is its value?"
+  options={["10 Ω", "100 Ω", "1 kΩ"]}
+  answer={0}
+  explain="The first two digits, 10, are significant, and the last digit 0 means add no zeros, so it's 10 Ω. A 100 Ω part is marked 101."
+  hints={["", "The marking isn't the value itself: the last digit says how many zeros to add.", "1 kΩ is 10 followed by two zeros, which would be marked 102. What does a final 0 mean?"]}
+/>
+
+## Why there's no 5 kΩ in the parts drawer
+
+Resistor values aren't arbitrary. They come from the **E series**, a fixed list of standard values that repeats every decade:
+
+| Series | Standard values in each decade | Matching tolerance |
+| --- | --- | --- |
+| E12 | 10 12 15 18 22 27 33 39 47 56 68 82 | ±10% |
+| E24 | E12 plus 11 13 16 20 24 30 36 43 51 62 75 91 in the gaps | ±5% |
+| E96 | 96 three-digit values, such as 4.99 kΩ | ±1% |
+
+Neighboring values differ by a fixed ratio (about 10% in E24), so each value's tolerance range just meets its neighbors'. That's why the common E24 series has no 5 kΩ: you'd normally pick 4.7 kΩ or 5.1 kΩ and redo the math with the real value. Precision series and custom parts get closer, but cost more and are harder to find. When you design, work out the ideal value first, then pick the nearest standard value and check the math again.
+
+**Tolerance** is how far the actual resistance may stray from the marked value: a 4.7 kΩ ±5% resistor passes if it measures anywhere from 4.465 kΩ to 4.935 kΩ. ±5% is plenty for current limiting and pull-ups; use ±1% where a ratio matters, such as a divider that senses a voltage.
+
+## Power and package
+
+A resistor turns electrical energy into heat. The bigger the package, the better it sheds heat and the higher its power rating:
+
+| Package | Size | Power rating |
+| --- | --- | --- |
+| SMD 0402 | 1.0 mm × 0.5 mm | 1/16 W |
+| SMD 0603 | 1.6 mm × 0.8 mm | 1/10 W |
+| SMD 0805 | 2.0 mm × 1.25 mm | 1/8 W |
+| Through-hole (the most common size) | Body about 6 mm long | 1/4 W |
+
+Example: put 5 V straight across 100 Ω and $P = V^2 / R = 25 \div 100 = 0.25\ \text{W}$. An 0603 can only take 0.1 W, so it burns out; even a 1/4 W through-hole part is at its limit.
+
+<Warn title="Leave half the rating as margin">
+A resistor running at its full rated power gets hot enough to burn your fingers, and it doesn't last long. The rule of thumb is to keep the actual dissipation under half the rating.
+</Warn>
+
+<Quiz
+  question="12 V goes straight across a 100 Ω resistor. Which part should you choose?"
+  options={["An 0603 chip (1/10 W) is fine", "A 1/4 W through-hole part is fine", "Neither: it dissipates 1.44 W, so you need a power resistor rated for a few watts"]}
+  answer={2}
+  explain="P = V² ÷ R = 144 ÷ 100 = 1.44 W, far more than 1/4 W. Either use a power resistor of about 3 W, or raise the resistance."
+  hints={["1/10 W is only 0.1 W. Work out the power with P = V² / R, then compare.", "5 V across 100 Ω already maxes out 1/4 W. At 12 V the power grows with the square of the voltage.", ""]}
+/>
+
+## What resistors are used for
+
+| Use | How | Typical values |
+| --- | --- | --- |
+| Current limiting | In series with an LED to limit its current | Red LED on 5 V: 330 Ω to 1 kΩ |
+| Voltage divider | Two in series, voltage taken from the middle | 10 kΩ + 10 kΩ gives half |
+| Pull-up, pull-down | Pull a floating pin to a definite level | 4.7 kΩ, 10 kΩ |
+| Current sensing | In series in the loop; measure its voltage drop | 0.1 Ω: 0.1 V at 1 A |
+
+## Summary
+
+- Color bands and chip markings use the same code: **significant digits + multiplier**, and color bands add a tolerance band.
+- Resistors come only in **E series** standard values: work out the ideal value, then pick the nearest E24 (±5%) or E96 (±1%) value.
+- Choose a resistor by three things: value, tolerance and **power rating**; keep the dissipation under half the rating.
+- Through-hole parts are usually 1/4 W; SMD 0402, 0603 and 0805 are 1/16 W, 1/10 W and 1/8 W.

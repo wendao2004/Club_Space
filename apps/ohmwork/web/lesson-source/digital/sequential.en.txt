@@ -1,0 +1,94 @@
+Combinational logic has no memory: take the inputs away and the result is gone. But counting means remembering how far you've got, and a button has to remember whether it was just pressed. With a flip-flop that can remember 1 bit, a circuit's output depends not only on the present but also on the past. Circuits like this are called **sequential logic**.
+
+## Latches: remembering 1 bit
+
+Connect the outputs of two NAND gates back to each other's inputs, and the circuit has two stable states; leave it alone and it stays in whichever it's in. This is the most basic memory cell, called a **latch**.
+
+The common one is the **D latch**: while its enable input is high, the output Q follows the input D, like an open door; when enable goes low, the door shuts and Q stays at the value it had at that moment.
+
+Its flaw is that it's “transparent” the whole time the door is open. A glitch on D passes straight through to Q.
+
+## Flip-flops: sampling only on the clock edge
+
+A **D flip-flop** shrinks the time the door is open to an instant: only at the moment the clock signal jumps from low to high (the **rising edge**) does it copy D to Q; the rest of the time it ignores whatever D does. This is called **edge triggering**.
+
+<DFlipFlopLab />
+
+Between two clock pulses, flip D one way and back again: the D row of the timing diagram shows a pulse, and nothing happens in the Q row. The flip-flop only “looks” at D where the vertical dashed lines are.
+
+| Part | When Q updates | Common parts |
+| --- | --- | --- |
+| D latch | the whole time enable is high | 74HC573 (8 bits) |
+| D flip-flop | the instant of the clock's rising edge | 74HC74 (2), 74HC574 (8 bits) |
+
+For a flip-flop to copy correctly, D has to be stable for a short time before the clock edge (the **setup time**) and stay that way for a short time after it (the **hold time**). For the 74HC74 the setup time is a dozen or so nanoseconds, and the hold time just a few. Change D inside this window and Q may capture an unpredictable result.
+
+<Quiz
+  question="Between two rising clock edges, a D flip-flop's D input changes from 0 to 1 and back to 0. What happens to Q?"
+  options={["It isn't affected at all", "It goes to 1 and back to 0 along with D", "It goes to 1 and stays there"]}
+  answer={0}
+  explain="A flip-flop samples D only at the moment of a rising clock edge. It can't see changes that happen between two edges."
+  hints={["", "That's how a D latch behaves while enable is high; a flip-flop only looks at D on the rising edge.", "Q only updates on a clock edge, and no edge arrives while D is 1."]}
+/>
+
+## The clock: a digital system's heartbeat
+
+All the flip-flops in a system usually share one **clock**: a square wave with a fixed period. On each rising edge every flip-flop updates at once, and then the combinational logic has one period to work out the values to store on the next beat.
+
+That's how the glitches from the last lesson get blocked: as long as a glitch dies down before the next clock edge, the flip-flops never see it. The flip side is that the clock period has to be longer than the slowest path through the combinational logic, which sets a chip's maximum clock speed.
+
+## Registers, counters and shift registers
+
+Put several flip-flops side by side and, depending on how you connect them, they do different jobs:
+
+| Circuit | How it's wired | Use |
+| --- | --- | --- |
+| **Register** | several flip-flops share a clock, each storing 1 bit | holding a number of several bits; 8 of them make 1 byte |
+| **Counter** | the stored number goes up by 1 on every clock | counting, timing, frequency division |
+| **Shift register** | each stage's Q connects to the next stage's D | converting between serial and parallel |
+
+Each bit of a counter toggles at half the frequency of the bit below it, so a counter is also a **frequency divider**. After $n$ stages of division:
+
+$$
+f_{out} = \frac{f_{in}}{2^n}
+$$
+
+The crystal in an electronic watch is 32.768 kHz, which is $2^{15}$ Hz. Fifteen stages of divide-by-two give exactly a 1 Hz seconds signal.
+
+<CounterShiftLab />
+
+In counter mode, look at the timing diagram: Q0's period is 2 times the clock's, Q3's is 16 times. Switch to the shift register and pause the clock first: step once with DIN at 1, then set DIN to 0 and step a few more times, and that 1 moves one place per beat from Q0 to Q3, then drops out.
+
+## Using it in real circuits
+
+When a microcontroller runs short of pins, the most common answer is the **74HC595**. It's an 8-bit shift register followed by an 8-bit output register, and it takes only 3 wires:
+
+| Pin | What it does |
+| --- | --- |
+| DS (data) | takes in 1 bit at a time |
+| SHCP (shift clock) | shifts the data in one place on each rising edge |
+| STCP (latch clock) | after all 8 bits are in, one rising edge updates all 8 outputs at once |
+
+Some datasheets call these three pins SER, SRCLK and RCLK; they're the same thing. The outputs don't change while bits are being shifted, so the LEDs don't flicker. The last stage's serial output, Q7S, can connect to the next chip's DS, so several chips chained together still use only 3 wires: two chips give 16 outputs.
+
+The 74HC165 works the other way: it loads 8 inputs at once and then reads them out one bit at a time, to add more inputs.
+
+<Tip title="State machines">
+Flip-flops hold the “current state”, combinational logic works out the “next state” from the state and the inputs, and the circuit takes one step on each clock edge. This structure is called a state machine; traffic-light controllers and CPUs are both state machines.
+</Tip>
+
+<Quiz
+  question="Three chained 74HC595s control 24 LEDs. How many signal wires does the microcontroller need?"
+  options={["9", "3", "24"]}
+  answer={1}
+  explain="The data runs from one chip's Q7S into the next one's DS, and all the chips share the shift clock and the latch clock, so it's 3 wires however many chips are chained."
+  hints={["Cascading means chaining: think about where the next chip's DS connects, and whether all the chips can share the clocks.", "", "The point of the 595 is saving pins; 24 wires would mean one pin per LED, saving nothing."]}
+/>
+
+## Summary
+
+- A **latch** is transparent while it's enabled; a **flip-flop** samples D only on the clock edge and holds its value the rest of the time.
+- A **clock** makes all flip-flops update together, so glitches between two clock edges are never stored.
+- A row of flip-flops can be wired as a register (storing a number), a counter (adding 1; also a frequency divider) or a shift register (serial-parallel conversion).
+- $n$ stages of divide-by-two divide the frequency by $2^n$: 32.768 kHz through 15 stages gives 1 Hz.
+- The 74HC595 adds 8 outputs over 3 wires, and it can be chained.

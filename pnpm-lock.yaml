@@ -27,6 +27,8 @@ importers:
         specifier: 8.22.0
         version: 8.22.0
 
+  apps/bento: {}
+
   apps/calendar:
     devDependencies:
       vite:
@@ -130,6 +132,8 @@ importers:
       vite:
         specifier: 8.3.0
         version: 8.3.0(@types/node@24.19.2)(esbuild@0.28.2)
+
+  apps/ohmwork: {}
 
   apps/pdf:
     dependencies:

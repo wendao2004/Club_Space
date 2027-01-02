@@ -1,0 +1,82 @@
+Ask an AI to design a circuit and within seconds you get a respectable plan: the part numbers exist, the resistors have values, the battery life comes in days. Its mistakes are rarely inventions. They are conditions it left out, and most of those are in one of the earlier lessons. This lesson takes such a plan and works through it claim by claim.
+
+## A checklist
+
+For any unfamiliar schematic, drawn by an AI or a person, start with these questions:
+
+| Ask | Most often missed | Where to work it out |
+| --- | --- | --- |
+| Can the supply give this voltage? | Dropout, and the end of the battery's charge | [Linear regulators](/learn/power/linear-regulators) |
+| Is that current an average or a maximum? | The moment of starting, stalling, or sending Wi-Fi | [DC motors](/learn/motors/dc-motor) |
+| Who still draws current when it sleeps? | The regulator itself, pull-ups, indicator lights | [Design flow](/learn/design/design-flow) |
+| Under what conditions does that figure hold? | On-resistance at a 10 V gate, current at 25°C | [MOSFETs](/learn/semiconductors/mosfet), [Reading datasheets](/learn/schematics/datasheets) |
+| Is it fast enough? | Pull-ups too large for the edge to climb | [I²C](/learn/mcu/i2c) |
+| Can the trace take it? | One width for the whole board | [PCB basics](/learn/design/pcb-basics) |
+| What about the moment it switches off? | Where the coil's current goes | [Inductors](/learn/components/inductors) |
+
+<Quiz
+  kicker="Guess first"
+  question="The plan below makes ten claims, with real part numbers and exact figures. How many do you think survive the sums?"
+  options={["Three", "Five", "Eight"]}
+  answer={0}
+  explain="Only three. The other seven all describe common practice, and each leaves out one condition. Go through them below."
+  hints={["", "Lower. Common practice doesn't mean it holds on this board.", "Not that many. Every one of them sounds right, which is what makes a plan like this hard to review."]}
+/>
+
+<ReviewLab />
+
+## What kind of mistakes
+
+Put the seven side by side and what they miss comes down to three things:
+
+- **They looked at the typical value, not the worst.** The threshold says 2–4 V and it counted on 2 V; the battery says 3.7 V and it forgot that even a full 4.2 V isn't enough for an AMS1117.
+- **They looked at the steady state, not the change.** The pump takes 0.25 A running and 1.25 A as it starts; the I²C levels are right but the edges are too slow.
+- **They counted the lead, not the supporting cast.** The ESP32 sleeps at 10 μA while the regulator beside it takes 5 mA all the time, five hundred times as much.
+
+None is hard to fix; often it's one part. Try it with the one that matters most, the regulator:
+
+<WatererBudgetLab />
+
+Replacing the regulator cures two claims at once: the 3.3 V is steady, and the battery goes from under three weeks back to four months. When you review a design, look first for places where one change fixes several things.
+
+## Let an AI review with you, not decide for you
+
+- **State all the conditions first.** The battery's range, the maximum current, how long it must last, how hot it gets. Whatever you leave out it will assume, and it may not tell you.
+- **Ask for the working and the source.** Don't accept “ample” or “more than enough”. For every number: how was it calculated, what does the datasheet call it, and under what conditions?
+- **Ask again in a different way.** Not “is this design right?” but “in the worst case, what fails first?” and “how far is each chip from its absolute maximum ratings?”
+- **Copy the numbers from the datasheet yourself.** The page numbers and values an AI quotes are often nearly right. Opening the maker's site takes less than a minute.
+- **Build the part you trust least first.** Where the sums are uncertain, measure it on a breadboard with a [current-limited supply](/learn/design/measurement). It is quicker than arguing.
+
+<Warn title="Don't let it settle anything that can hurt someone">
+For mains voltage, lithium charging and high-current motors, an AI's plan is only a draft. Take isolation distances, fuses and protection boards from the standards and datasheets, and if you aren't sure, use a certified ready-made module.
+</Warn>
+
+<Quiz
+  question="An AI says: “The regulator delivers up to 800 mA and the load is 300 mA, so there is ample margin.” The input is 12 V, the output 3.3 V, and it's a linear regulator. What should you ask first?"
+  options={["How many watts of heat, and how hot the chip gets", "What year the chip came out", "Whether a 1 A version would do"]}
+  answer={0}
+  explain="(12 − 3.3) × 0.3 = 2.6 W. At 90 °C/W for a small surface-mount package that is a rise of over two hundred degrees; it shuts down long before. The current has margin, the heat has none."
+  hints={["", "Its age has nothing to do with whether it will work. The current is enough; what else could reach its limit first?", "The current is already enough. A bigger one still has the same voltage across it and makes the same heat."]}
+/>
+
+<Quiz
+  question="The plan says: “When the battery falls below 3.0 V, the microcontroller switches off the pump to protect it.” The divider and the ADC are worked out correctly. What is still missing?"
+  options={["The ADC doesn't have enough bits", "The microcontroller itself keeps drawing current, so the battery still drains slowly after the pump is off", "3.0 V is too high"]}
+  answer={1}
+  explain="With the big consumer off, the quiescent current goes on, and in a few weeks the cell is over-discharged anyway. It takes the cell's own protection board, or a way to cut power to the whole circuit. This is “the line nobody wrote”."
+  hints={["A 12-bit ADC resolves 0.1 V with ease. After the pump is off, who on the board still draws current?", "", "3.0 V is a common lower limit, not a high one. The trouble comes after the pump is off."]}
+/>
+
+## After the course
+
+That takes you from voltage, current and resistance to a board of your own design, with a way to check other people's designs as well. From here there's only one really effective way to learn: build a small project.
+
+Start with the temperature and humidity logger from the [design flow](/learn/design/design-flow), or put the plant waterer above right. Build it first with a development board and a breadboard, then draw your own board, have it made, solder it and get it working. When you need to work out a divider, pick a current-limiting resistor or read color bands, go to the [toolbox](/tools); when someone else's schematic has a symbol you don't recognize, check the [symbol reference](/symbols). To see how real boards do it, the [teardowns](/learn/boards) come next.
+
+## Summary
+
+- An AI's circuit usually has the right parts and practices. What it misses are conditions: the worst case, the moment of change, the supporting cast.
+- Look at the supply first: is the voltage there along the whole discharge curve, can it give the peak current, and who still draws when it sleeps?
+- Every number needs its conditions: which line of the datasheet, at what voltage, temperature and current.
+- Have the AI show its working and name the worst case, and copy the numbers from the datasheet yourself.
+- The line nobody wrote is the most dangerous: protection, switching off, heat, and what happens when it's left alone.

@@ -152,6 +152,8 @@ const ONLINE_TESTS = [
     passDataDir: true,
   },
   { name: 'esp32sim-test', label: 'ESP32 模拟器静态应用（资源/演示清单/隔离）' },
+  { name: 'bento-test', label: '在线协作PPT（Bento Slides 单文件 / CSP 例外）' },
+  { name: 'ohmwork-test', label: '电子电路学堂（Ohmwork 静态应用 / 前缀 / CSP 例外）' },
   {
     name: 'esp32sim-browser-test',
     label: 'ESP32 模拟器真实浏览器（桌面入口 + WASM 启动）',
@@ -160,6 +162,10 @@ const ONLINE_TESTS = [
   {
     name: 'typewords-browser-test',
     label: 'TypeWords 真实浏览器（中文界面/练习/账号同步恢复）',
+  },
+  {
+    name: 'ohmwork-browser-test',
+    label: '电子电路学堂真实浏览器（首页/路由前缀/深层链接/主题脚本）',
   },
   { name: 'ratelimit-test', label: '速率限制（真打满阈值）' },
   // 第二步登录的限流曾经是**全站单桶**：匿名者打满它就能让所有人（含管理员）
@@ -329,7 +335,7 @@ function validateOnly() {
 
 function wanted(test) {
   // --skip-ui 跳过所有"起真浏览器"的套件（它们慢，且依赖本机装了 Chrome/Edge）
-  if (skipUi && ['ui-smoke-test', 'open-file-test', 'video-seek-test', 'esp32sim-browser-test', 'typewords-browser-test'].includes(test.name)) {
+  if (skipUi && ['ui-smoke-test', 'open-file-test', 'video-seek-test', 'esp32sim-browser-test', 'typewords-browser-test', 'ohmwork-browser-test'].includes(test.name)) {
     return false
   }
   if (only && !only.includes(test.name)) return false

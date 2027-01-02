@@ -1,0 +1,117 @@
+In a low-frequency circuit, a wire only “connects things”: when the voltage changes at one end, the other end changes at the same moment. Once the frequency is high enough that the line is comparable to the wavelength, that assumption no longer holds. A signal takes time to get from one end to the other, and when it reaches the end it may bounce back. The chapter on microcontrollers and buses left a question open: why do both ends of an RS-485 or CAN bus need 120 Ω? This lesson answers it.
+
+## A wire becomes a transmission line
+
+On a circuit board, signals travel at about half the speed of light, 15 cm per nanosecond. A 2.4 GHz signal's period is only 0.42 ns, and in that time it travels just 6 cm. On a 6 cm trace, at any one moment there's a crest at one end, a trough in the middle and another crest at the other end. It's no longer “one node” but a **transmission line** that a wave travels along.
+
+A transmission line is always a pair of conductors: the signal conductor and its return path.
+
+| Type | Construction | Common impedance |
+| --- | --- | --- |
+| Coaxial cable | a center conductor wrapped in a shield | 50 Ω, 75 Ω |
+| Microstrip | a trace on the PCB's outer layer over a ground plane below | 50 Ω |
+| Twisted pair, differential pair | each wire is the other's return | USB 90 Ω, Ethernet 100 Ω, CAN and RS-485 120 Ω |
+
+## Characteristic impedance
+
+As a wave travels along the line, its voltage and current keep a fixed ratio, called the **characteristic impedance**, $Z_0$. It's set by the line's inductance $L$ and capacitance $C$ per unit length:
+
+$$
+Z_0 = \sqrt{\frac{L}{C}}
+$$
+
+$L$ and $C$ depend only on the geometry of the conductors and the insulating material between them. The wider the trace and the closer to ground, the larger the capacitance and the lower $Z_0$.
+
+<Note title="It isn't a resistor">
+$Z_0$ dissipates no energy, a multimeter can't measure it, and it has nothing to do with how long the line is. It only says how much current travels along with a 1 V wave sent into the line. On a 50 Ω line, that's 20 mA.
+</Note>
+
+**Why 50 Ω?** For air-dielectric coaxial cable, loss is lowest at about 77 Ω, and the power it can handle is highest at about 30 Ω. 50 Ω is a compromise between the two, and it later became the general standard for RF. TV and video only receive and don't carry high power, so they use 75 Ω, which has lower loss.
+
+## What happens at the end
+
+A wave on the line carries voltage and current in the ratio $Z_0$. If the load $Z_L$ at the end demands a different ratio, the part that doesn't fit has to turn around and go back. That's a **reflection**. The ratio of the reflected wave's voltage to the incident wave's is the **reflection coefficient**:
+
+$$
+\Gamma = \frac{Z_L - Z_0}{Z_L + Z_0}
+$$
+
+Try one: a 50 Ω line into a 150 Ω load gives $\Gamma = (150 - 50) \div (150 + 50) = 0.5$. The reflected wave's voltage is half the incident wave's, its power is $0.5^2 = 25\%$, and only 75% goes into the load.
+
+<ReflectionLab />
+
+| Load | $\Gamma$ | Result |
+| --- | --- | --- |
+| Equal to $Z_0$ (matched) | 0 | fully absorbed, no reflection |
+| Short circuit | −1 | fully reflected, the wave inverted |
+| Open circuit | +1 | fully reflected, the wave unchanged |
+
+Switch the signal to a continuous sine wave: the incident and reflected waves add together, reinforcing each other in some places on the line and canceling in others, which forms a **standing wave**. The ratio of the highest voltage to the lowest is the **voltage standing wave ratio** (VSWR).
+
+<Quiz
+  question="Nothing is connected to the end of a 50 Ω coaxial cable, and you send a pulse into it. What happens?"
+  options={["The pulse reflects back unchanged (in phase)", "The pulse radiates out of the end and disappears", "The pulse reflects back inverted"]}
+  answer={0}
+  explain="An open circuit has Γ = +1: the current has nowhere to go, and the pulse bounces back in phase at full size. It's a short circuit that inverts it."
+  hints={["", "A coaxial cable keeps its fields inside the shield, so an open end barely radiates; work out Γ for an open circuit.", "An inverted reflection is what a short gives; an open has infinite load impedance, so check the sign of Γ."]}
+/>
+
+## Numbers that measure a match
+
+Three ways of saying the same thing, which convert into each other:
+
+$$
+\text{VSWR} = \frac{1 + \lvert\Gamma\rvert}{1 - \lvert\Gamma\rvert}, \qquad \text{return loss} = -20 \log_{10} \lvert\Gamma\rvert
+$$
+
+| VSWR | $\lvert\Gamma\rvert$ | Return loss | Power reflected |
+| --- | --- | --- | --- |
+| 1.0 | 0 | ∞ | 0 |
+| 1.5 | 0.20 | 14.0 dB | 4% |
+| 2.0 | 0.33 | 9.5 dB | 11% |
+| 3.0 | 0.50 | 6.0 dB | 25% |
+| ∞ | 1 | 0 dB | 100% |
+
+A VSWR within 1.5 is a good match; within 2 is usually acceptable.
+
+Making a load “look” equal to $Z_0$ is called **impedance matching**. An antenna's impedance is rarely exactly 50 Ω, so a **matching network** of inductors and capacitors goes in between:
+
+- **L network**: two parts, one in series and one in shunt, can transform a load to 50 Ω at one frequency.
+- **Pi network**: three parts give one more degree of freedom and more flexibility when tuning, which is why boards usually leave pads for a pi network.
+
+Parts are chosen with a **Smith chart**: it draws every possible impedance inside one circle, with the match point at the center, and adding a part in series or in shunt moves the impedance point along a fixed arc. That's the chart a network analyzer shows you.
+
+## Fast digital signals are transmission lines too
+
+For a digital signal, what matters isn't the clock frequency but the **rise time**: the steeper the edge, the more high-frequency content. Rule of thumb: once the time a signal takes to travel the trace is more than 1/6 of the rise time, treat it as a transmission line. With a 1 ns rise time, that's any trace longer than about 2.5 cm.
+
+On a digital signal, reflections show up as overshoot and ringing; in bad cases one edge is read as several. The cure is termination:
+
+- **Series termination at the source.** Put a 22–33 Ω resistor in series right at the chip's output pin. Together with the driver's internal resistance it comes close to the trace's 50 Ω and absorbs the wave that bounces back from the far end. Common on point-to-point lines like an SPI clock or an SD card.
+- **Parallel termination at the end.** Put a resistor equal to $Z_0$ across the far end of the line. The 120 Ω at each end of a CAN or RS-485 bus is exactly this: twisted pair has a characteristic impedance of about 120 Ω, both ends are matched, and a wave that reaches the end doesn't come back.
+
+## Real cables and connectors
+
+- **PCB traces.** RF traces need **controlled impedance**: the trace width is calculated from the board thickness and the layer stackup. On a 1.6 mm two-layer board, a 50 Ω microstrip is about 3 mm wide; on a four-layer board the outer layer is only about 0.2 mm above the ground plane, so about 0.35 mm is enough. Get the exact numbers from your PCB fab's impedance calculator; the PCB chapter goes into more detail.
+- **Coaxial cable.** The thinner the cable, the higher the loss. The 1.13 mm thin coax often used on modules loses about 3 dB per meter at 2.4 GHz, half the power, so keep it as short as possible.
+- **Connectors.** SMA is the standard threaded RF connector; IPEX (U.FL) is a tiny snap-on board connector rated for only about 30 mating cycles.
+
+<Warn title="SMA and RP-SMA">
+Wi-Fi routers and many modules use reverse-polarity RP-SMA, where the pin and socket are swapped compared with standard SMA. Some combinations screw together but don't make contact in the middle. Check carefully before you buy an antenna.
+</Warn>
+
+<Quiz
+  question="An antenna has a VSWR of 2.0. About how much power is reflected back to the transmitter?"
+  options={["About 2%", "About 50%", "About 11%"]}
+  answer={2}
+  explain="VSWR 2.0 corresponds to |Γ| = 1/3, so the reflected power is (1/3)² ≈ 11%, and the return loss is 9.5 dB."
+  hints={["A VSWR of 1.5 already reflects about 4%; 2.0 reflects more.", "A VSWR of 2.0 doesn't mean half comes back; find |Γ| from the formula, then square it for power.", ""]}
+/>
+
+## Summary
+
+- When a line is comparable to the wavelength, it has to be treated as a **transmission line**; its characteristic impedance $Z_0$ is set by geometry and dielectric, and it isn't a resistance.
+- A load that isn't equal to $Z_0$ causes a reflection: $\Gamma = (Z_L - Z_0) / (Z_L + Z_0)$. A short inverts it, an open keeps it in phase, a match has no reflection.
+- A VSWR of 1.5 reflects about 4% of the power, 2.0 about 11%, 3.0 about 25%.
+- A matching network (L or pi) transforms an antenna's impedance back to 50 Ω.
+- For fast digital signals, look at the rise time: put 22–33 Ω in series at the source, or a resistor equal to $Z_0$ across the far end.

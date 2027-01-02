@@ -1,0 +1,132 @@
+The circuits in the first two stages were all **analog circuits**: the voltage can take any value, and every millivolt means something. From this chapter on, the game changes: all that matters is whether a voltage is “high” or “low”. These are **digital circuits**, and microcontrollers, memory and communication buses are all built on them.
+
+## Why only two values
+
+Analog signals are vulnerable to interference: add 0.1 V of noise to a 1.50 V signal and it becomes 1.60 V, and the receiving end can't tell which part is noise.
+
+Digital signals agree on just two states: a high voltage stands for **1**, a low voltage for **0**. If a 3.3 V high level is disturbed down to 3.0 V, the receiver still reads it as 1 and puts out a clean 3.3 V again. The noise is washed out at every stage, so a signal can be copied any number of times without degrading.
+
+The price is that one wire can only carry 1 **bit** of information at a time.
+
+## Logic levels and noise margins
+
+How high counts as high, and how low counts as low? Every chip's datasheet answers with four voltages:
+
+| Parameter | What it means |
+| --- | --- |
+| $V_{IH}$ | an input at or above it is guaranteed to read as 1 |
+| $V_{IL}$ | an input at or below it is guaranteed to read as 0 |
+| $V_{OH}$ | when outputting 1, the output is guaranteed to be at or above it |
+| $V_{OL}$ | when outputting 0, the output is guaranteed to be at or below it |
+
+Between $V_{IL}$ and $V_{IH}$ is the **indeterminate region**: the chip may read it as 0 or as 1. A signal must not sit there.
+
+The requirements on outputs are stricter than on inputs, and the margin left between them is called the **noise margin**:
+
+$$
+NM_H = V_{OH} - V_{IH}, \qquad NM_L = V_{IL} - V_{OL}
+$$
+
+Three common sets of levels:
+
+| Family | Supply | $V_{IL}$ | $V_{IH}$ | $V_{OL}$ | $V_{OH}$ |
+| --- | --- | --- | --- | --- | --- |
+| 5 V CMOS (74HC) | 5 V | 1.5 V | 3.5 V | 0.5 V | 4.44 V |
+| 5 V TTL (74LS, and the inputs of 74HCT) | 5 V | 0.8 V | 2.0 V | 0.4 V | 2.4 V |
+| 3.3 V CMOS (74LVC) | 3.3 V | 0.8 V | 2.0 V | 0.4 V | 2.4 V |
+
+Work it out for 5 V CMOS: $NM_H = 4.44 - 3.5 = 0.94\ \text{V}$, $NM_L = 1.5 - 0.5 = 1.0\ \text{V}$. Any noise up to 0.9 V on the line causes no errors. TTL levels have only 0.4 V of margin.
+
+<LogicLevelLab />
+
+The bench starts with a real problem: a 3.3 V microcontroller's high output is about 3.3 V, and fed to a 5 V CMOS chip, it falls short of the 3.5 V $V_{IH}$. Switch the receiving chip to 5 V TTL levels, where anything above 2.0 V counts as 1, and the problem goes away.
+
+<Tip title="Microcontroller pin thresholds">
+Many microcontrollers set their thresholds as a fraction of the supply voltage, commonly $V_{IL} = 0.3\,V_{DD}$ and $V_{IH} = 0.7\,V_{DD}$, which on a 3.3 V supply is about 1.0 V and 2.3 V. Go by the datasheet.
+</Tip>
+
+## Mixing 3.3 V and 5 V
+
+| Connection | Result | Fix |
+| --- | --- | --- |
+| 3.3 V output → 5 V CMOS input | the high level isn't high enough and may not read as 1 | switch to the 74HCT series, or add level shifting |
+| 3.3 V output → 5 V TTL input | works | connect directly |
+| 5 V output → 3.3 V input | above the supply voltage; may damage the pin | connect directly only if the pin is 5 V tolerant; otherwise use a divider or level shifting |
+
+<Warn title="Don't feed 5 V straight into a 3.3 V pin">
+An ordinary 3.3 V pin's maximum input voltage is usually only 0.3–0.5 V above its supply. Feed it 5 V and current flows through the internal protection diode into the 3.3 V supply, which can burn out the pin. Only pins marked “5 V tolerant” can be connected directly.
+</Warn>
+
+Dedicated level-shifting circuits are covered in the lesson “Common building blocks”.
+
+<Quiz
+  question="A 3.3 V microcontroller's output is connected straight to the input of a 74HC chip powered from 5 V. What might go wrong?"
+  options={["The voltage is too high and burns out the 74HC", "Nothing: 3.3 V always counts as high", "The high level isn't high enough, so the 74HC may not read it as 1"]}
+  answer={2}
+  explain="A 74HC on 5 V needs at least 3.5 V at its input to guarantee a 1; 3.3 V falls in the indeterminate region."
+  hints={["Overvoltage is the risk when 5 V drives a 3.3 V pin; here it runs the other way.", "Look up VIH for a 74HC on 5 V and see whether 3.3 V reaches it.", ""]}
+/>
+
+## The seven logic gates
+
+**Logic gates** are the basic parts of digital circuits: they take one or two 0s or 1s and put out a 0 or 1 by a fixed rule. List every combination of inputs with its output and you have a **truth table**.
+
+| Gate | Expression | Outputs 1 when | 74HC part |
+| --- | --- | --- | --- |
+| AND | $Y = A \cdot B$ | both inputs are 1 | 74HC08 |
+| OR | $Y = A + B$ | at least one input is 1 | 74HC32 |
+| NOT | $Y = \overline{A}$ | the input is 0 | 74HC04 |
+| NAND | $Y = \overline{A \cdot B}$ | not both inputs are 1 | 74HC00 |
+| NOR | $Y = \overline{A + B}$ | both inputs are 0 | 74HC02 |
+| XOR | $Y = A \oplus B$ | the two inputs differ | 74HC86 |
+| XNOR | $Y = \overline{A \oplus B}$ | the two inputs are the same | 74HC7266 |
+
+The small circle on a symbol means inversion: a NAND gate is an AND gate followed by a NOT gate.
+
+<LogicGateLab />
+
+Try all seven gates in turn. The XOR gate deserves a second look: it outputs 1 only when its two inputs differ, and the next lesson's adder depends on it.
+
+## Boolean algebra and the universal NAND gate
+
+Logic operations have an algebra of their own, called **Boolean algebra**. The rule used most is **De Morgan's law**:
+
+$$
+\overline{A \cdot B} = \overline{A} + \overline{B}, \qquad \overline{A + B} = \overline{A} \cdot \overline{B}
+$$
+
+In plain words: “not both are on” is the same as “at least one is off”. Check the first one with $A = 1$, $B = 0$: the left side is $\overline{1 \cdot 0} = 1$, the right side $0 + 1 = 1$.
+
+It lets AND and OR be converted into each other. That's why NAND gates alone can build every other gate, and the NAND gate is called a **universal gate**:
+
+| You want | Built from NAND gates |
+| --- | --- |
+| NOT | tie the two inputs together |
+| AND | a NAND followed by a “NOT” |
+| OR | “NOT” each input first, then feed both into a NAND |
+
+<Quiz
+  question="Which gate outputs 1 only when both inputs are 0?"
+  options={["NAND", "NOR", "XOR"]}
+  answer={1}
+  explain="An OR gate outputs 0 only when both inputs are 0, and a NOR gate inverts that result."
+  hints={["A NAND outputs 0 only when both inputs are 1; the other three cases all give 1.", "", "An XOR outputs 0 when its inputs match, and both being 0 counts as a match."]}
+/>
+
+## Using it in real circuits
+
+The **74HC series** is the most common family of standalone logic chips, running on 2–6 V. A 14-pin chip usually holds four two-input gates (the 74HC04 holds six NOT gates), and each output can supply a few milliamps.
+
+- Put a 100 nF decoupling capacitor next to the supply pin.
+- **Don't leave unused inputs floating.** A CMOS input has an extremely high impedance, so a floating pin gets pushed around by interference and also makes the chip waste power. Tie it to ground or to the supply.
+- Never connect two outputs together. When one puts out 1 and the other 0, that's a short from the supply to ground.
+
+Inside a gate is a complementary pair of MOS transistors: a P-channel transistor pulls the output to the supply and an N-channel transistor pulls it to ground, and one is always on while the other is off. That's where the name CMOS comes from, and it draws almost no power when idle.
+
+## Summary
+
+- Digital circuits distinguish only two levels, high and low, and the noise is washed out at every stage.
+- $V_{IH}$ and $V_{IL}$ govern inputs, $V_{OH}$ and $V_{OL}$ govern outputs, and the difference between them is the **noise margin**.
+- Before mixing 3.3 V and 5 V, check the levels: is the high level high enough, and will an input be over-voltage?
+- Each of the seven gates has a **truth table**; the NAND gate is universal.
+- Don't leave a 74HC chip's unused inputs floating.

@@ -1,0 +1,1 @@
+import{r as e}from"./math-Bc7fdoc6.js";import"./lab-8MG-xIRt.js";var t={red:{vf:2,nVt:.05,rs:5},green:{vf:2.2,nVt:.05,rs:6},blue:{vf:3,nVt:.07,rs:10},white:{vf:3,nVt:.07,rs:10}},n=.01,r=.02;function i(t,r,i){let a=n/(Math.exp((i.vf-n*i.rs)/i.nVt)-1),{vd:o,id:s}=e(t,r+i.rs,a,i.nVt);return{i:s,v:o+s*i.rs}}export{i,n,t as r,r as t};

@@ -1,0 +1,1 @@
+import{d as e}from"./FilmPlayer-BQZB6pz0.js";var t=e=>Math.round(e*100)/100,n=e=>`M`+e.map(([e,n])=>`${t(e)} ${t(n)}`).join(`L`);function r(e,t,r,i=160){let a=[];for(let n=0;n<=i;n++){let o=t+(r-t)*n/i;a.push([o,e(o)])}return n(a)}var i=(e,t,n)=>e<t?t:e>n?n:e,a=(t,n,r=.4)=>{let i=e((t-n)/r);return i<=0?0:i>=1?1:1-(1-i)**3+Math.sin(i*Math.PI)*.2};export{r as i,n,a as r,i as t};

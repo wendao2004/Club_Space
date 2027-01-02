@@ -1,0 +1,116 @@
+A bipolar transistor has one drawback as a switch: the bigger the load current, the more current the base has to be fed. A **MOSFET** (metal-oxide-semiconductor field-effect transistor) takes a different approach: it's controlled by voltage, and its control input takes almost no current. From the power switch in a phone to the motor drive in an electric car, most switching circuits today use one.
+
+## Three pins: G, D, S
+
+A MOSFET's three pins are the **gate** (G), the **drain** (D) and the **source** (S). The gate is the control input, and the large current flows between the drain and the source.
+
+| MOSFET | BJT equivalent | Role |
+| --- | --- | --- |
+| Gate G | Base B | Control |
+| Drain D | Collector C | Goes to the load |
+| Source S | Emitter E | To ground for N-channel, to the supply for P-channel |
+
+There are two kinds: **N-channel** (N-MOS, like an NPN) and **P-channel** (P-MOS, like a PNP).
+
+## Controlled by voltage
+
+Between the gate and the conducting channel inside, there's an extremely thin layer of insulation. The gate is like one plate of a small capacitor: apply a voltage and the channel forms; hold the voltage and the MOSFET stays on, with no steady current needed.
+
+This **gate capacitance** (tens of pF to a few nF) has two consequences:
+
+- In steady state the gate current is almost 0, so a microcontroller pin can drive it directly.
+- Every switch has to charge or discharge it. The faster and more often you switch, the larger the peak current the drive circuit has to deliver.
+
+## Two key parameters
+
+**Threshold voltage** $V_{GS(th)}$: the gate has to be this much above the source before the channel **starts** to form. Datasheets usually define it at a drain current of just 250 μA, far from fully on.
+
+**On-resistance** $R_{DS(on)}$: once fully on, the drain–source path acts like a very small resistor, typically a few milliohms to a few tens of milliohms. It depends on the gate voltage, so datasheets always state it with a condition, such as “30 mΩ @ $V_{GS}$ = 4.5 V”.
+
+When it's on, the MOSFET's heating is just this resistor's heating:
+
+$$
+P = I_D^2 \times R_{DS(on)}
+$$
+
+**Example:** 2 A through 33 mΩ gives $P = 2^2 \times 0.033 \approx 0.13\ \text{W}$, fine for a small SMD part without a heatsink.
+
+<MosfetSwitchLab />
+
+The one scene to remember: with 3.3 V on the gate, a **logic-level MOSFET** (threshold around 1.5 V) is already fully on, while a **standard MOSFET** (threshold around 3 V) is stuck half on, with several volts across it and several watts of heat. A standard MOSFET needs around 10 V on its gate to open fully.
+
+<Note title="The bench uses a simplified model">
+The channel current follows the textbook square law, in series with a small fixed resistance. The numbers are close to real parts but don't match any one specific part. Real MOSFETs vary a lot in threshold voltage from part to part, and it drifts with temperature too.
+</Note>
+
+<Quiz
+  question="A MOSFET's datasheet says Vgs(th) = 2–4 V and Rds(on) = 20 mΩ @ Vgs = 10 V. Can you drive it straight from a 3.3 V pin to switch a 3 A load?"
+  options={["No, at 3.3 V it may be only half on and get very hot", "Yes, 3.3 V is already above the 2 V threshold", "Yes, the on-resistance will just be twice as high"]}
+  answer={0}
+  explain="The threshold only means it's just starting to conduct, and this part's threshold could be as high as 4 V. Its on-resistance is guaranteed only at 10 V. To drive from 3.3 V directly, pick a logic-level MOSFET whose datasheet gives Rds(on) at Vgs = 2.5 V."
+  hints={["", "The threshold is only where conduction begins, and this part's threshold could be as high as 4 V.", "The datasheet guarantees Rds(on) only at 10 V; at 3.3 V it may not even turn fully on."]}
+/>
+
+## N-channel low side, P-channel high side
+
+- **N-MOS as a low-side switch**: source to ground, load between the supply and the drain, and a high on the gate turns it on. The most common setup.
+- **P-MOS as a high-side switch**: source to the supply, and pulling the gate low turns it on. As with a PNP, when the supply voltage is higher than the microcontroller's, it can't be turned off directly; add a small N-MOS or NPN to pull its gate.
+
+A MOSFET's structure comes with a built-in diode, called the **body diode**. In an N-MOS the body diode points from the source to the drain. It means a MOSFET can only block in one direction: reverse the voltage and current flows straight through the body diode.
+
+## The two resistors on the gate
+
+<Figure caption="A common N-MOS low-side switch driving a motor, with a flyback diode across the motor">
+<MosfetGateFigure />
+</Figure>
+
+- **Pull-down resistor** (10 kΩ–100 kΩ, gate to source): while the microcontroller is powering up or resetting, the pin floats for a moment, and a little stray charge on the gate can be enough to turn the MOSFET on by itself. The pull-down holds the gate at 0 V during that time.
+- **Series resistor** (tens of ohms to about a hundred): limits the peak current that charges and discharges the gate capacitance, protecting the pin and reducing ringing at the moment of switching.
+- When the load is an inductor like a motor or relay, you still need the flyback diode.
+
+<Warn title="The gate is delicate">
+The gate's insulation is very thin. A gate-source voltage beyond the datasheet maximum (commonly ±12 V or ±20 V) breaks it down permanently, and static from your body can do that too. Don't touch the pins when handling and soldering, and never leave a gate floating in a circuit.
+</Warn>
+
+## What to look for when choosing one
+
+| Parameter | What to check |
+| --- | --- |
+| Voltage rating $V_{DS}$ | At least 1.5–2 times the supply voltage; inductive loads cause spikes |
+| Maximum current $I_D$ | The datasheet figure assumes ideal cooling; in practice use less than half of it |
+| $R_{DS(on)}$ | Read the row for your drive voltage, then work out the heating with $I^2 R$ |
+| $V_{GS(th)}$ | Its maximum should be well below your drive voltage |
+
+| Part | Channel | $V_{DS}$ | $I_D$ | $R_{DS(on)}$ | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AO3400 | N | 30 V | 5.7 A | About 30 mΩ @ 4.5 V | SOT-23, can be driven straight from 3.3 V |
+| 2N7002 | N | 60 V | 0.1–0.3 A | A few ohms | Small-signal switching, level shifting |
+| IRLZ44N | N | 55 V | 47 A | 22 mΩ @ 10 V | TO-220, logic-level, high current |
+| AO3401 | P | 30 V | 4 A | About 50–60 mΩ @ 4.5 V | SOT-23, high-side switching |
+
+## Compared with a bipolar transistor
+
+| | Bipolar transistor (BJT) | MOSFET |
+| --- | --- | --- |
+| Controlled by | Base current | Gate voltage |
+| Current needed to stay on | About 1/10 of the load current | Almost 0 |
+| Loss when on | $V_{CE} \times I_C$, a 0.1–0.3 V drop | $I_D^2 \times R_{DS(on)}$, usually much smaller |
+| Suitable currents | Up to about 1 A | Tens of milliamps to hundreds of amps |
+| Biggest weakness | Not enough base current, so it falls out of saturation | Not enough gate voltage, so it's half on; static |
+| Typical uses | Small relays, buzzers, indicator LEDs | Motors, LED strips, power switches |
+
+<Quiz
+  question="At the moment the microcontroller resets, a motor controlled by a MOSFET sometimes turns briefly by itself. What's most likely missing?"
+  options={["A flyback diode", "A gate series resistor", "A gate pull-down resistor"]}
+  answer={2}
+  explain="During reset the pin floats and the gate voltage is uncertain, so stray charge can turn the MOSFET on. A 10 kΩ pull-down from gate to source keeps the gate at 0 V during that time."
+  hints={["A flyback diode deals with the inductive spike at turn-off; it can't stop the MOSFET turning itself on.", "The series resistor limits the charging current while switching; it can't hold a floating gate at 0 V.", ""]}
+/>
+
+## Summary
+
+- A MOSFET is controlled by gate voltage and takes almost no current in steady state, but the gate has capacitance that must be charged and discharged on every switch.
+- $V_{GS(th)}$ is only the voltage where it starts to conduct. Whether it's fully on depends on the $R_{DS(on)}$ the datasheet gives at a specified $V_{GS}$.
+- Heating when on is $P = I_D^2 \times R_{DS(on)}$. To drive directly from 3.3 V or 5 V, choose a logic-level MOSFET.
+- Use an N-MOS as a low-side switch and a P-MOS as a high-side switch; the body diode means it blocks in only one direction.
+- For an N-MOS low-side switch, give the gate a pull-down and a series resistor (a P-MOS high-side switch is pulled up to its source instead), and add a flyback diode for inductive loads.

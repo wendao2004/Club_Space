@@ -16,7 +16,9 @@
 ## 静态托管类移植应用（非 HeyPuter）
 
 - `apps/esp32sim/`：[mikroverk/esp32sim](https://github.com/mikroverk/esp32sim)（MIT），纯静态 WASM 模拟器。
+- `apps/bento/`：[nyblnet/bento](https://github.com/nyblnet/bento)（MIT），单文件演示文稿（Bento Slides）。`web/index.html` 是上游 `slides` 的单文件产物 `Bento_Slides.bento.html`（未改上游 JS），`build.mjs` 复制到 `server/public/apps/bento/`，由 `STATIC_APPS` 按 `/bento/` 托管；宿主窗口 `web/src/apps/BentoApp.vue`，应用 id `bento`，名称「在线协作PPT」。单文件用内联引导脚本解压运行时、协作中继在 `wss://sync.bento.page`，所以 `deploy/Caddyfile` 为 `/bento/*` 单独放开了 `script-src 'unsafe-inline'` 与对应 `connect-src`（全站唯一例外）。
 - `apps/typewords/`：[zyronon/TypeWords](https://github.com/zyronon/TypeWords)（**GPL-3.0-only**），Nuxt 4 预构建静态 SPA；`upstream/` 保留对应源码、`web/` 为预构建产物、`build.mjs` 复制到 `server/public/apps/typewords/`。由 `server/src/config.ts` 的 `STATIC_APPS` 托管并配置 `spaFallback: '200.html'`；宿主入口 `web/src/apps/TypingApp.vue` 仅用 `PortedAppFrame` 打开 `/typewords/words/`。同步 API `/api/typewords/sync`（`server/src/routes/typewords.ts`，schema v27）与用户隔离的本地存储见 `apps/typewords/README.md`。
+- `apps/ohmwork/`：[linjiejim/ohmwork](https://github.com/linjiejim/ohmwork)（MIT），React 19 + Vite 的交互式电子电路课程站；`web/` 为预构建产物（多页 SPA，每个页面各一份 HTML），`build.mjs` 复制到 `server/public/apps/ohmwork/`，`upstream.patch` 记录相对上游的全部改动。由 `STATIC_APPS` 托管并配置 `spaFallback: 'index.html'`；宿主入口 `web/src/apps/OhmworkApp.vue` 用 `PortedAppFrame` 打开 `/ohmwork/`。纯本地（localStorage），无存储路由与登录；AI 助教由读者自备 DeepSeek key 直连，`deploy/Caddyfile` 为 `/ohmwork/*` 单独放开 `connect-src https://api.deepseek.com`（`script-src` 不比默认策略宽）。
 
 ## 各应用的具体差异
 

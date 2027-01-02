@@ -1,0 +1,98 @@
+A resistor treats DC and AC the same: however fast the voltage changes, the current is $V / R$. Capacitors and inductors are different: how much they resist current depends on frequency. Filtering, decoupling, resonance and impedance matching, everything that comes later, builds on this.
+
+## Reactance: resistance that depends on frequency
+
+Recall two properties: the voltage across a capacitor can't change instantly, and the current through an inductor can't change instantly. Now put them in an AC circuit:
+
+- **Capacitor**: the faster the voltage changes, the larger the current charging and discharging it. The higher the frequency, the more it acts like a wire; at DC, once it's charged there's no more current, so it acts like an open circuit.
+- **Inductor**: the faster the current changes, the larger the back-EMF it produces. The higher the frequency, the more it acts like an open circuit; at DC, it's just a piece of wire.
+
+This kind of resistance is called **reactance**, and it's measured in ohms too. A capacitor's reactance is its **capacitive reactance** $X_C$, and an inductor's is its **inductive reactance** $X_L$:
+
+$$
+X_C = \frac{1}{2\pi f C} \qquad X_L = 2\pi f L
+$$
+
+Plug in some numbers to see how wide the range is:
+
+| Part | 50 Hz | 1 kHz | 1 MHz |
+| --- | --- | --- | --- |
+| Capacitive reactance of 100 nF | 31.8 kΩ | 1.59 kΩ | 1.59 Ω |
+| Inductive reactance of 10 mH | 3.14 Ω | 62.8 Ω | 62.8 kΩ |
+
+The one-line version: a capacitor **blocks DC and passes AC**; an inductor **passes DC and blocks AC**.
+
+<ReactanceLab />
+
+On log-log axes both are straight lines: every time the frequency goes up 10 times, the capacitive reactance drops to 1/10 and the inductive reactance rises 10 times.
+
+<Quiz
+  question="The signal through the same capacitor goes from 1 kHz to 10 kHz. How does its capacitive reactance change?"
+  options={["It rises 10 times", "It stays the same", "It drops to 1/10"]}
+  answer={2}
+  explain="Xc = 1 / (2πfC), with frequency in the denominator: raise the frequency 10 times and the capacitive reactance drops to 1/10."
+  hints={["That's how an inductor behaves. In Xc = 1 / (2πfC), is the frequency on top or on the bottom?", "Only a resistor ignores frequency. When a capacitor's voltage changes faster, what happens to the charging current?", ""]}
+/>
+
+## Current and voltage fall out of step
+
+Reactance differs from resistance in one more fundamental way: phase.
+
+| Part | Current versus voltage | The intuition |
+| --- | --- | --- |
+| Resistor | In phase | Whatever the voltage is, the current follows at once |
+| Capacitor | Current **leads** voltage by 90° | Current has to flow in and charge it before the voltage rises |
+| Inductor | Current **lags** voltage by 90° | Once the voltage is applied, the current builds up slowly |
+
+<ImpedancePhaseLab />
+
+Because of the 90° offset, ideal capacitors and inductors use no energy: they take it from the source for one quarter of a period and hand it back during the next. In a circuit, only the resistors actually heat up.
+
+## Impedance: size plus phase
+
+Bring resistance and reactance together and you get **impedance** $Z$. It has two properties: its magnitude $|Z|$ is the voltage amplitude divided by the current amplitude, in ohms; its phase angle is how far apart the current and the voltage are.
+
+When a resistor and a capacitor are in series, you can't just add the two ohm values. Their voltages are 90° apart and never peak at the same moment, so they combine like the two legs of a right triangle:
+
+$$
+|Z| = \sqrt{R^2 + X_C^2}
+$$
+
+With R = 1 kΩ, C = 100 nF and f = 1 kHz, the capacitive reactance is 1.59 kΩ:
+
+$$
+|Z| = \sqrt{1^2 + 1.59^2}\ \text{k}\Omega \approx 1.88\ \text{k}\Omega
+$$
+
+Not 2.59 kΩ. Choose “RC” in the lab above and you can match this number; the current then leads by 57.9°, between the resistor's 0° and the capacitor's 90°.
+
+<Note title="What the complex numbers are about">
+Textbooks write impedance as a complex number, $Z = R + jX$. It's just a way to record components in two directions with one number: resistance on the horizontal axis, reactance on the vertical one, like a point on a plane. The point's distance from the origin is $|Z|$, and its angle from the horizontal axis is the phase angle. Inductive reactance is written $+jX_L$ and capacitive reactance $-jX_C$: they point in opposite directions, so they cancel each other. That's where the resonance in the “LC resonance” lesson comes from.
+</Note>
+
+<Quiz
+  question="A 3 kΩ resistor is in series with a capacitor whose reactance is 4 kΩ. What is the magnitude of the total impedance?"
+  options={["7 kΩ", "5 kΩ", "1 kΩ"]}
+  answer={1}
+  explain="The resistance and the capacitive reactance are 90° apart, so they combine like a right triangle: √(3² + 4²) = 5 kΩ."
+  hints={["The voltages across R and C are 90° apart and don't peak together, so the ohms don't simply add.", "", "Cancelling happens between inductive and capacitive reactance, which point opposite ways. R and Xc are 90° apart."]}
+/>
+
+## Using it in real circuits
+
+| Use | What it relies on |
+| --- | --- |
+| A 100 nF decoupling capacitor beside a chip's power pin | Its impedance to high-frequency noise is very low, so it sends the noise to ground right there |
+| A coupling capacitor in series with an audio signal line | Blocks the DC offset and lets the AC signal through |
+| An inductor or ferrite bead in series with a power line | DC passes freely; high-frequency noise is blocked |
+
+<Warn title="Real capacitors aren't ideal">
+A capacitor's leads and internal structure carry a little parasitic inductance. Above a certain frequency, the reactance of that inductance exceeds the capacitive reactance, and the capacitor's impedance starts to rise again. A 100 nF chip capacitor stops behaving like a capacitor somewhere above roughly 10–20 MHz. That's why fast chips often have several capacitors of different values in parallel beside them.
+</Warn>
+
+## Summary
+
+- Capacitive reactance $X_C = 1/(2\pi f C)$ shrinks as frequency rises: a capacitor blocks DC and passes AC.
+- Inductive reactance $X_L = 2\pi f L$ grows as frequency rises: an inductor passes DC and blocks AC.
+- In a capacitor the current leads the voltage by 90°; in an inductor it lags by 90°. Ideal capacitors and inductors use no energy.
+- Impedance $Z$ has a magnitude and a phase. For R and C in series, $|Z| = \sqrt{R^2 + X_C^2}$; you can't just add them.

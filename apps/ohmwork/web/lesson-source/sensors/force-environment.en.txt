@@ -1,0 +1,103 @@
+This lesson comes in two halves. The first is about weighing: a strain gauge's resistance changes by only a thousandth, and it takes a Wheatstone bridge to pick that change out. It's the most demanding signal chain in the whole chapter. The second half runs through pressure, humidity, gas and soil moisture sensors, with the focus on how far each one can be trusted.
+
+## Strain gauges: a resistor that gets stretched
+
+A **strain gauge** is a zigzag of metal foil glued to a metal part. When a force stretches the part, the foil gets longer and thinner and its resistance goes up; when the part is compressed, the resistance goes down.
+
+How much the part deforms is expressed as **strain** $\varepsilon$: the change in length divided by the original length. The relative change in resistance is proportional to it:
+
+$$
+\frac{\Delta R}{R} = GF \cdot \varepsilon
+$$
+
+$GF$ is called the gauge factor; for metal foil gauges it's about 2.
+
+Worked example: a 350 Ω strain gauge sees 500 microstrain ($500 \times 10^{-6}$) at full load, so $\Delta R = 350\ \Omega \times 2 \times 0.0005 = 0.35\ \Omega$: a change of just one thousandth.
+
+## The Wheatstone bridge
+
+Put the strain gauge and a fixed 350 Ω resistor straight into a divider on a 5 V supply, and the midpoint sits at 2.5 V and moves only 1.25 mV at full load. One step of a 12-bit ADC is 1.22 mV, so the whole range changes the reading by a single code.
+
+A **Wheatstone bridge** puts two dividers side by side and measures only the voltage difference between their midpoints:
+
+$$
+V_{out} = V_{ex}\left(\frac{R_2}{R_1 + R_2} - \frac{R_4}{R_3 + R_4}\right)
+$$
+
+$V_{ex}$ is the excitation voltage applied to the bridge. When $R_1 / R_2 = R_3 / R_4$, the two midpoints are at the same voltage and the output is 0. This is called a **balanced bridge**. The 2.5 V “floor” has been subtracted, and what's left is nothing but the change, which you can safely amplify a hundred times or more.
+
+<WheatstoneLab />
+
+| Configuration | Arms that change | Output | With 5 V excitation and 500 microstrain |
+| --- | --- | --- | --- |
+| Quarter bridge | 1 | about $V_{ex} \cdot GF \cdot \varepsilon / 4$ | 1.25 mV |
+| Half bridge | 2, one stretched and one compressed | $V_{ex} \cdot GF \cdot \varepsilon / 2$ | 2.5 mV |
+| Full bridge | 4, two stretched and two compressed | $V_{ex} \cdot GF \cdot \varepsilon$ | 5 mV |
+
+A full bridge has another advantage: the temperature of all four gauges changes together, so their resistances drift together and cancel out in the bridge.
+
+## Load cells and the HX711
+
+A ready-made **load cell** is a metal block with four strain gauges already glued on and wired as a full bridge. It has four wires: two for excitation and two for the signal. Its sensitivity is given in mV/V: a 1 mV/V load cell with 5 V excitation puts out 5 mV at full load.
+
+The HX711 is a chip made for it: a differential input, a gain of 128 and a 24-bit ADC, read over two wires, clock and data. The full bridge in the lab gives about 430 counts per gram. In practice noise means the stable bits fall well short of 24, but a 5 kg scale can still resolve 1 g without trouble.
+
+The readings need the two-point calibration from the first lesson: record a value with the scale empty (the tare), then put on a weight you know and record another.
+
+<Quiz
+  question="A load cell is rated 2 mV/V and excited with 5 V. What does it output at full load?"
+  options={["2 mV", "5 V", "10 mV"]}
+  answer={2}
+  explain="mV/V means how many millivolts it puts out at full load per volt of excitation: 2 mV/V × 5 V = 10 mV."
+  hints={["Don't drop the “/V” in 2 mV/V: it's output per volt of excitation, and the excitation here isn't 1 V.", "5 V is the excitation itself; a strain gauge changes by only about a thousandth, so the output is in millivolts.", ""]}
+/>
+
+<Note title="Force-sensing resistors (FSR)">
+An FSR's resistance falls the harder you press it, from megohms down to a few kΩ, and a single series resistor as a divider is enough to read it. But it repeats poorly and its reading changes under a steady press, so it's only good for telling “pressed or not, light or hard”. It can't be used for weighing.
+</Note>
+
+## Environmental sensors
+
+| What it measures | Part | Interface | Typical accuracy | Notes |
+| --- | --- | --- | --- | --- |
+| Pressure, temperature | BMP280 | I²C / SPI | Relative ±0.12 hPa | Can measure changes in altitude |
+| Pressure, temperature, humidity | BME280 | I²C / SPI | Humidity ±3 %RH | Three in one |
+| Temperature and humidity | DHT11 | Single wire, its own protocol | ±5 %RH, ±2 °C | Cheap; at most one reading per second |
+| Temperature and humidity | DHT22 | Single wire, its own protocol | ±2 %RH, ±0.5 °C | One reading every two seconds |
+| Temperature and humidity | SHT30 | I²C | ±2 %RH, ±0.2 °C | Fast and stable |
+| Temperature and humidity | AHT20 | I²C | ±2 %RH, ±0.3 °C | A cheap I²C option |
+| Carbon dioxide | MH-Z19, SCD30 | Serial, I²C | Tens of ppm | NDIR principle; gives real concentrations |
+| Flammable gas, alcohol, smoke | MQ series | Analog | Only qualitative | Needs warming up; power-hungry |
+| Soil moisture | Capacitive probe | Analog | Only qualitative | Electrodes aren't exposed, so they don't corrode |
+
+**Pressure and altitude.** The higher you go, the lower the pressure: near sea level it falls by about 0.12 hPa per meter of height, so a BMP280 can detect a change of one floor in a building. The usual formula for estimating altitude is
+
+$$
+h = 44330 \times \left[1 - \left(\frac{p}{p_0}\right)^{0.1903}\right]\ \text{m}
+$$
+
+$p_0$ is the sea-level pressure, 1013.25 hPa as standard. Worked example: a reading of 1000 hPa gives $h \approx 111\ \text{m}$. Weather moves $p_0$ by several hPa, which is equivalent to tens of meters, so it's good for relative height but can't give an accurate absolute altitude.
+
+**Gas.** The MQ series rely on a small heated piece of metal oxide whose resistance falls in gases such as flammable gas and alcohol. The heater needs 5 V at about 150 mA. A new sensor has to be burned in with power on for a day or two, and it needs a few minutes to warm up every time it's powered on. It responds to many different gases and is affected by temperature and humidity, so it only shows trends. For a true carbon dioxide concentration, use an **NDIR** (non-dispersive infrared) sensor: carbon dioxide absorbs infrared at a particular wavelength, and measuring how much is absorbed gives the concentration.
+
+**Soil moisture.** A resistive probe pushes two electrodes straight into the soil and measures the resistance. With direct current on them, sitting in wet soil, the electrodes are eaten away by electrolysis within weeks. A capacitive probe's electrodes are sealed under the board's coating, and it measures the change in the soil's dielectric constant, so it lasts far longer. Both give only relative values, which you calibrate yourself in dry and wet soil.
+
+<Warn title="Don't trust your life to it">
+An MQ module can't be used as a gas alarm or a carbon monoxide alarm. Where people's safety is involved, use a certified, ready-made alarm.
+</Warn>
+
+<Quiz
+  question="What is the main reason a resistive soil moisture probe fails so soon?"
+  options={["With direct current on them in wet soil, the electrodes corrode by electrolysis", "The soil is so wet it shorts it out", "The resistance goes beyond the ADC's range"]}
+  answer={0}
+  explain="Bare electrodes carrying direct current in damp soil make an electrolytic cell. A capacitive probe's electrodes don't touch the soil, so it lasts."
+  hints={["", "Wet soil just lowers the resistance between the electrodes, which is what it measures; think about what happens to the electrodes themselves.", "An out-of-range reading just pins at full scale; it doesn't wear out the probe. Look at the part sitting in the soil."]}
+/>
+
+## Summary
+
+- **Strain gauge**: $\Delta R / R = GF \cdot \varepsilon$, a change on the order of one thousandth.
+- A **Wheatstone bridge** outputs only the change and reads 0 when balanced. A full bridge is 4 times as sensitive as a quarter bridge and also cancels temperature drift.
+- A load cell is strain gauges wired as a full bridge, read with an HX711 (gain 128, 24-bit), then given a two-point calibration.
+- For temperature and humidity, prefer I²C chips such as the SHT30 or AHT20; the DHT11 isn't very accurate.
+- MQ gas sensors and soil moisture probes are only qualitative; for a quantitative carbon dioxide concentration, use NDIR.

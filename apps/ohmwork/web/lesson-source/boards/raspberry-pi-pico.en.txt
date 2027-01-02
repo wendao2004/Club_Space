@@ -1,0 +1,183 @@
+[The previous lesson](/learn/boards/arduino-uno) took apart an Arduino Uno. This lesson takes apart another board with a published schematic: the Raspberry Pi Pico (Rev3), built around the RP2040, a chip Raspberry Pi designed itself. The method is the same: predict for each block, then click “Next” to read the drawing; some blocks come with a lab; finally, find the block on the official schematic.
+
+Compared with the Uno, three ideas are different. Watch for them as you read:
+
+- **A 3.3 V chip**: the RP2040's pins all run at 3.3 V, and the board has no regulated 5 V.
+- **The program lives outside**: the RP2040 has no flash inside for the program; the program sits in a 2 MB flash chip next to it.
+- **A buck-boost supply**: one RT6150 makes a steady 3.3 V from anywhere in 1.8–5.5 V, so USB, a single lithium cell or three AA batteries all work directly.
+
+Below is a block diagram of the whole board. Click a block to jump to its section.
+
+<PicoMap />
+
+## Power: one buck-boost chip
+
+The Uno uses a linear regulator to bring 7–12 V down to 5 V. The Pico does it a different way.
+
+<Predict
+  question="A lithium cell is connected to VSYS and runs down from 4.2 V, fully charged, to 3.0 V. What happens to the board's 3V3?"
+  options={["It falls with it, from 4.2 V to 3.0 V", "It stays at 3.3 V", "The board shuts off once it drops below 3.3 V"]}
+  answer={1}
+  explain="It stays at 3.3 V. U2 is a buck-boost chip: when VSYS is above 3.3 V it steps down, and when VSYS is below 3.3 V it steps up."
+  hints={["Between VSYS and 3V3 sits U2, a regulator chip; its output doesn't simply follow its input.", "", "Losing regulation once the input falls below the output is what a step-down-only LDO does. Check the input range the intro gives for U2."]}
+/>
+
+<PicoPowerWalk />
+
+VSYS accepts 1.8–5.5 V. Click “One Li-ion cell”, then slowly drag VSYS down: that's the battery running down bit by bit. Watch where U2 changes from buck to boost, and whether 3V3 moves at all.
+
+<PicoPowerLab />
+
+The lab's “ADC3 reads” belongs to the next block: the board is always measuring its own VSYS.
+
+<Warn title="Don't wire a battery and USB straight together">
+D1 only stops VSYS from flowing back into the USB port; it does nothing in the other direction. With a battery wired straight to VSYS and USB plugged in, VBUS pushes current through D1 straight into the battery, and charging a lithium cell that way is dangerous. The datasheet gives two fixes: put a Schottky diode in series with the battery before VSYS, so whichever source has the higher voltage supplies the board; or use a P-channel MOSFET (such as the DMG2305UX) with its gate on VBUS, which disconnects the battery while USB is plugged in.
+</Warn>
+
+<SourceRef href="https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf">
+Find these on the schematic in Appendix B of the Pico datasheet (printed page 25): J1, D1, U2 RT6150, L1, C1, C2, plus R2 on EN and R8 on PS. Figure 15 on page 20 is a simplified drawing of the same power chain, and pages 21–22 explain how to connect a battery and USB safely.
+</SourceRef>
+
+## Voltage sensing: measuring itself
+
+<Predict
+  question="Your program needs to know how much charge the battery has left. Which of the Pico's pins should it read?"
+  options={["GPIO29 (ADC3)", "GPIO24", "3V3_EN"]}
+  answer={0}
+  explain="GPIO29, which is ADC input 3. It reads one third of VSYS; multiply by 3 and you have the battery voltage. GPIO24 only tells you whether USB is plugged in."
+  hints={["", "GPIO24 only reads high or low, and it just watches VBUS for USB. A charge level needs a pin that reads a value.", "Grounding 3V3_EN switches the whole board off; it's a control, not a measurement. Which pins go to the ADC?"]}
+/>
+
+<PicoSenseWalk />
+
+Go back to the lab above and drag VSYS to 5.5 V: ADC3 reads 1.83 V, still within the ADC's 3.3 V range. That's why VSYS is divided by three.
+
+<SourceRef href="https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf">
+On the schematic, find R10 and R1 between VBUS and GPIO24, and R5, R6, C3 and Q1 between VSYS and GPIO29.
+</SourceRef>
+
+## Chip power: where 1.1 V comes from
+
+<Predict
+  question="The RP2040's digital core runs on 1.1 V. How many regulator chips are on the Pico?"
+  options={["Two: one for 3.3 V and one for 1.1 V", "Three", "One: U2"]}
+  answer={2}
+  explain="One. The 1.1 V comes from a regulator inside the RP2040; the board only gives it 3.3 V."
+  hints={["The 1.1 V doesn't have to come from a separate chip on the board. Look for RP2040 pins with VREG in their names.", "The board has no regulated 5 V. Besides 3V3, only the 1.1 V core supply is needed; what would a third chip do?", ""]}
+/>
+
+<PicoCoreWalk />
+
+<SourceRef href="https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf">
+Find the RP2040's VREG_VIN (pin 44), VREG_VOUT (pin 45) and DVDD (pins 23 and 50), with C9, C11, C12 and C14 next to them; R7, R9 and C13 on ADC_AVDD (pin 43) connect to the ADC_VREF net.
+</SourceRef>
+
+## Clock: a 12 MHz crystal
+
+<Predict
+  question="Crystal X1 needs a load capacitance of 10 pF, and each of its ends has a capacitor to ground. What value should those two be?"
+  options={["15 pF each", "5 pF each", "10 pF each"]}
+  answer={0}
+  explain="15 pF each. As the crystal sees them, the two are in series: 15 pF and 15 pF in series make 7.5 pF, and about 3 pF of stray capacitance brings it to roughly 10 pF."
+  hints={["", "Splitting 10 pF in half treats them as parallel. To the crystal they're in series, which gives less than either one alone.", "Load capacitance is the total the crystal sees. Two 10 pF capacitors in series give how much? Then add the stray capacitance."]}
+/>
+
+<PicoClockWalk />
+
+<SourceRef href="https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf">
+Find X1, C16, C17, R14 and R15, marked NO-FIT, connected to the RP2040's XIN (pin 20) and XOUT (pin 21).
+</SourceRef>
+
+## Flash and BOOTSEL: where code lives
+
+<Predict
+  question="A brand-new Pico that has never had a program loaded is plugged into a computer without pressing any button. What does the computer see?"
+  options={["Nothing", "A USB drive", "A serial port"]}
+  answer={1}
+  explain="A USB drive. There's no usable program in the flash, so after 0.5 s without finding one, the bootrom goes into USB boot on its own."
+  hints={["Empty flash doesn't mean nothing runs. The RP2040 has a bootrom built in, and it runs first at power-up.", "", "On a Pico the serial port comes from your program, and a new board has none. Only the bootrom runs; what does it do?"]}
+/>
+
+<PicoFlashWalk />
+
+What the bootrom chooses at power-up depends on just two things: whether BOOTSEL is pressed, and whether there's a program in the flash. Try all four combinations:
+
+<PicoBootLab />
+
+<SourceRef href="https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf">
+Find the flash U3 W25Q16 and its decoupling capacitors C15 and C18; the BOOTSEL button SW1, R11 and test point TP6 connect to QSPI_SS (the RP2040's pin 56), next to R4, which isn't fitted.
+</SourceRef>
+
+## USB data lines: straight into the RP2040
+
+<Predict
+  question="A USB device needs a pull-up resistor on D+ so the computer knows a device has been plugged in. Where is the Pico's pull-up resistor?"
+  options={["R12", "The Pico doesn't need one", "Inside the RP2040"]}
+  answer={2}
+  explain="Inside the RP2040. R12 and R13 on the board are 27 Ω resistors in series with the lines, not pull-ups."
+  hints={["R12 sits in series on D+, between the connector and the RP2040, with no tie to a supply. Where does a pull-up connect?", "Every USB device needs this pull-up, the Pico included. If it isn't on the board, where else could it be?", ""]}
+/>
+
+<PicoUsbWalk />
+
+<SourceRef href="https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf">
+Find J1, R12, R13 and test points TP2 and TP3, connected to the RP2040's USB_DP (pin 47) and USB_DM (pin 46).
+</SourceRef>
+
+## The rest: LED, debug port and test points
+
+| Part | Designators | Connects to | What to watch for when reading |
+| --- | --- | --- | --- |
+| Onboard LED | D2, R3 470 Ω | GPIO25 | Green, lit when GPIO25 is high; TP5 connects to its anode |
+| SWD debug port | J2 | SWCLK (pin 24), GND, SWDIO (pin 25) | Connect a debugger here to load programs and step through code, without going through USB |
+| Test points | TP1–TP6 | GND, D−, D+, GPIO23, LED, BOOTSEL | For measuring signals and soldering on wires; TP6 is the point between BOOTSEL and R11 |
+
+## Headers: where the pins go
+
+| Header | Pins | What to watch for when reading |
+| --- | --- | --- |
+| Power | 40 VBUS, 39 VSYS, 37 3V3_EN, 36 3V3 | VSYS takes 1.8–5.5 V; tying 3V3_EN to ground turns off the whole board; keep external loads on 3V3 under 300 mA |
+| Ground | 3, 8, 13, 18, 23, 28, 38, plus 33 AGND | AGND is the ground for the ADC |
+| GPIO | GP0–GP22, GP26–GP28, 26 in all | 3.3 V logic; GP26–GP28 double as ADC0–ADC2 |
+| ADC reference | 35 ADC_VREF | Filtered from 3V3 through 200 Ω by default; you can connect an external reference |
+| Reset | 30 RUN | Tie it to ground to reset; the board has no reset button |
+
+<Quiz
+  question="The RP2040 has 30 GPIOs, GPIO0–GPIO29, but only 26 are brought out to the headers. Where did the other 4 go?"
+  options={["The board uses them itself: PS, USB sensing, the LED, VSYS sensing", "Nowhere: they're left unconnected", "They go to the flash"]}
+  answer={0}
+  explain="The board uses them itself: GPIO23 drives U2's PS, GPIO24 watches VBUS, GPIO25 lights the LED, and GPIO29 measures VSYS. The flash uses the RP2040's separate QSPI pins and takes no GPIOs."
+  hints={["", "Several GPIO numbers came up in the earlier blocks, and they aren't on the headers. Go back and list which ones and what each does.", "The flash's six lines are QSPI_SS, QSPI_SCLK and so on: dedicated RP2040 pins, not part of GPIO0–29."]}
+/>
+
+## Change something
+
+The best test of understanding a board is to imagine what a change would do.
+
+<Quiz
+  question="You want to run a Pico from a single lithium cell and still be able to plug in USB at any time to upload programs. What's the best way to connect the battery?"
+  options={["Battery positive straight to VSYS", "Through a Schottky diode in series, then to VSYS", "To the 3V3 pin on the header"]}
+  answer={1}
+  explain="Through a Schottky diode. The battery and USB each reach VSYS through a diode, whichever is higher supplies the board, and USB can't push current into the battery. Wired straight to VSYS, plugging in USB lets VBUS push current through D1 into the battery; wiring it to 3V3 feeds back into U2's output, which the datasheet says plainly not to do."
+  hints={["D1 only stops VSYS from flowing back into USB. With USB plugged in, VBUS reaches VSYS through D1; where does it go from there?", "", "3V3 is U2's output, and the lesson says not to feed power in through that pin. Which side of U2 should the battery come in on?"]}
+/>
+
+<Quiz
+  question="Someone finds R11 in the way and replaces it with a wire link, so the BOOTSEL button connects straight to QSPI_SS. What happens?"
+  options={["No difference", "It can never enter USB boot again", "Pressing BOOTSEL while a program is running shorts the SS output to ground"]}
+  answer={2}
+  explain="SS gets shorted to ground. Once the chip has booted, SS is the RP2040's output driving the flash's chip select, and a button straight to ground shorts that output; with R11 in place, the button is just a 1 kΩ pull-down, and SS can still drive the line. Holding the button at power-up still enters USB boot, so that part is unaffected."
+  hints={["At power-up it really makes no difference. Once the program is running, what drives SS, and where would the button connect it?", "Wired straight to ground, the button pulls SS low even harder, so the bootrom still sees it at power-up. The trouble comes after boot.", ""]}
+/>
+
+## Summary
+
+- U2, an RT6150, is a buck-boost chip: it makes a steady 3.3 V from VSYS anywhere in 1.8–5.5 V. EN (3V3_EN) turns off the whole board, and PS (GPIO23) chooses between power-saving PFM and low-ripple PWM.
+- The board measures its own voltages: GPIO24 sees whether USB is plugged in, and GPIO29 (ADC3) reads one third of VSYS; Q1 stops leakage through the ADC pin when the board is powered down.
+- The RP2040 only needs 3.3 V from the board; its on-chip regulator makes the 1.1 V core voltage, which comes out, loops around the board as 1V1 and goes back in. Around the chip sit eight 100 nF and three 2.2 µF capacitors.
+- The 12 MHz crystal has two 15 pF capacitors (7.5 pF in series, about 10 pF with stray capacitance), and 1 kΩ in series on XOUT keeps it from being overdriven; it's 12 MHz specifically because USB boot requires it.
+- The program lives in the external QSPI flash. At power-up the bootrom runs first: if BOOTSEL pulls SS low, or it finds no program within 0.5 s, the board becomes a USB drive; R11, 1 kΩ, keeps the button from shorting SS.
+
+<Note title="Where the drawings come from">
+The circuit drawings in this lesson are redrawn and simplified from the schematic in Appendix B of the Raspberry Pi Pico datasheet (RPI-PICO Rev3). Raspberry Pi publishes the Pico's design files and allows them to be used, copied, modified and distributed for any purpose (datasheet §1.1). The 3D board in the block diagram at the top is built from Raspberry Pi's published STEP model and design files (the bill of materials), released openly with no limitations. The datasheet itself is released under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/), which doesn't allow publishing adapted versions, so this lesson links to it rather than reproducing its figures. Raspberry Pi is a trademark of Raspberry Pi Ltd.
+</Note>

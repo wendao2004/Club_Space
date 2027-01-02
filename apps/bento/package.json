@@ -1,0 +1,10 @@
+{
+  "name": "@wl/bento",
+  "version": "1.4.0",
+  "private": true,
+  "description": "在线协作PPT（Bento Slides）：单文件演示文稿，移植自 nyblnet/bento（MIT）",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "license": "MIT"
+}

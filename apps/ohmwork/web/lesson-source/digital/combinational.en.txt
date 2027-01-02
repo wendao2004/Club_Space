@@ -1,0 +1,107 @@
+A single logic gate handles only one bit, a 0 or a 1. Line many bits up and you can represent numbers; connect many gates and you can do arithmetic on them. This lesson goes from binary to adders, decoders and seven-segment displays, all of which are **combinational logic**.
+
+## Binary and hexadecimal
+
+In decimal, each digit is “worth” 1, 10, 100… In **binary**, each bit is worth 1, 2, 4, 8… This worth is called the bit's **weight**. Add up the weights of the bits that are 1 and you get the number it stands for:
+
+$$
+1011_2 = 8 + 0 + 2 + 1 = 11
+$$
+
+$n$ bits can represent $2^n$ different values. 8 bits together make 1 **byte**, with a range of 0–255.
+
+Binary takes too long to write, so every 4 bits are combined into 1 **hexadecimal** digit, using 0–9 and A–F for 0–15, with a `0x` in front to mark it as hexadecimal:
+
+| Decimal | Binary | Hex | Decimal | Binary | Hex |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0000 | 0x0 | 8 | 1000 | 0x8 |
+| 1 | 0001 | 0x1 | 9 | 1001 | 0x9 |
+| 2 | 0010 | 0x2 | 10 | 1010 | 0xA |
+| 3 | 0011 | 0x3 | 11 | 1011 | 0xB |
+| 4 | 0100 | 0x4 | 12 | 1100 | 0xC |
+| 5 | 0101 | 0x5 | 13 | 1101 | 0xD |
+| 6 | 0110 | 0x6 | 14 | 1110 | 0xE |
+| 7 | 0111 | 0x7 | 15 | 1111 | 0xF |
+
+One byte is exactly two hex digits. Take `0x3C`: 3 is 0011 and C is 1100, together 0011 1100, which equals $3 \times 16 + 12 = 60$.
+
+<Quiz
+  question="A byte has the value 0xA5. What is it in binary?"
+  options={["1001 0101", "0101 1010", "1010 0101"]}
+  answer={2}
+  explain="A is 10, written 1010; 5 is written 0101. Turn each of the two hex digits into 4 bits, then put them side by side."
+  hints={["1001 is 9, not A; check the table for the four bits of A.", "The two halves are swapped; the upper four bits come from the first hex digit.", ""]}
+/>
+
+## Adding with gates
+
+Adding two 1-bit numbers has only four cases:
+
+| A | B | Carry C | Sum S |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 0 | 1 | 0 | 1 |
+| 1 | 0 | 0 | 1 |
+| 1 | 1 | 1 | 0 |
+
+Compare with the last lesson's truth tables: the sum S is an **XOR**, and the carry C is an **AND**. One XOR gate plus one AND gate is called a **half adder**.
+
+When adding numbers with several bits, each bit has to add the carry coming up from the bit below as well as its own two bits: three inputs in all. A circuit that does this is a **full adder**, built from two half adders and an OR gate:
+
+$$
+S = A \oplus B \oplus C_{in}, \qquad C_{out} = A \cdot B + C_{in} \cdot (A \oplus B)
+$$
+
+Put in $A = 1$, $B = 1$, $C_{in} = 1$: $S = 1$ and $C_{out} = 1$, which is $1 + 1 + 1 = 11_2 = 3$.
+
+Chain the carries of 4 full adders end to end and you have a 4-bit adder.
+
+<BinaryAdderLab />
+
+Try setting A to 1111 and B to 0001: the carry ripples from the lowest bit all the way to the highest, and the sum becomes the 5-bit 10000. If there's only room to store 4 bits, the top 1 is lost and the result becomes 0. This is called **overflow**, and it's the same thing that happens when a `uint8_t` holding 255 has 1 added and goes back to 0 in a program.
+
+## Decoders and multiplexers
+
+A **decoder** translates a binary number into “which line”. The 74HC138 has 3 address inputs and 8 outputs; whatever number the address is, it pulls that output low and keeps the rest high. With 3 lines you can select 1 chip out of 8, so it's often used to add more chip-select signals.
+
+A **multiplexer** (MUX) works the other way: it uses the address to pick one of several inputs and send it to the output, like a selector switch controlled by a number.
+
+| Part | Function | Typical use |
+| --- | --- | --- |
+| 74HC138 | 3-to-8 line decoder, active-low outputs | more chip selects, row scanning for LED matrices |
+| 74HC151 | 8-to-1 data selector | reading 8 digital signals in turn over 3 lines |
+| 74HC4051 | 8-to-1 analog switch | measuring 8 analog voltages in turn with one ADC pin |
+
+## Seven-segment decoding
+
+A **seven-segment display** is 7 bar-shaped LEDs arranged in a figure 8, named a–g by position. To show a digit, the 4 bits first have to be translated into “which segments should light”, which is another kind of decoding.
+
+<SevenSegLab />
+
+Look at the seven output lines a–g: each one depends only on the 4 inputs right now, so each can have its own truth table and be built from a few gates. The bench's “segment code” packs the levels of the 7 lines into one number; that's the table a microcontroller looks up when it drives a display.
+
+<Tip title="Common cathode and common anode">
+There are two kinds of display. Common cathode: the negative ends of all segments are tied together to ground, and a segment lights when its output is high. Common anode: the positive ends are tied together to the supply, a segment lights when its output is low, and the segment codes are all inverted. Both need a current-limiting resistor in series with each segment (330 Ω–1 kΩ is common). The dedicated decoder chip CD4511 drives common-cathode displays and only knows 0–9; for inputs 10–15 it blanks the display.
+</Tip>
+
+## What makes logic combinational
+
+Adders, decoders and selectors have one thing in common: **the output depends only on the inputs right now**. When an input changes, the output follows; take the inputs away and the result is gone too. Circuits like this are called combinational logic, and they have no memory.
+
+They aren't instantaneous either. Each gate a signal passes through delays it by a few to a dozen or so nanoseconds. A change at one input can reach the output along paths of different lengths, so before the output settles it may put out a very short wrong pulse. This is called a **race hazard**, and the pulse is called a glitch. The general cure is to wait until the output has settled before reading it, which takes the clocks and flip-flops of the next lesson.
+
+<Quiz
+  question="A full adder's three inputs, A, B and carry in, are all 1. What are its two outputs?"
+  options={["Sum 0, carry 1", "Sum 1, carry 1", "Sum 1, carry 0"]}
+  answer={1}
+  explain="1 + 1 + 1 = 3, which is 11 in binary: the sum for this bit is 1, and 1 is carried to the next bit up."
+  hints={["That's what two 1s add up to; there's a third 1 here, the carry in.", "", "1 + 1 + 1 is more than a single bit can hold, so there has to be a carry out."]}
+/>
+
+## Summary
+
+- Each binary bit has a weight of 1, 2, 4, 8…; every 4 bits map to 1 hex digit, and 1 byte is 8 bits, with a range of 0–255 (0x00–0xFF).
+- A **half adder** is an XOR plus an AND; a **full adder** adds a carry input, and chaining full adders adds numbers with many bits.
+- When the result doesn't fit in the bits available, **overflow** happens and the top carry is dropped.
+- A **decoder** turns a number into “which line”, a **multiplexer** uses a number to pick a signal, and seven-segment decoding turns a number into strokes.
+- Combinational logic has no memory; the output depends only on the current inputs, and glitches may appear the moment an input changes.

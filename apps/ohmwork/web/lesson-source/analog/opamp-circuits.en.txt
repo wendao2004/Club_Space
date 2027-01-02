@@ -1,0 +1,110 @@
+The last lesson's conclusion: with negative feedback, an op-amp's two inputs sit at the same voltage (virtual short) and draw no current (virtual open). This lesson uses those two rules to build the most common circuits. They have one thing in common: the gain is set only by the resistors outside, and has almost nothing to do with the op-amp itself.
+
+## The inverting amplifier
+
+The signal goes through $R_{in}$ to the inverting input, $R_f$ runs from the output back to the inverting input, and the non-inverting input is grounded.
+
+- The non-inverting input is at 0 V, and the virtual short puts the inverting input at 0 V too. It isn't connected to ground, yet its voltage is pinned at ground potential. This point is called a **virtual ground**.
+- $R_{in}$ has $V_{in}$ on one end and 0 V on the other, so the current through it is $V_{in} / R_{in}$.
+- Virtual open: this current can't go into the op-amp, so all of it flows through $R_f$ and sets up a voltage drop there.
+
+$$
+V_{out} = -\frac{R_f}{R_{in}} \times V_{in}
+$$
+
+The minus sign means the output is **inverted** relative to the input: when the input goes up, the output goes down.
+
+Example: $R_{in}$ = 10 kΩ and $R_f$ = 47 kΩ give a gain of −4.7. An input of 0.5 V gives an output of −2.35 V.
+
+## The non-inverting amplifier
+
+The signal goes straight into the non-inverting input; $R_f$ and $R_{in}$ form a divider that feeds part of the output back to the inverting input. The virtual short requires the inverting input to equal $V_{in}$, which means $V_{out}$, after the divider, equals $V_{in}$:
+
+$$
+V_{out} = \left(1 + \frac{R_f}{R_{in}}\right) \times V_{in}
+$$
+
+With the same two resistors the gain is 1 + 4.7 = 5.7, and the output is in phase with the input. Remove $R_{in}$ and replace $R_f$ with a wire, and it reduces to the voltage follower from the last lesson.
+
+<OpampGainLab />
+
+In the schematic, inverting and non-inverting just swap where the “signal” and the “ground” go. Now turn the input amplitude up: as soon as the output touches the ±5 V supply rails it gets flattened. This is **clipping**. While it clips the virtual short no longer holds, and the formula no longer applies.
+
+<Quiz
+  question="An inverting amplifier has Rin = 2 kΩ and Rf = 20 kΩ. The input is a DC voltage of +0.3 V. What is the output?"
+  options={["+3 V", "−3 V", "+3.3 V"]}
+  answer={1}
+  explain="Gain = −Rf / Rin = −10, so the output = −10 × 0.3 V = −3 V. +3.3 V is what the non-inverting circuit would give (gain 11)."
+  hints={["An inverting amplifier's gain has a minus sign; with a positive input, which way does the output go?", "", "1 + Rf / Rin is the non-inverting gain; here the signal goes into the inverting input."]}
+/>
+
+## Summing and difference amplifiers
+
+**Summing amplifier**: connect several input resistors to the inverting amplifier's virtual ground, and their currents meet there. It's used to mix audio, or to add a DC offset to a signal.
+
+$$
+V_{out} = -R_f \times \left(\frac{V_1}{R_1} + \frac{V_2}{R_2}\right)
+$$
+
+**Difference amplifier**: four resistors, equal in pairs, amplify only the difference between two inputs. It's used to measure the small voltage across a current-sense resistor or a bridge, while canceling interference common to both wires.
+
+$$
+V_{out} = \frac{R_2}{R_1} \times (V_2 - V_1)
+$$
+
+The four circuits side by side:
+
+| Circuit | Gain | Input impedance | Typical use |
+| --- | --- | --- | --- |
+| Inverting | $-R_f / R_{in}$ | equal to $R_{in}$ | amplifying, attenuating, summing |
+| Non-inverting | $1 + R_f / R_{in}$ | very high | amplifying high-impedance signals such as sensors |
+| Voltage follower | 1 | very high | buffering |
+| Difference | $R_2 / R_1$ | set by the resistors | measuring the voltage between two points |
+
+## Single supply: lift the signal onto a midpoint
+
+A microcontroller system often has just one supply, 3.3 V or 5 V. The op-amp's output can't go below 0 V, so the whole negative half of an AC signal gets cut off.
+
+The fix: two equal resistors (100 kΩ is common, with a capacitor across the lower one for filtering) take half the supply voltage as the signal's reference point, and a capacitor in series with the input and the output blocks the DC. On a 5 V supply the signal then swings up and down around 2.5 V. In a single-supply circuit this midpoint plays the role of “ground”, and it's often called a virtual ground too.
+
+## Op-amps aren't ideal
+
+The open-loop gain is 100,000 only at very low frequencies; every time the frequency goes up 10 times, it drops 10 times. The result: the higher you set the gain $G$, the narrower the usable frequency range (the bandwidth $f_c$). Their product stays roughly constant and is called the **gain–bandwidth product** (GBW).
+
+$$
+f_c \approx \frac{\text{GBW}}{G}
+$$
+
+Example: the LM358's GBW is about 1 MHz (makers quote 0.7–1.2 MHz). At a non-inverting gain of 10 the bandwidth is 100 kHz; at 100 only 10 kHz is left.
+
+The $G$ in the formula is the non-inverting gain $1 + R_f / R_{in}$, also called the **noise gain**. An inverting amplifier is worked out with it too: for an inverting gain of −10, $1 + R_f / R_{in} = 11$, so the bandwidth is about 1 MHz ÷ 11 ≈ 91 kHz; an inverter with a gain of −1 has about 0.5 MHz, half that of a follower.
+
+<GainBandwidthLab />
+
+Three more parameters to glance at when choosing a part:
+
+| Parameter | What it means | Example |
+| --- | --- | --- |
+| **Slew rate** | The fastest the output voltage can change | The LM358 manages about 0.3 V/μs, so a sine wave with a 5 V peak starts turning into a triangle at around 10 kHz |
+| **Rail-to-rail** | Whether the input or output can reach the supply rails | The LM358's output can't reach the positive supply; the LMV321's can |
+| **Input offset voltage** | The output isn't 0 even when the inputs are equal, as if a small voltage sat in series with the input, and it gets amplified along with the signal | About 2 mV on the LM358, which becomes 0.2 V at a gain of 100 |
+
+<Quiz
+  question="An op-amp has a gain–bandwidth product of 3 MHz and is wired as a non-inverting amplifier with a gain of 30. Roughly what is the bandwidth?"
+  options={["100 kHz", "90 MHz", "3 MHz"]}
+  answer={0}
+  explain="Bandwidth ≈ GBW ÷ gain = 3 MHz ÷ 30 = 100 kHz."
+  hints={["", "Gain and bandwidth trade off with a fixed product; more gain means less bandwidth, so don't multiply them.", "3 MHz is the bandwidth at a gain of 1; at a gain of 30 it gets narrower."]}
+/>
+
+<Tip title="Choosing resistor values">
+Feedback resistors are usually 1 kΩ to 100 kΩ. Too small, and the op-amp has to put out a lot of current for nothing; too large, and the errors from noise and input current grow. If you need a gain above 100, two stages work better than forcing it out of one.
+</Tip>
+
+## Summary
+
+- Inverting amplifier: gain $-R_f / R_{in}$; the inverting input is a virtual ground, and the input impedance equals $R_{in}$.
+- Non-inverting amplifier: gain $1 + R_f / R_{in}$, very high input impedance; with a gain of 1 it's a follower.
+- The output can't go beyond the supply rails, and anything past them is clipped; on a single supply, lift the signal to half the supply voltage.
+- Noise gain $1 + R_f / R_{in}$ × bandwidth ≈ GBW: the higher the gain, the narrower the bandwidth; inverting amplifiers use $1 + R_f / R_{in}$ too.
+- Slew rate, rail-to-rail swing and input offset voltage decide whether an op-amp is good enough.

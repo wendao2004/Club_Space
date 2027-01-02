@@ -1,0 +1,125 @@
+Anything that works away from a wall socket runs on batteries. Using a battery means facing four questions: what voltage it gives, how long it lasts, how much current it can deliver, and how to charge it back up safely. This lesson answers them, following the most common type, the lithium-ion cell.
+
+## Battery types and voltages
+
+A battery you use once and throw away is a **primary battery**; one you can recharge again and again is a **secondary battery**. A battery's voltage is set by the chemistry inside, not by its size:
+
+| Type | Nominal voltage | Rechargeable | Notes |
+| --- | --- | --- | --- |
+| Alkaline (AA, AAA) | 1.5 V | no | about 1.6 V new; counts as flat at around 1.0 V |
+| NiMH | 1.2 V | yes | can replace alkaline cells |
+| Lithium-ion, lithium polymer | 3.7 V | yes | 4.2 V when full, discharge cut-off about 3.0 V |
+| Lithium iron phosphate (LiFePO4) | 3.2 V | yes | 3.65 V when full; safer, longer life |
+| CR2032 coin cell | 3 V | no | about 220 mAh; can only deliver a very small current |
+
+The “nominal voltage” is the average over a discharge. A lithium cell actually varies between 4.2 V and 3.0 V, and a circuit design has to cope with both ends.
+
+## Capacity, energy and C-rate
+
+**Capacity** is measured in mAh (milliamp-hours): 2500 mAh means it can deliver 500 mA for 5 hours.
+
+To compare batteries of different voltages, look at **energy**, in Wh (watt-hours), which is the capacity times the average voltage:
+
+$$
+2.5\ \text{Ah} \times 3.7\ \text{V} = 9.25\ \text{Wh}
+$$
+
+<Note title="A power bank's 10,000 mAh">
+That number is counted at the 3.7 V of the cells inside: 37 Wh of energy. Boosted to a 5 V output, and after conversion losses, it can actually deliver only a bit over 6000 mAh.
+</Note>
+
+Current is often given as a **C-rate**: the current as a multiple of the capacity. For a 2500 mAh battery:
+
+| C-rate | Current | Time to empty |
+| --- | --- | --- |
+| 0.2C | 0.5 A | 5 hours |
+| 1C | 2.5 A | 1 hour |
+| 2C | 5 A | 30 minutes |
+
+## Internal resistance and the discharge curve
+
+A battery has resistance inside it, its **internal resistance** $r$. As soon as current flows there's a voltage drop across it, so with a load connected, the voltage across the battery (its terminal voltage) is lower than with no load:
+
+$$
+V_{\text{terminal}} = V_{\text{no load}} - I \times r
+$$
+
+An 18650 cell's internal resistance is a few tens of milliohms. Take 80 mΩ: at 2 A the terminal voltage drops 0.16 V, and the internal resistance dissipates $I^2 r = 0.32\ \text{W}$.
+
+<BatteryLab />
+
+The shape of the curve is worth remembering: it falls fairly quickly from 4.2 V at the start, stays fairly flat for a long stretch in the middle, and drops sharply near empty. Discharge must stop at 3.0 V.
+
+The heavier the load, the lower the whole curve sits, and the sooner it hits the cut-off line: there's still charge in the battery, but you can't get it out. Set the internal resistance to 200 mΩ and the current to 5 A, and less than a fifth of the capacity comes out.
+
+<Tip title="A coin cell can't drive a wireless module">
+A CR2032's internal resistance is over ten ohms, or even higher. A wireless module needs a burst of over ten milliamps when it transmits, which drops a few tenths of a volt across the internal resistance at once, and that can reset the microcontroller. The usual fix is a capacitor of about 100 μF across the battery to handle the pulses of current.
+</Tip>
+
+<Quiz
+  question="A 2000 mAh battery discharges at 0.5C. What is the current, and roughly how long does it last?"
+  options={["0.5 A, 4 hours", "2 A, 1 hour", "1 A, 2 hours"]}
+  answer={2}
+  explain="0.5C is half the capacity figure: 2000 mA × 0.5 = 1 A, and 2000 mAh ÷ 1 A = 2 hours."
+  hints={["0.5C isn't 0.5 A; the C-rate is a multiple of the capacity, so multiply it by 2000 mA.", "2 A for one hour is 1C; at 0.5C the current is smaller.", ""]}
+/>
+
+## Series and parallel
+
+- Series: the voltages add and the capacity stays the same. Three lithium cells in series (3S) are 11.1 V nominal and 12.6 V when full.
+- Parallel: the capacities add and the voltage stays the same. Two 2500 mAh cells in parallel (2P) make 5000 mAh.
+
+In a series pack the cells' capacities always differ a little, so individual cells hit their limits first during charging and discharging. That's why packs with several cells in series need a protection board or charger with **balancing**.
+
+## Charging: constant current, then constant voltage
+
+You can't charge a lithium cell by connecting just any supply. The standard process is called **CC/CV** (constant current, constant voltage):
+
+1. **Constant current**: charge at a fixed current, often 0.5C, while the battery voltage slowly climbs.
+2. **Constant voltage**: once the voltage reaches 4.2 V it's held there, and the current gradually falls by itself.
+3. **Termination**: when the current has fallen to about a tenth of the set value, the battery counts as full and charging stops.
+
+<ChargeLab />
+
+The constant-current phase charges fast, and most of the charge goes in during it; the constant-voltage phase only tops up the last bit, yet takes quite a while. That's why a phone “charges really fast at first, then crawls for the last bit”. Turn up the charging current and the constant-current phase ends sooner, but the total time doesn't shrink in proportion.
+
+<Quiz
+  question="During charging, the battery voltage has just reached 4.2 V. What does that tell you?"
+  options={["The constant-current phase is over and constant voltage takes over; you still have to wait for the current to fall", "It's full, you can unplug it", "The battery is overcharged"]}
+  answer={0}
+  explain="Reaching 4.2 V only ends the constant-current phase. After that the voltage stays at 4.2 V, and the battery is full only when the current has fallen to about a tenth of the set value."
+  hints={["", "4.2 V only means the voltage has topped out; with CC/CV, full is judged by how far the current has fallen.", "Overcharging means going above 4.2 V; reaching 4.2 V is exactly what the charger is meant to hold."]}
+/>
+
+<Warn title="Lithium battery safety">
+Lithium batteries pack a lot of energy, and when something goes wrong, they catch fire. Four things must be avoided:
+
+- **Overcharging**: a single cell above 4.2 V (3.65 V for lithium iron phosphate).
+- **Over-discharging**: below about 2.5 V the cell is permanently damaged, and recharging it is risky too.
+- **Short circuits**: the current can reach tens of amps in an instant, the wires glow red, and the battery vents flame.
+- **Punctures, crushing, high temperatures**: don't keep using a swollen battery.
+
+So a lithium battery must have a **protection board** that cuts the circuit on overcharge, over-discharge, overcurrent and short circuit. The protection board is the last line of defense; it can't replace a proper charger chip.
+</Warn>
+
+## Using it in real circuits
+
+### The TP4056 charger chip
+
+The most common way to charge a single lithium cell: 5 V input, constant current, constant voltage and termination all handled automatically, up to 1 A. One resistor sets the charging current: 1.2 kΩ gives 1 A, 10 kΩ gives about 130 mA. The modules you buy default to 1 A, which is 5C for a small 200 mAh battery, so change the resistor to a larger value first. Modules with protection also carry a DW01A protection chip and a pair of MOSFETs.
+
+### Knowing how much charge is left
+
+The simplest way is to measure the voltage. But the middle of the discharge curve is so flat, and under load the internal resistance pulls the voltage down, that this only gives a rough estimate. For accuracy, use a dedicated fuel-gauge chip such as the MAX17048 or BQ27441.
+
+### Powering from USB
+
+A USB port supplies 5 V, which can power a chip like the TP4056 directly, but how much current you may draw depends on the other end. On a computer's USB 2.0 port, the standard only allows a device 500 mA after the computer has configured it, and 100 mA before that; the TP4056 never talks to the computer, so while many ports will deliver 500 mA anyway, the standard doesn't promise it. Chargers can usually give 1–3 A. The charge current plus whatever the rest of the board draws must stay within what the input can supply. To draw power from a USB-C connector, connect a 5.1 kΩ resistor from each of the CC1 and CC2 pins to ground; only when a USB-C source detects them does it put out 5 V, and how much current you may take is set by the level the source advertises on the CC line: default USB current, 1.5 A or 3 A. Higher voltages are negotiated over the **USB PD** protocol: 9 V, 15 V, 20 V, up to 100 W (PD 3.1 extends this to 240 W).
+
+## Summary
+
+- A battery's voltage is set by its chemistry: alkaline 1.5 V, NiMH 1.2 V, lithium-ion 3.7 V nominal (4.2 V full, cut-off about 3.0 V).
+- Capacity in mAh says how long it lasts; only energy in Wh compares across voltages. The C-rate is the current as a multiple of the capacity.
+- Terminal voltage = no-load voltage − current × internal resistance. The larger the current, the less capacity you can get out.
+- Lithium cells are charged with constant current, then constant voltage; after reaching 4.2 V you still have to wait for the current to fall before it's full.
+- A lithium battery must have a protection board and a proper charger chip, with the charging current set to suit the battery's capacity.

@@ -1,0 +1,121 @@
+Every lesson so far has used schematics, but each one showed only three to five parts at a time. A real product's schematic has dozens or hundreds of parts, mixed in with plenty of abbreviations and markings. This chapter teaches you to take an unfamiliar schematic apart and understand it. Start with the basics: symbols, designators and values.
+
+## A symbol shows function, not shape
+
+A surface-mount resistor the size of a grain of rice, a through-hole resistor with leads, and a finger-thick cement resistor all get the same symbol on a schematic. A schematic answers only two questions: what this part is, and what it connects to. What it looks like, how big it is and what package it comes in are left to the PCB and the bill of materials.
+
+Each symbol usually has two lines of text beside it: the **reference designator** (R1) says which part it is, and the **value** (10k) says how big it is. You can look up what every symbol looks like at any time on the [symbol reference](/symbols) page.
+
+## Learn them first
+
+<SymbolQuizLab />
+
+The groups that are easy to confuse differ in the details. For diodes, look at the shape of the bar (straight, bent ends, an S, or extra arrows). For transistors and MOSFETs, look at whether the base is one thick line or a gate separated by a gap. For NPN and PNP, look at whether the arrow points out or in.
+
+## Designators: one letter says what it is
+
+| Letter | Part | Example |
+| --- | --- | --- |
+| R | Resistor | R1 10k |
+| C | Capacitor | C3 100n |
+| L | Inductor | L1 4.7 μH |
+| D | Diode, LED | D1 SS34 |
+| Q | Transistor, MOSFET | Q1 S8050 |
+| U | Integrated circuit | U1 STM32F103 |
+| J, P | Connector, pin header | J1 USB |
+| SW | Switch, button | SW1 |
+| Y | Crystal | Y1 8 MHz |
+| F | Fuse | F1 500 mA |
+| TP | Test point | TP1 |
+| BT | Battery | BT1 CR2032 |
+| K | Relay | K1 |
+
+The number after the letter counts parts of the same kind. The bill of materials (BOM) and the silkscreen on the PCB use the same designator, and that's the only thing tying the three together. A few letters vary between companies: some write X for a crystal, and a ferrite bead is often FB.
+
+## How values are written
+
+Values on a schematic often leave out the unit, and may put a letter where the decimal point goes:
+
+| Written | Means | Note |
+| --- | --- | --- |
+| 4k7 | 4.7 kΩ | The prefix letter takes the decimal point's place, so a smudged print can't turn 4.7k into 47k |
+| 2R2 | 2.2 Ω | R serves as the decimal point |
+| 0R | 0 Ω | A zero-ohm resistor, used as a jumper or a selectable option |
+| 100n | 100 nF | The F is left off capacitors |
+| 10u/16V | 10 μF, rated 16 V | The voltage rating or tolerance goes after it when it matters |
+| NC, DNP (in the value field) | Not fitted | A footprint left empty in production. NC means something else elsewhere: on a chip pin it's no connect, on a relay contact it's normally closed |
+
+<Quiz
+  question="A resistor on a schematic is marked 2K2. What is its value?"
+  options={["22 Ω", "2.2 kΩ", "22 kΩ"]}
+  answer={1}
+  explain="The K takes the decimal point's place: 2K2 = 2.2 kΩ. Likewise 4R7 = 4.7 Ω and 1M5 = 1.5 MΩ."
+  hints={["The K here means kilo; you can't just drop it. Think about why it sits between the two digits.", "", "You read the K as a unit tacked on the end. It sits between the two 2s; which symbol is it standing in for?"]}
+/>
+
+## Polarity and pin 1
+
+A polarized part connected backward won't work, and some get damaged. Schematics mark them like this:
+
+- **Electrolytic capacitor**: the side with the “+” goes to the higher potential.
+- **Diode, LED**: the end with the bar the triangle points at is the cathode, matching the stripe on the real part's marking.
+- **Battery**: the long line is positive.
+- **Chip**: pins on the schematic are arranged by function and have nothing to do with where they are on the real part; the small number beside each pin is its pin number. On the real part, a dot or a notch marks pin 1.
+
+A symbol's pin numbers must match the footprint's pad numbers one for one. Get this step wrong and the schematic looks perfect while the board is wrong.
+
+## US and IEC styles
+
+The same part is drawn differently under different standards. The one you'll meet most is the resistor:
+
+<Figure caption="The same resistor drawn two ways; they mean exactly the same thing">
+<SymbolStylesFigure />
+</Figure>
+
+| Part | US (ANSI) | IEC (and China's GB) |
+| --- | --- | --- |
+| Resistor | Zigzag | Empty rectangle |
+| Electrolytic capacitor | One flat plate and one curved plate | Two plates, marked “+” |
+| Logic gate | AND and OR gates each have their own shape | Always a rectangle with & or ≥1 inside |
+
+Drawings that follow IEC, common in Europe and in China (whose GB standard matches it), use the rectangle; chipmakers' reference designs and open-source hardware mostly use the zigzag. You need to recognize both. This site always draws the zigzag.
+
+## One part, several drawings
+
+<Figure caption="A MOSFET with or without its body diode; one dual op-amp split into two units">
+<SymbolVariantsFigure />
+</Figure>
+
+- The simplified **MOSFET** symbol leaves out the body diode; the full one draws it. A power MOSFET always has a body diode, whether or not it's drawn.
+- **Multi-unit parts**: one LM358 holds two op-amps, and a schematic often splits it into U1A and U1B, each drawn where it's used, sometimes with the supply pins as a separate unit too. On the board they're the same chip.
+- **Large chips** are split by function into several blocks: one for power, one for GPIO, one for the debug interface.
+
+<Quiz
+  question="A schematic has two op-amp symbols, U3A and U3B. How many chips get soldered onto the board?"
+  options={["One", "Two", "Three, counting a power unit"]}
+  answer={0}
+  explain="They share a designator (U3); the letter after it only says which unit inside the same chip it is."
+  hints={["", "One symbol doesn't have to mean one chip. Compare U3A and U3B: is the part before the letter the same?", "A power unit just draws the supply pins on their own; it isn't another part. Look again at the number in each unit's designator."]}
+/>
+
+## Power and ground symbols
+
+<Figure caption="A supply symbol and several kinds of ground">
+<PowerGroundFigure />
+</Figure>
+
+A **supply symbol** is a short bar with a name (3V3, 5V, VCC, VBAT). All supply symbols with the same name are connected, with no wires drawn. Ground works the same way: every GND is one net.
+
+Some boards name their grounds separately: **AGND** (analog ground) for the ADC and sensors, **PGND** (power ground) for high-current loops. Different names mean different nets, usually joined at a single point by a 0 Ω resistor or a ferrite bead. **Chassis ground** connects to the metal case and to shields.
+
+<Warn title="One character off and they don't connect">
+3V3 and 3.3V, GND and Gnd, are two different nets in EDA software. Keep names consistent when you draw, and when you read, watch out for two spellings: they may really not be connected.
+</Warn>
+
+## Summary
+
+- A symbol shows function and connections, not shape or position.
+- A designator's letter says what kind of part it is (R, C, L, D, Q, U, J, SW, Y, F, TP, BT, K), and the designator ties the schematic, the BOM and the PCB together.
+- 4k7, 2R2, 100n: a prefix letter or R stands in for the decimal point; 0R is a zero-ohm resistor; NC or DNP in the value field means not fitted, while NC on a pin means no connect.
+- A resistor has a US zigzag and an IEC rectangle; a MOSFET may leave out its body diode; multi-unit parts are split into U1A, U1B.
+- Supply and ground symbols with the same name are all connected; different names don't connect.

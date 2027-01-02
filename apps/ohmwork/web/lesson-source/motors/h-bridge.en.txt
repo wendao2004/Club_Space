@@ -1,0 +1,90 @@
+One [MOSFET](/learn/semiconductors/mosfet) can start and stop a motor, and with [PWM](/learn/digital/pwm) it can set the speed, but the motor only ever turns one way. To reverse it, you have to swap its two wires. A [double-pole, double-throw relay](/learn/components/switches-relays) can do that, but it is slow and noisy, and it can't switch twenty thousand times a second along with the PWM. This lesson changes direction with four switches, then shows how to choose a ready-made driver chip.
+
+## Four switches around one motor
+
+Two switches in series between the supply and ground make a **half-bridge**. The point between them sits at the supply voltage when the upper one is on and at 0 V when the lower one is. Put a motor across the middle of two half-bridges and the drawing looks like the letter H, hence **H-bridge**.
+
+| Transistors on | Motor terminals | Result |
+| --- | --- | --- |
+| Q1 top left, Q4 bottom right | left +, right − | Forward |
+| Q3 top right, Q2 bottom left | right +, left − | Reverse |
+| Q2 and Q4, both low sides | shorted together | Brake |
+| None | hanging free | Coast |
+| Both on the same side | the supply is shorted | Shoot-through: something burns |
+
+<HBridgeLab />
+
+## Why braking works
+
+A motor that is turning is a generator. Short its terminals and the back-EMF drives a current backward through the winding, $11.65\ \text{V} \div 2.36\ \Omega \approx 4.9\ \text{A}$. It flows the opposite way from the driving current, so the torque is reversed too and drags on the rotor. With the small wheel in the lab, the motor coasts for about 4.5 s but brakes in under 0.5 s. The slower it turns, the smaller the back-EMF and the weaker the braking, so this can stop a load but can't hold one that wants to slide down.
+
+Reversing straight away is harsher: the back-EMF adds to the swapped supply, and the current is $(12 + 11.65) \div 2.36 \approx 10\ \text{A}$, twice the stall current. In software, brake to a stop first, or bring the duty cycle down to 0 and up again the other way.
+
+With PWM you also choose what the “off” part does. If it brakes, the current circles slowly through the two low-side transistors and the torque stays smooth. If it coasts, the current returns to the supply through the transistors' own [body diodes](/learn/semiconductors/mosfet) and falls fast. The [DRV8871 datasheet](https://www.ti.com/lit/ds/symlink/drv8871.pdf) recommends switching between driving and braking.
+
+<Quiz
+  question="A motor holds up a robot's arm, which sinks slowly when the power is off. If the H-bridge stays in brake, will the arm stay exactly where it is?"
+  options={["Yes, shorting the terminals locks the motor", "Yes, the braking current is always at its maximum", "No. Braking force comes from turning; with no motion there is no force, so the arm slides down slowly"]}
+  answer={2}
+  explain="The back-EMF drives the braking current, and the back-EMF comes from rotation. The moment the arm stops, the force is gone; it has to slip a little before any comes back. To hold a position you need a mechanical brake, a self-locking gearbox, or a servo or stepper that keeps pushing."
+  hints={["Shorting only gives the back-EMF a path. How big is the back-EMF when the motor isn't turning?", "The current is the back-EMF divided by the winding resistance. What happens to it as the motor slows?", ""]}
+/>
+
+## Never both on the same side
+
+If the upper and lower transistors of one half-bridge are on together, only a few tens of milliohms stand between the supply and ground. This is called **shoot-through**. It doesn't take a bug in the program: a MOSFET needs one or two hundred nanoseconds to empty its [gate capacitance](/learn/semiconductors/mosfet) and turn off, so the lower one can come on before the upper one has quite let go, and the two overlap for a moment.
+
+The cure is to turn one off, wait, and then turn the other on. The short gap when neither conducts is the **dead time**.
+
+<DeadTimeLab />
+
+The overlap is brief, but the current rises fast: the loop has only tens of nanohenries of inductance, so 12 V pushes it up by more than half an ampere every nanosecond, and a hundred-odd nanoseconds means tens of amperes. It happens twice in every PWM period. The transistors may not blow at once, but they get hot for no obvious reason. Longer isn't better either: just enough for the transistor to turn off will do.
+
+<Tip title="Build or buy">
+Driver chips have the dead time built in, 220 ns in the DRV8871 and 450 ns in the DRV8833, so you needn't think about it. If you build a bridge from four MOSFETs, use a half-bridge gate driver with dead time, or the complementary outputs of a microcontroller's advanced timer. Don't drive the upper and lower gates from two ordinary pins.
+</Tip>
+
+## Reading a driver chip's datasheet
+
+Take the DRV8871 and look in this order:
+
+| In the datasheet | Value | How to use it |
+| --- | --- | --- |
+| Supply voltage | 6.5–45 V | Must cover your supply; for a battery, use its full-charge voltage |
+| Peak current | 3.6 A | Good for a few hundred milliseconds: enough to start, not a continuous rating |
+| On-resistance (high side + low side) | 565 mΩ typical | The current passes through two transistors; use this for the heat |
+| Current limit | $64\ \text{k} \div R_{ILIM}$ | 32 kΩ limits it to 2 A, in starts and stalls alike |
+| Thermal resistance | 41.1 °C/W | Degrees of rise per watt; depends on the board's copper |
+
+At a steady 1.5 A it dissipates $1.5^2 \times 0.565 = 1.27\ \text{W}$ and warms by $1.27 \times 41.1 \approx 52\ °\text{C}$, acceptable at room temperature. At 2 A that becomes 2.26 W and a rise of 93 °C, which is also the continuous limit the datasheet gives for an ordinary board. The 3.6 A on the cover is not a continuous current.
+
+The motor from the last lesson needs 5.08 A when stalled, more than 3.6 A. Set the current limit to about 3 A (21.5 kΩ) and it keeps six tenths of its starting torque: the motor still starts, and both it and the chip are safe.
+
+| Chip | Motor supply | Continuous current | Voltage lost at 1 A |
+| --- | --- | --- | --- |
+| [L298N](https://www.st.com/resource/en/datasheet/l298.pdf) | up to 46 V | 2 A, with a heatsink | 1.8–3.2 V |
+| [TB6612FNG](https://toshiba.semicon-storage.com/info/TB6612FNG_datasheet_en_20141001.pdf?did=10660&prodName=TB6612FNG) | 2.5–13.5 V | 1 A, two channels | about 0.5 V |
+| [DRV8833](https://www.ti.com/lit/ds/symlink/drv8833.pdf) | 2.7–10.8 V | 1.5 A, two channels | about 0.36 V |
+| DRV8871 | 6.5–45 V | 2 A, one channel | about 0.57 V |
+
+<Warn title="The L298N eats your voltage">
+It is built from bipolar transistors, not MOSFETs. At 2 A it can drop as much as 4.9 V: of a 12 V supply only a little over 7 V reaches the motor, and nearly 10 W becomes heat in the chip, which is why the modules carry such a large heatsink. In a car running on 5 V or 7.4 V, a MOSFET driver gives a clear boost in strength.
+</Warn>
+
+And don't forget the supply. Next to the driver goes 100 nF plus an electrolytic capacitor of tens to hundreds of μF. It covers the surge when the motor starts, and catches what the motor sends back when it brakes or reverses.
+
+<Quiz
+  question="A small car runs on 6 V. Its two motors take 0.8 A each and 1.4 A when stalled. Which of the four chips suits it best?"
+  options={["DRV8833: two channels, 1.5 A, 6 V is within its range, and it drops little", "L298N: it goes up to 46 V, so it has the most margin", "DRV8871: it has the highest peak current"]}
+  answer={0}
+  explain="One chip drives both motors, even a stall stays under 1.5 A, and at 0.8 A it loses only about 0.3 V. The L298N would eat around two of the six volts, and the DRV8871 needs at least 6.5 V, so 6 V won't even run it."
+  hints={["", "The high voltage rating is no use here. If it eats two volts or so out of six, how much is left for the motor?", "Look at the supply voltage column first. What is its minimum?"]}
+/>
+
+## Summary
+
+- An H-bridge is two half-bridges with a motor between them: a diagonal pair sets the direction, both low sides on is a brake, all off is a coast.
+- Braking uses current the motor generates itself. It weakens as the motor slows and can't hold a position. Reversing at full speed can draw twice the stall current.
+- Both transistors of one side on together is shoot-through and shorts the supply; leave a short dead time when changing over.
+- Choose a driver by its supply voltage, continuous current and on-resistance. Heat is $I^2 R$; multiply by the thermal resistance for the temperature rise.
+- The peak current on the cover lasts only a moment. If the stall current exceeds it, use the chip's current limit.

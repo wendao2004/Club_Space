@@ -1,0 +1,98 @@
+An antenna is the interface between a circuit and space: when transmitting, it turns the high-frequency current in a wire into electromagnetic waves, and when receiving, it does the reverse. It looks like just a piece of metal, yet it's the part of a wireless product most likely to cause trouble. This lesson covers how it works, how to choose one, and how to make room for it on a board.
+
+## A wire that radiates
+
+Take the ends of a pair of parallel wires and bend them apart, and you have the most basic antenna: a **dipole**. The high-frequency current rushes to the end of the wire, has nowhere to go and is reflected back. It adds to the current still arriving behind it and forms a **standing wave** on the wire: the current at the two ends is always zero and largest in the middle. This current sloshing back and forth keeps radiating energy away.
+
+When the total length is about half a wavelength, the current distribution is exactly half a sine wave and the antenna is **resonant**: seen from the feed point, it looks like a resistor of about 73 Ω, and energy goes in most easily. This is the **half-wave dipole**.
+
+Antennas are **reciprocal**: the direction in which an antenna transmits strongly is the direction in which it receives best, and gain, impedance and bandwidth are exactly the same both ways. So from here on we'll only talk about transmitting.
+
+## Dipoles and monopoles
+
+Cut a dipole in half and replace the missing half with a large sheet of metal (a **ground plane**), and you have a **monopole**. The ground plane acts like a mirror, reflecting the missing half. A quarter-wave monopole has an impedance of about 36 Ω; the common whip antenna is one.
+
+A real wire has to be about 5% shorter than the theoretical figure:
+
+$$
+L_{\text{dipole}} \approx 0.95 \times \frac{\lambda}{2}, \qquad L_{\text{monopole}} \approx 0.95 \times \frac{\lambda}{4}
+$$
+
+Try one: at 433.92 MHz the wavelength is 69.1 cm, so the monopole is $0.95 \times 69.1 \div 4 \approx 16.4$ cm long.
+
+<AntennaLengthLab />
+
+<Warn title="A monopole needs its ground plane">
+The ground plane is the other half of the antenna, not decoration. If the board is too small or the ground pour is incomplete, both the resonant frequency and the efficiency drift off. The ground plane should be at least a quarter wavelength across.
+</Warn>
+
+## Radiation patterns and gain
+
+An antenna doesn't radiate evenly in all directions. Draw how strong it is in each direction and you get its **radiation pattern**.
+
+<DipolePatternLab />
+
+A half-wave dipole's pattern looks like a donut slipped over the antenna: strongest perpendicular to the antenna, and zero along it. Make the antenna longer and the donut gets squashed flatter, so the gain rises; near 1.5 wavelengths the main lobe splits and the strongest direction tilts off instead.
+
+**Gain** says how much stronger the strongest direction is than “radiating evenly in every direction”, in units of **dBi**. A half-wave dipole is 2.15 dBi.
+
+An antenna is passive: gain isn't amplification but **concentration**, squeezing power that would have spread in every direction into certain directions. It's like the reflector in a flashlight: the bulb isn't any brighter, but the beam is. So the higher the gain, the narrower the beam, and the more carefully it has to be aimed.
+
+<Quiz
+  question="You replace a 2 dBi antenna with an 8 dBi one. What happens to the total power the transmitter radiates?"
+  options={["It goes up 4 times", "It goes down, because the antenna is longer and loses more", "It stays the same, just more concentrated in some directions"]}
+  answer={2}
+  explain="An antenna doesn't amplify power. 6 dB more gain means the same power is squeezed into a narrower beam: the strongest direction is 4 times stronger, and other directions get weaker to match."
+  hints={["6 dB is indeed 4 times, but that's in the strongest direction; an antenna is passive and can't create power.", "Gain isn't about loss; dBi compares the strongest direction with radiating evenly, so it's about where the power goes.", ""]}
+/>
+
+## Polarization, impedance and bandwidth
+
+| Parameter | What it means | Key point |
+| --- | --- | --- |
+| Polarization | the direction the electric field oscillates in, the same as the direction of a dipole's wires | transmitter and receiver must line up; one horizontal and one vertical can lose around 20 dB |
+| Impedance | the impedance seen looking into the feed point | must be matched to 50 Ω, or power is reflected back (next lesson) |
+| Return loss | how many dB the reflected power is below the incident power | more than 10 dB is acceptable |
+| Bandwidth | the frequency range over which the return loss meets that target | the smaller and thinner the antenna, the narrower its bandwidth |
+
+GPS satellites transmit circularly polarized waves, which is why GPS uses square ceramic patch antennas; receiving with an ordinary linearly polarized antenna throws away 3 dB.
+
+## Choosing a common antenna
+
+| Type | Typical gain | Characteristics | Where you see it |
+| --- | --- | --- | --- |
+| Whip (rubber duck) antenna | 2–5 dBi | good performance, takes up space, needs a connector | routers, gateways |
+| Spring antenna | about 0–2 dBi | a quarter wavelength wound into a helix, cheap | 433 MHz remotes and modules |
+| PCB inverted-F antenna | about 0–3 dBi | costs nothing, takes board area, dislikes nearby copper | Bluetooth and Wi-Fi modules |
+| Ceramic chip antenna | about 0–2 dBi | only a few millimeters, narrow bandwidth, depends on clearance and ground | fitness bands, small sensors |
+| Microstrip patch antenna | 3–7 dBi | radiates toward one side, can be circularly polarized | GPS, RFID readers |
+| Yagi antenna | 6–15 dBi | highly directional, must be aimed | long-distance point-to-point links |
+
+The gains are typical orders of magnitude; check the datasheet for specifics.
+
+## Putting the antenna on the circuit board
+
+- **Keep-out area.** Under and around the radiating part of a PCB antenna or a ceramic antenna, no layer may have copper, traces or components; keep the ground the antenna itself needs (such as an inverted-F antenna's ground pin, or the reference ground under the feed) as the reference design shows. Follow the datasheet for how large the area is; with modules like the ESP32, it's best to have the antenna end stick out past the board edge.
+- **Leave room for a pi matching network.** Put three 0402 pads on the antenna feed: one in series in the middle and one to ground on each side. On the prototype, fit 0 Ω in the series position and leave the shunt positions empty; once it's in its enclosure, measure it with a network analyzer and swap in suitable inductors and capacitors to bring the impedance back to 50 Ω.
+- **Route the feed line as 50 Ω.** The trace from the chip to the antenna is a transmission line: calculate its width, and keep it as short as possible.
+- **Keep it away from bodies and metal.** When a hand grips the device, the antenna's resonant frequency shifts down. A metal case shuts the waves inside, so the antenna has to be outside it, or face a plastic window.
+
+<Tip title="Use a module when you can">
+Modules like the ESP32-WROOM and the nRF52 series come with the chip, matching and antenna already tuned, and they're already certified. For your first few wireless projects, use a module with a built-in antenna and leave enough keep-out area.
+</Tip>
+
+<Quiz
+  question="On a module's PCB antenna at the board edge, what should you do with every layer directly under the radiating section?"
+  options={["Fill it with ground copper to shield interference", "No copper pours and no traces on any layer", "Run power lines there to save space"]}
+  answer={1}
+  explain="Copper under the antenna shorts out its field: the resonant frequency drifts off and the efficiency plunges. Every layer in the keep-out area has to be cleared."
+  hints={["Ground copper helps elsewhere, but under the antenna it shorts out the field; recall the keep-out rule.", "", "Power traces are copper too; under the radiating section they detune the antenna just as a ground pour would."]}
+/>
+
+## Summary
+
+- An antenna radiates through the standing wave of current on its wires; it's reciprocal, so it behaves the same when transmitting and receiving.
+- A half-wave dipole is about $0.95 \times \lambda/2$ long; a monopole is about $0.95 \times \lambda/4$ and must have a ground plane.
+- Gain (dBi) comes from concentrating power in certain directions, not from amplification; a half-wave dipole is 2.15 dBi.
+- Transmit and receive antennas must have matching polarization, and their impedance must be matched to 50 Ω.
+- A PCB antenna needs a keep-out area, room for a pi matching network, and distance from metal and bodies.

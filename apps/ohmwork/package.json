@@ -1,0 +1,10 @@
+{
+  "name": "@wl/ohmwork",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Ohmwork：交互式电子电路学堂（移植自 linjiejim/ohmwork，MIT）",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

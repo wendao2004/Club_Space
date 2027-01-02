@@ -1,0 +1,128 @@
+Ohm's law tells you how much current flows, but it can't answer two more practical questions: will this resistor burn out, and how long will this battery last? The first is a question of **power**, the second of **energy**.
+
+## Power: how much energy per second
+
+Current through a resistor turns electrical energy into heat; through an LED, into light; through a motor, into motion. **Power** describes how fast that conversion happens. It's written $P$ and measured in **watts** (W).
+
+Power equals voltage times current:
+
+$$
+P = V \times I
+$$
+
+**Example:** A phone charger puts out 5 V at 2 A, so its power is $5\ \text{V} \times 2\ \text{A} = 10\ \text{W}$.
+
+| Situation | Voltage × current | Power |
+| --- | --- | --- |
+| One indicator LED | 2 V × 20 mA | 40 mW |
+| Charging a phone | 5 V × 2 A | 10 W |
+| An electric kettle | 220 V × 8 A | about 1800 W |
+
+## Power in a resistor: three forms
+
+Substitute Ohm's law into $P = VI$, eliminating either the voltage or the current, and you get two more forms:
+
+| You know | Formula | Typical use |
+| --- | --- | --- |
+| Voltage and current | $P = VI$ | works for any component |
+| Current and resistance | $P = I^2R$ | how much heat a wire, or a resistor in series in a loop, gives off |
+| Voltage and resistance | $P = V^2/R$ | a resistor connected straight across a known voltage |
+
+**Example 1:** 5 V across a 100 Ω resistor gives 50 mA. All three forms agree:
+
+$$
+P = 5 \times 0.05 = 0.05^2 \times 100 = \frac{5^2}{100} = 0.25\ \text{W}
+$$
+
+**Example 2:** The thin 0.5 Ω wire from the last lesson, carrying 2 A, wastes $2^2 \times 0.5 = 2\ \text{W}$ as heat.
+
+All the power a resistor dissipates turns into heat. Mind the square in the formulas: double the voltage and the power goes up 4 times.
+
+## Power rating: what a resistor can take
+
+If the heat can't get away, the resistor burns out. Every resistor has a **power rating**: the most power it can handle continuously without damage. It depends mostly on size; a bigger part sheds heat better.
+
+| Resistor | Power rating |
+| --- | --- |
+| 0402 SMD | 1/16 W |
+| 0603 SMD | 1/10 W |
+| 0805 SMD | 1/8 W |
+| 1206 SMD | 1/4 W |
+| Common through-hole resistor | 1/4 W |
+
+When you choose a resistor, work out the power first, then check it against this table. The rule of thumb is to keep the actual power under half the rating.
+
+<PowerLab />
+
+The bench starts at Example 1: 250 mW, right on the 1/4 W line. The curve on the right is a parabola, not a straight line. Pull the voltage from 5 V to 10 V and the power jumps from 250 mW to 1 W, 4 times the rating. When the supply voltage goes up, a resistor that used to be fine can burn out, and the square is the reason.
+
+<Quiz
+  question="A 1 kΩ, 1/4 W resistor is connected across 12 V. What happens?"
+  options={["The power is 0.144 W, under the rating, so it's fine", "The power is 1.44 W, and it soon burns out", "The power is 12 mW, so it barely warms up"]}
+  answer={0}
+  explain="P = V² / R = 144 ÷ 1000 = 0.144 W, which is 58% of 1/4 W. It works, but it's past half, so it will feel warm to the touch."
+  hints={["", "12² is 144; now divide by 1000 Ω. Check where the decimal point lands.", "12 V ÷ 1 kΩ gives the current, 12 mA, not the power. Multiply by the voltage once more."]}
+/>
+
+<Warn title="Why short circuits are dangerous">
+Connecting a source's positive and negative terminals directly with a wire is a short circuit. All that's left in the loop is the wire and a tiny bit of resistance inside the battery, so by $P = V^2/R$ the power is enormous, and the wire and battery heat up fast. A shorted lithium battery can catch fire or even explode. Don't let the terminals touch when you experiment.
+</Warn>
+
+## Energy: power times time
+
+Power is “how fast”; **energy** is “how much in total”:
+
+$$
+E = P \times t
+$$
+
+With power in watts and time in seconds, energy comes out in **joules** (J). In everyday use the **watt-hour** (Wh) is more common: 1 W for 1 hour, which equals 3600 J. Your electricity bill counts kilowatt-hours (kWh).
+
+**Example:** An 1800 W kettle running for 5 minutes uses $1.8\ \text{kW} \times \frac{5}{60}\ \text{h} = 0.15\ \text{kWh}$.
+
+## How long a battery lasts
+
+The **mAh** (milliamp-hours) printed on a battery is its capacity: current multiplied by time. 3000 mAh means it can supply 3000 mA for 1 hour, or 100 mA for 30 hours.
+
+$$
+\text{runtime} \approx \frac{\text{capacity}}{\text{average current}}
+$$
+
+There's no voltage in mAh, so you can't compare the mAh of batteries with different voltages directly. Multiply by the voltage to get energy:
+
+$$
+\text{energy (Wh)} = \text{capacity (Ah)} \times \text{voltage (V)}
+$$
+
+**Example:** A 10000 mAh power bank with 3.7 V cells holds $10\ \text{Ah} \times 3.7\ \text{V} = 37\ \text{Wh}$.
+
+| Battery | Voltage | Typical capacity | Energy |
+| --- | --- | --- | --- |
+| CR2032 coin cell | 3 V | about 220 mAh | about 0.66 Wh |
+| AA alkaline battery | 1.5 V | about 2500 mAh | about 3.75 Wh |
+| 18650 lithium cell | 3.7 V | about 3000 mAh | about 11 Wh |
+| 10000 mAh power bank | 3.7 V | 10000 mAh | 37 Wh |
+
+<BatteryLifeLab />
+
+Drag the load current from 100 mA all the way down to 10 μA, and the calculated runtime goes from just over a day to decades. That's why battery-powered devices spend most of their time asleep.
+
+<Tip title="Discount the estimate">
+The calculation gives an ideal value. A device shuts off once the voltage falls far enough, the regulator wastes some energy, and cold and age shrink the capacity. Counting on 70–80% of the calculated runtime is a safe estimate.
+</Tip>
+
+<Quiz
+  question="A 2000 mAh battery powers a circuit that draws 50 mA on average. In theory, how long will it last?"
+  options={["4 hours", "100 hours", "40 hours"]}
+  answer={2}
+  explain="Runtime ≈ capacity ÷ average current = 2000 mAh ÷ 50 mA = 40 hours."
+  hints={["Redo 2000 ÷ 50 in your head: 50 × 4 is only 200.", "100 hours would mean an average of only 20 mA. Divide the capacity by 50 mA again.", ""]}
+/>
+
+## Summary
+
+- **Power** is how fast energy is converted: $P = VI$, in watts (W).
+- For a resistor it can also be written $P = I^2R = V^2/R$. Double the voltage and the power goes up 4 times.
+- Resistors have a **power rating** (1/10 W for 0603, usually 1/4 W for through-hole). Keep the actual power under half of it.
+- **Energy** = power × time, usually in Wh. A battery's energy = capacity (Ah) × voltage.
+- Runtime ≈ capacity ÷ average current; in practice, count on 70–80% of that.

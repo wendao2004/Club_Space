@@ -1,0 +1,94 @@
+A serial port's pair of wires can only connect two devices. With five or six sensors on a board, you soon run out of pins. I²C hangs all of them on two wires and tells them apart by address.
+
+## Two wires, one bus
+
+**I²C** has only two wires: **SDA** carries data and **SCL** carries the clock. Every device is connected in parallel to these two wires. The one that starts communication and generates the clock is the **controller** (usually the microcontroller); the ones it calls on are **targets**. Older datasheets call them master and slave.
+
+<Figure caption="Every device is connected in parallel to SDA and SCL, and the whole bus shares one pair of pull-up resistors">
+<I2cBusFigure />
+</Figure>
+
+Both wires are the **open-drain** outputs with pull-up resistors from the GPIO lesson: a device can only pull a line low, or let go and let the resistor pull it high. So even when two devices talk at once, you never get one driving high while the other drives low, a short circuit.
+
+## Addresses
+
+Each target has an address, and nearly all devices use a **7-bit address** (the protocol also has a rarely used 10-bit form; this lesson only covers 7-bit). Every time the controller communicates, it calls out an address first, and only the target with that address responds. The chip model sets the address; some chips have a few pins you can use to change its lowest bits.
+
+| Device | What it is | 7-bit address |
+| --- | --- | --- |
+| AT24C02 | EEPROM memory | 0x50–0x57 |
+| SSD1306 | OLED display | 0x3C or 0x3D |
+| MPU6050 | Accelerometer and gyroscope | 0x68 or 0x69 |
+| LM75 | Temperature sensor | 0x48–0x4F |
+
+You can't have two devices with the same address on one bus: they would both answer at once and overwrite each other's data. This is an **address conflict**.
+
+## One transfer
+
+<I2cFrameLab />
+
+Follow along on the diagram. One transfer is made of these parts:
+
+| Element | What it looks like on the wires |
+| --- | --- |
+| Start condition | SDA goes from high to low while SCL is high |
+| Data bits | SDA changes while SCL is low and holds still while SCL is high; MSB first |
+| First byte | 7-bit address + 1 read/write bit (0 write, 1 read) |
+| Acknowledge (ACK) | On the 9th clock after every 8 bits, the receiver pulls SDA low |
+| Stop condition | SDA goes from low to high while SCL is high |
+
+SDA may not move while SCL is high, with start and stop as the only two exceptions, so they can never be mistaken for data. If nobody pulls SDA low on the 9th clock, that's a **NACK**: it tells the controller the target isn't there, or isn't ready.
+
+<Quiz
+  question="Why must I²C's SDA and SCL have pull-up resistors?"
+  options={["To limit the current and protect the pins", "To raise the transfer speed", "Devices can only pull the lines low; the high level has to come from the resistors"]}
+  answer={2}
+  explain="Both lines are open-drain outputs. Without pull-ups, the lines could never go high, and the bus couldn't work."
+  hints={["Limiting current isn't the main job; recall what an open-drain output can and can't do.", "The pull-up is actually what limits speed, since it charges the bus capacitance on each rising edge; what happens without it?", ""]}
+/>
+
+## Pull-up resistors and speed
+
+There are two common speeds: **standard mode** at 100 kHz and **fast mode** at 400 kHz. What limits the speed is the rising edge: after a device lets go, the pull-up resistor has to charge the capacitance of the whole bus. Longer wires and more devices mean more capacitance.
+
+<I2cPullupLab />
+
+The spec measures a rising edge as the time the voltage takes to rise from 30% to 70%:
+
+$$
+t_r \approx 0.8473 \times R \times C
+$$
+
+4.7 kΩ with 100 pF: $t_r \approx 0.8473 \times 4700\ \Omega \times 100\ \text{pF} \approx 398\ \text{ns}$. Standard mode allows up to 1000 ns, so that's enough; fast mode allows only 300 ns, so the resistor has to come down to 2.2 kΩ (about 186 ns).
+
+| Constraint | Value |
+| --- | --- |
+| Usual pull-up | 4.7 kΩ; smaller for higher speeds or longer wires |
+| Smallest pull-up | About 1 kΩ at 3.3 V; any smaller and devices can't pull the line low |
+| Largest bus capacitance | 400 pF (standard and fast mode; 550 pF in Fm+) |
+
+## Common pitfalls
+
+| Symptom | Cause |
+| --- | --- |
+| A scan finds no devices | No pull-up resistors, or SDA and SCL swapped |
+| The datasheet says 0x90, the example code says 0x48 | Two ways of writing the same address: 0x90 is the 8-bit form, the 7-bit address shifted left one bit with the read/write bit added |
+| Errors once you add more modules | Each module brings its own pair of pull-ups, and in parallel they add up to too small a value |
+
+The last one is worth working out: five modules, each with 4.7 kΩ, come to only $4.7\ \text{k}\Omega \div 5 = 940\ \Omega$ in parallel, already below the smallest value. Remove the extra pull-up resistors from some of the modules.
+
+<Quiz
+  question="A sensor's datasheet gives its 7-bit address as 0x68. When the controller reads from it, what's the first byte on the bus?"
+  options={["0x68", "0xD1", "0xD0"]}
+  answer={1}
+  explain="0x68 shifted left one bit is 0xD0, and a read ends with a 1, so it's 0xD1. A write is 0xD0."
+  hints={["0x68 is the bare 7-bit address; the first byte on the bus has 8 bits and must include the read/write bit.", "", "0xD0 is the shifted address ending in 0; check whether a read sets that bit to 0 or 1."]}
+/>
+
+## Summary
+
+- I²C connects one controller and many targets in parallel on two open-drain lines, SDA and SCL, with pull-up resistors.
+- Most targets use a 7-bit address. The first byte is the address plus the read/write bit, so the 8-bit form is the 7-bit address shifted left one bit.
+- Start and stop are “SDA changes while SCL is high”; data bits change only while SCL is low; every byte is followed by an acknowledge bit.
+- The usual pull-up is 4.7 kΩ. The rise time is about 0.8473·RC: no more than 1000 ns in standard mode and 300 ns in fast mode. In those two modes the bus capacitance must not exceed 400 pF.
+- If a scan finds nothing, check the pull-ups and the address first. With several modules in parallel, watch for pull-up resistors adding up to too small a value.

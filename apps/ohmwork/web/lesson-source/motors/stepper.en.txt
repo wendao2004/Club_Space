@@ -1,0 +1,95 @@
+A 3D printer's nozzle stops to within a fraction of a millimeter, yet nothing in the machine measures where it is. It relies on **stepper motors**: each pulse turns the shaft by a fixed angle, so counting the pulses you sent tells you how far it went. This lesson looks at how one step is taken, and at when a stepper quietly takes fewer.
+
+## The field jumps one notch, the rotor follows
+
+A stepper has no brushes. The coils are fixed to the case in two groups, phases A and B, and the rotor is a magnet. Energize the coils and the magnet swings round to line up with the field, then stops. Switch the two phases' currents in order and the field turns notch by notch, with the rotor behind it.
+
+| Full step | Phase A | Phase B | Field points to |
+| --- | --- | --- | --- |
+| 1 | + | + | 45° |
+| 2 | − | + | 135° |
+| 3 | − | − | 225° |
+| 4 | + | − | 315° |
+
+Four full steps turn the field once. The rotor of a common NEMA 17 stepper has 50 teeth, and one turn of the field moves it by just one tooth, a fiftieth of a turn. So a full step is $360° \div (4 \times 50) = 1.8°$, and a turn is 200 steps.
+
+The current in each phase has to flow both ways, so a two-phase motor needs two [H-bridges](/learn/motors/h-bridge). Driver chips contain both; the microcontroller only handles one direction wire and one pulse wire.
+
+<StepperLab />
+
+The rotor always trails the field a little, and that gap is what produces the pull that holds the load. The pull is greatest one full step behind (90° of field angle); that is the **holding torque**. Any further behind and the pull gets weaker, and the rotor slips into the next notch.
+
+## Microstepping: smoother, but each small step is weak
+
+The phase currents needn't be just on or off. Let them vary as a cosine and a sine, and the field can stop between two notches. A full step can be cut into 2, 4, 8, 16 or more parts; this is **microstepping**. The benefit is real: slow motion no longer jerks, and there is much less noise and vibration.
+
+The price is that each small step adds less torque:
+
+$$
+\Delta T = T_{hold} \cdot \sin\left(\frac{90°}{N}\right)
+$$
+
+| Microsteps $N$ | 1 | 2 | 4 | 8 | 16 | 32 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Torque per microstep (of holding torque) | 100% | 71% | 38% | 20% | 9.8% | 4.9% |
+
+If friction takes a fifth of the holding torque, one pulse at 1/16 may not move the shaft at all; it takes the third to shift it. Reversing is worse, because the pull on the old side has to be let go first. So microstepping improves **resolution** and smoothness, not **accuracy** by the same factor. The figures are from [MICROMO's note](https://www.rototron.info/wp-content/uploads/PiStepper_Microstepping_WP.pdf), and the lab uses the same formula.
+
+<Quiz
+  question="A 1.8° motor runs at 1/16 microstepping and drives a leadscrew with an 8 mm lead (8 mm per turn). How many pulses move it 1 mm?"
+  options={["25", "400", "3200"]}
+  answer={1}
+  explain="One turn takes 200 × 16 = 3200 pulses and moves 8 mm, so 1 mm is 3200 ÷ 8 = 400."
+  hints={["25 is 200 ÷ 8, which leaves out the microsteps: each full step is cut into 16 pulses.", "", "3200 pulses make a whole turn. How many millimeters is one turn?"]}
+/>
+
+## Why it gets weak when it goes fast
+
+A coil is an [inductor](/learn/components/inductors), and its current takes time to rise. At low speed every step lasts long enough for the current to reach its full value; at high speed the direction flips before it gets there. The turning rotor's [back-EMF](/learn/motors/dc-motor) also pushes against the supply. Less and less current gets in, and the torque falls with it.
+
+The lab uses a [NEMA 17 stepper](https://www.pololu.com/file/0J714/SY42STH38-1684A.pdf) of 1.68 A, 1.65 Ω, 3.2 mH and 36 N·cm of holding torque. The gray dashed line is the datasheet's measured curve; the colored one is calculated from just those numbers. They follow the same trend; at high speed the measurement is another 10 to 30% lower, since iron losses and the like are left out.
+
+<StepperTorqueLab />
+
+The remedy is a higher supply voltage: the more voltage across the inductance, the faster the current rises. This motor is rated at 2.8 V ($1.68 \times 1.65$), but it is driven from 12 V or even 24 V, with the driver chip holding the current at its rated value. This is called **constant-current chopping**. Without the limit, 24 V straight onto the winding would push nearly 15 A.
+
+You set the limit yourself. On an A4988:
+
+$$
+I_{max} = \frac{V_{REF}}{8 \times R_{S}}
+$$
+
+With 0.068 Ω sense resistors and a target of 1 A, turn the module's little potentiometer until $V_{REF} = 8 \times 0.068 \times 1 \approx 0.54\ \text{V}$. Without a heatsink, about 1 A per phase is all the module can do.
+
+<Warn title="Two common ways to burn the driver">
+Plugging or unplugging the motor while the driver is powered can destroy the driver on the spot, so switch off first. With long supply leads, the voltage at power-up can spike well above the supply; put an electrolytic capacitor of at least 47 μF right at the driver's motor supply pins.
+</Warn>
+
+## Losing steps, and how not to
+
+A stepper runs **open loop**: the driver sends pulses and never knows whether the rotor followed. When the load exceeds the torque available at that moment, the rotor slips, and every step after that is off by the same distance. A print is shifted from that layer up.
+
+- **Don't jump to high speed.** Accelerating takes torque too: $T = J\alpha$. A NEMA 17 rotor has an inertia of about 54 g·cm²; going from 0 to 600 r/min in 10 ms takes 3.4 N·cm for the rotor alone, and far more with a carriage attached. Have the program start with slow pulses and bring them closer together.
+- **Keep half the torque in reserve**, judged from the curve at your highest speed, not from the holding torque.
+- **Find home at power-up.** Once switched off, it forgets where it was. Each time, creep to a [limit switch](/learn/components/contactor) and start counting there.
+- **Standing still costs power too.** With 1.68 A in both phases all the time it makes $2 \times 1.68^2 \times 1.65 \approx 9.3\ \text{W}$. Too hot to touch is normal; the datasheet allows a rise of 80 °C. If it stands for long, turn the current down.
+
+<Note title="The cheap little stepper">
+The 28BYJ-48 is another common one: 5 V, a built-in 1/64 gearbox, and 50 Ω coils that take only about 100 mA, so a single ULN2003 can drive it. It is slow, which suits blinds, pointers and the like.
+</Note>
+
+<Quiz
+  question="Halfway through a print, everything from one layer up is shifted sideways by 3 mm, and the layers after that line up perfectly. What most likely happened?"
+  options={["The microstepping is set too low", "One phase of the motor has failed", "For a moment the load exceeded the torque; some steps were lost, and it carried on as normal"]}
+  answer={2}
+  explain="A slip happens once: the lost steps never come back, but after it the motor moves exactly as told, so everything shifts together. Usual causes are the nozzle hitting a curled edge, too much acceleration, a current limit set too low, or a driver that overheated and paused."
+  hints={["Microstepping changes how far each pulse goes. Set wrong, it spoils every dimension, not one layer onward.", "With a phase missing the motor never runs properly. Here everything is right except that one moment.", ""]}
+/>
+
+## Summary
+
+- A stepper turns a fixed angle per pulse, usually 1.8°, or 200 steps a turn, and knows its position by counting.
+- The rotor has to trail the field to pull. The pull is greatest one full step behind; that is the holding torque.
+- Microstepping runs smoother, but one microstep only has $\sin(90°/N)$ of the torque, and accuracy doesn't improve by the same factor.
+- The faster it turns, the less current the inductance and back-EMF let in, and the lower the torque. A higher supply voltage with a current limit wins the speed back.
+- It is open loop and doesn't notice lost steps: accelerate gently, keep half in reserve, and home it at power-up.

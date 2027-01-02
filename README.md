@@ -10,7 +10,7 @@
   <img src="docs/assets/overview.svg" alt="Club Space overview: desktop shell + chat / files / 23 tools / ledger / assets / Chinese chess / Dou Dizhu / Werewolf / music room / short dramas / screen casting" width="880">
 </p>
 
-**A LAN-only collaboration platform that puts a whole club's office on one NAS.** A desktop-style UI — overlapping windows, taskbar, Start menu, edge snapping — with chat, files, 23 tools, a ledger, asset tracking, Chinese chess / Dou Dizhu / Werewolf / a shared music room / short dramas / LAN screen casting, plus 16 standalone apps ported in. Runs in a single Docker container on an 8 GB NAS; the UI follows Windows conventions.
+**A LAN-only collaboration platform that puts a whole club's office on one NAS.** A desktop-style UI — overlapping windows, taskbar, Start menu, edge snapping — with chat, files, 23 tools, a ledger, asset tracking, Chinese chess / Dou Dizhu / Werewolf / a shared music room / short dramas / LAN screen casting, plus 17 standalone apps ported in. Runs in a single Docker container on an 8 GB NAS; the UI follows Windows conventions.
 
 > A self-hosted alternative where **the data never leaves the building**: no cloud service ever sees the club's ledger, files or chat history.
 > Also readable as a worked example of a "desktop-style web app".
@@ -116,6 +116,19 @@
 - Ships **23 complete demos** (Linux, Pocket Tank, MicroPython, hello_world, Touch-LCD-4B energy panel, Atech, C6 WiFi/802.15.4, S31 Mosaico, T-Display, …); every required ROM and firmware is bundled and checksum-verified; UI localised to Chinese
 - Config-panel dropdowns pick ROM / bootloader / partition table / app / ELF / script from the platform file system (shared or personal) and the built-in firmware library — no local file picker; CSP-compliant (all inline scripts externalised)
 - Served as static files under `/esp32sim/` (no server CPU; firmware runs only in the browser); entries on the desktop and in the Start menu
+
+**Collaborative slides (Bento)**
+- Ported from [nyblnet/bento](https://github.com/nyblnet/bento) (MIT, v1.4.0, commit `5a06716`): a single-file presentation app — editor, present mode, charts, morph animation, comments and PDF export are all compiled into one HTML file; the file *is* the software
+- Served as a static app under `/bento/` (no `/api/bento/*` storage, no server CPU); desktop / Start menu entry "在线协作PPT"
+- Live collaboration: end-to-end encrypted (AES-GCM) over the upstream blind relay `wss://sync.bento.page`; local editing and presenting work fully offline
+- Saving rewrites the deck itself through the File System Access API (usable in the same-origin iframe) or falls back to downloading a `.bento.html`; `/bento/` is the only path with a relaxed CSP (`script-src 'unsafe-inline'`, `connect-src` `bento.page` / `sync.bento.page`), every other path keeps the strict policy
+- Known limit: not wired to the file space / `@node` pass-through yet
+
+**Ohmwork (interactive electronics course)**
+- Ported from [linjiejim/ohmwork](https://github.com/linjiejim/ohmwork) (MIT, commit `e0c4e432713b6b37bc264dd6bccaef478af72651`): 5 stages, 14 chapters, 64 lessons (circuits basics → semiconductors/analog → digital/MCU/sensors/motors → RF/schematics/PCB → Arduino Uno, Pico and ESP32 board teardowns), each with draggable simulations and narrated animations, plus 3D boards, 12 calculators, a symbol reference and a glossary
+- Served as a static app under `/ohmwork/` (no `/api/ohmwork/*` storage, no server CPU); desktop and Start menu entry "电子电路学堂"; progress stays in the browser's local storage — no account or cross-device sync
+- Built for the `/ohmwork/` prefix (`base` + router `basename`); the inline theme script is externalised as `theme-init.js` so the site-wide strict CSP applies; the only relaxation for `/ohmwork/*` is `connect-src https://api.deepseek.com`, letting readers ask the AI tutor with **their own** DeepSeek key (without a key or without internet the tutor is unavailable and everything else still works)
+- Upstream changes (`upstream.patch`) and rebuild steps are in `apps/ohmwork/README.md`
 
 **Ledger (club expenses)**
 - Income / expense entries and categories (categories can be archived, never deleted — history still references them)
@@ -295,10 +308,13 @@ Full run: **43 suites / 5,886 assertions**:
 | `upload-limit-test` | 11 | Disk headroom guard (refuses and reports the shortfall) |
 | `upload-resilience-test` | 42 | Upload stability: truncating a crashed tail / rolling back a lagging offset / idempotent retry of the same chunk (different bytes still 409) / concurrent writes to one chunk / `complete` replay returns the same nodeId |
 | `client-update-test` | 16 | Desktop client update feed: manifest 204/200 and absolute download URL, no login needed, byte-identical download, `no-store`, path traversal and files outside the manifest 404 |
+| `bento-test` | 16 | Collaborative slides (Bento Slides) static app: `/bento` redirect and `/bento/` served, single-file artifact complete (~866 KB: `#bento-doc` data block, embedded lzma-b91 runtime, licence notice), no external script/style/img tags, no inline event attributes, inline bootstrap script present, no stray `/api/bento/*`; Caddyfile gives `/bento/` its own CSP exception while the default policy stays strict |
 | `esp32sim-test` | 60 | ESP32 simulator static app: no external dependencies in pages or scripts, CSP compliance (no inline scripts or handlers), WASM hash and magic, xterm / ROMs / all 23 demo firmware reachable, built-in catalog complete, dropdowns contain no local file input, no stray `/api/esp32sim/*` |
 | `esp32sim-browser-test` | 17 | Real Chrome: opens from the desktop, 23 demos ready; WASM hello prints `Hello world!`; dropdown reads a test file from the platform file space and lists built-in firmware, manually picking hello firmware also boots, no page errors |
 | `typewords-test` | 87 | TypeWords: sync endpoint auth / validation / user isolation; static SPA reachable, no inline scripts or importmap (CSP-safe), deep-route fallback, missing assets 404; 5 word lists length and structure, audio and libraries same-origin, analytics scripts removed |
 | `typewords-browser-test` | 13 | Real Chrome: Chinese UI and word lists visible, no external requests or errors; IndexedDB named per user; pick CET-4 and practice enters `/practice-words/1`; dict state syncs to the server; clearing local storage restores progress from the server |
+| `ohmwork-test` | 65 | Ohmwork static app: `/ohmwork` redirect, home and deep lesson pages (zh/en, tools / circuits / symbols / glossary) reachable, every asset under `/ohmwork/`, no external scripts/styles, no inline scripts or event attributes, unknown deep paths fall back to the SPA, missing assets 404, lesson sources (for the tutor) readable, no stray `/api/ohmwork/*`; the Caddyfile exception for `/ohmwork/*` only allows `api.deepseek.com` and keeps `script-src` as strict as the default |
+| `ohmwork-browser-test` | 17 | Real Chrome: home catalogue and prefixed internal links, in-SPA navigation (chapter → lesson; address bar and title follow the basename), deep link opens "Ohm's law", English route has `lang=en`, unknown lesson shows the 404 page, external theme script applies dark mode before first paint when `appearance=dark`; no external requests or page errors throughout |
 | `ratelimit-test` | 12 | Rate limits that really hit the threshold |
 | `image-tools-test` | 37 | Image convert / resize / compress, including "transparent to JPEG must not turn black" |
 | `tools-extra-test` | 67 | Extended toolbox: PDF, text, random draws |
@@ -468,6 +484,8 @@ Club_Space/
 │   ├── documents/          # documents: full-layout .docx word processor (MIT)
 │   ├── notes/              # notes: sections / tags / ink / tables / search (AGPL-3.0-only)
 │   ├── presentation/       # presentations: real .pptx (AGPL-3.0-only)
+│   ├── bento/              # 在线协作PPT (Bento Slides): single-file presentation app (MIT, static app)
+│   ├── ohmwork/            # Ohmwork: interactive electronics course SPA (MIT, prebuilt web + upstream.patch)
 │   ├── pdf/                # PDF: annotation / forms / signatures / offline OCR (AGPL-3.0-only)
 │   ├── spreadsheet/        # spreadsheets: full .xlsx workbooks (AGPL-3.0-only)
 │   ├── whiteboard/         # whiteboard: infinite canvas (AGPL-3.0-only)

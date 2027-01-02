@@ -42,6 +42,10 @@ COPY apps/survey/package.json ./apps/survey/
 COPY apps/signatures/package.json ./apps/signatures/
 # TypeWords 使用预构建静态产物（见 apps/typewords/README.md），不增加 Nuxt 依赖
 COPY apps/typewords/package.json ./apps/typewords/
+# Bento Slides（在线协作PPT）：单文件静态产物，无构建依赖
+COPY apps/bento/package.json ./apps/bento/
+# Ohmwork（电子电路学堂）：预构建静态产物（见 apps/ohmwork/README.md），无构建依赖
+COPY apps/ohmwork/package.json ./apps/ohmwork/
 
 # ⚠️ 这两行不能省。
 #

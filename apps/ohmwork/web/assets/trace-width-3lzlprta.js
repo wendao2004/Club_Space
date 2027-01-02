@@ -1,0 +1,1 @@
+var e=1.378,t=35e-6,n=.0254,r=1.72e-8;function i(t,r,i,a){return(t/((a===`inner`?.024:.048)*r**.44))**(1/.725)/(i*e)*n}function a(t,r,i,a){return(t/((a===`inner`?.024:.048)*(r/n*i*e)**.725))**(1/.44)}export{i as a,a as i,t as n,r,n as t};

@@ -1,0 +1,32 @@
+import{E as e}from"./course-Cik3ItjR.js";import{A as t}from"./index-DtOBbpYV.js";import{n,t as r}from"./SpiBusFigure-D4_ittVL.js";var i=e();function a(e){let a={h2:`h2`,li:`li`,p:`p`,strong:`strong`,table:`table`,tbody:`tbody`,td:`td`,th:`th`,thead:`thead`,tr:`tr`,ul:`ul`,...t(),...e.components},{Figure:o,Quiz:c}=a;return o||s(`Figure`,!0),c||s(`Quiz`,!0),(0,i.jsxs)(i.Fragment,{children:[(0,i.jsx)(a.p,{children:`I²C 省线，但几百 kHz 的速率刷不动一块彩屏，也读不快一颗 Flash。需要速度的地方用 SPI：多花几根线，换来几十倍的速率。`}),`
+`,(0,i.jsx)(a.h2,{children:`四根线`}),`
+`,(0,i.jsxs)(a.table,{children:[(0,i.jsx)(a.thead,{children:(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.th,{children:`信号`}),(0,i.jsx)(a.th,{children:`方向`}),(0,i.jsx)(a.th,{children:`作用`})]})}),(0,i.jsxs)(a.tbody,{children:[(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`SCK`}),(0,i.jsx)(a.td,{children:`主机 → 从机`}),(0,i.jsx)(a.td,{children:`时钟，由主机产生`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`MOSI`}),(0,i.jsx)(a.td,{children:`主机 → 从机`}),(0,i.jsx)(a.td,{children:`主机发出的数据`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`MISO`}),(0,i.jsx)(a.td,{children:`从机 → 主机`}),(0,i.jsx)(a.td,{children:`从机发回的数据`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`CS`}),(0,i.jsx)(a.td,{children:`主机 → 从机`}),(0,i.jsxs)(a.td,{children:[(0,i.jsx)(a.strong,{children:`片选`}),`，拉低表示「现在和你说话」`]})]})]})]}),`
+`,(0,i.jsxs)(a.p,{children:[`发和收各有一根线，可以同时进行，这叫`,(0,i.jsx)(a.strong,{children:`全双工`}),`。有的手册把 MOSI、MISO 写作 SDI、SDO 或 DIN、DOUT，把 CS 写作 SS、NSS，是同一回事。`]}),`
+`,(0,i.jsx)(o,{caption:`SCK、MOSI、MISO 三根线共用，每个从机单独占一根片选`,children:(0,i.jsx)(r,{})}),`
+`,(0,i.jsx)(a.h2,{children:`本质：两个移位寄存器首尾相接`}),`
+`,(0,i.jsx)(a.p,{children:`「触发器与时序逻辑」一课里的移位寄存器，在这里派上了用场。主机和从机各有一个 8 位移位寄存器，MOSI 和 MISO 把它们连成一个环。每来一个时钟，两边各移出一位、移入一位；8 个时钟之后，两个字节正好互换。`}),`
+`,(0,i.jsx)(n,{}),`
+`,(0,i.jsx)(a.p,{children:`所以 SPI 没有单独的「读」。主机想读一个字节，也得发一个字节出去（通常发 0x00 或 0xFF 占位），顺便把从机的数据换回来。`}),`
+`,(0,i.jsx)(a.h2,{children:`四种模式`}),`
+`,(0,i.jsxs)(a.p,{children:[`时钟空闲时是高还是低（`,(0,i.jsx)(a.strong,{children:`CPOL`}),`），在每个周期的第几个沿采样（`,(0,i.jsx)(a.strong,{children:`CPHA`}),`），组合出四种模式：`]}),`
+`,(0,i.jsxs)(a.table,{children:[(0,i.jsx)(a.thead,{children:(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.th,{children:`模式`}),(0,i.jsx)(a.th,{children:`CPOL`}),(0,i.jsx)(a.th,{children:`CPHA`}),(0,i.jsx)(a.th,{children:`时钟空闲`}),(0,i.jsx)(a.th,{children:`采样沿`})]})}),(0,i.jsxs)(a.tbody,{children:[(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`0`}),(0,i.jsx)(a.td,{children:`0`}),(0,i.jsx)(a.td,{children:`0`}),(0,i.jsx)(a.td,{children:`低`}),(0,i.jsx)(a.td,{children:`上升沿（第一个沿）`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`1`}),(0,i.jsx)(a.td,{children:`0`}),(0,i.jsx)(a.td,{children:`1`}),(0,i.jsx)(a.td,{children:`低`}),(0,i.jsx)(a.td,{children:`下降沿（第二个沿）`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`2`}),(0,i.jsx)(a.td,{children:`1`}),(0,i.jsx)(a.td,{children:`0`}),(0,i.jsx)(a.td,{children:`高`}),(0,i.jsx)(a.td,{children:`下降沿（第一个沿）`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`3`}),(0,i.jsx)(a.td,{children:`1`}),(0,i.jsx)(a.td,{children:`1`}),(0,i.jsx)(a.td,{children:`高`}),(0,i.jsx)(a.td,{children:`上升沿（第二个沿）`})]})]})]}),`
+`,(0,i.jsx)(a.p,{children:`数据在一个沿上被采样，在另一个沿上换成下一位。主机和从机的模式必须一致，以器件手册的时序图为准。多数器件用模式 0 或模式 3，这两种都在上升沿采样。`}),`
+`,(0,i.jsx)(c,{question:`某 Flash 的手册要求：时钟空闲为低，在上升沿采样。应该用哪种模式？`,options:[`模式 0`,`模式 1`,`模式 3`],answer:0,explain:`空闲为低是 CPOL = 0。从低电平出发，第一个沿就是上升沿，在第一个沿采样是 CPHA = 0。所以是模式 0。`,hints:[``,`模式 1 空闲为低没错，但它在第二个沿采样，从低出发的第二个沿是下降沿。`,`模式 3 也在上升沿采样，但它的时钟空闲为高，和手册要求的不一样。`]}),`
+`,(0,i.jsx)(a.h2,{children:`片选、速率和局限`}),`
+`,(0,i.jsxs)(a.ul,{children:[`
+`,(0,i.jsxs)(a.li,{children:[(0,i.jsx)(a.strong,{children:`每个从机一根片选。`}),` 没被选中的从机把 MISO 置为高阻，让出这根线。挂 n 个从机要 3 + n 根线。`]}),`
+`,(0,i.jsxs)(a.li,{children:[(0,i.jsx)(a.strong,{children:`快。`}),` 信号线是推挽输出，不用等上拉电阻慢慢充电，常见速率从几 MHz 到几十 MHz。`]}),`
+`,(0,i.jsxs)(a.li,{children:[(0,i.jsx)(a.strong,{children:`没有地址，也没有应答。`}),` 从机不在线，主机照样把时钟发完，读回来的是全 0 或全 1。`]}),`
+`,(0,i.jsxs)(a.li,{children:[(0,i.jsx)(a.strong,{children:`走不远。`}),` 速率高，线一长波形就变差，一般只在同一块板上或十几厘米的排线内用。`]}),`
+`]}),`
+`,(0,i.jsx)(a.h2,{children:`三种接口放在一起`}),`
+`,(0,i.jsxs)(a.table,{children:[(0,i.jsx)(a.thead,{children:(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.th,{children:`对比`}),(0,i.jsx)(a.th,{children:`UART`}),(0,i.jsx)(a.th,{children:`I²C`}),(0,i.jsx)(a.th,{children:`SPI`})]})}),(0,i.jsxs)(a.tbody,{children:[(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`信号线`}),(0,i.jsx)(a.td,{children:`2`}),(0,i.jsx)(a.td,{children:`2`}),(0,i.jsx)(a.td,{children:`3 + 每个从机 1 根`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`时钟`}),(0,i.jsx)(a.td,{children:`没有，靠约定波特率`}),(0,i.jsx)(a.td,{children:`SCL`}),(0,i.jsx)(a.td,{children:`SCK`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`常见速率`}),(0,i.jsx)(a.td,{children:`9600–115200 bit/s`}),(0,i.jsx)(a.td,{children:`100–400 kbit/s`}),(0,i.jsx)(a.td,{children:`1–50 Mbit/s`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`能连几个`}),(0,i.jsx)(a.td,{children:`2 个，点对点`}),(0,i.jsx)(a.td,{children:`很多，按地址`}),(0,i.jsx)(a.td,{children:`几个，按片选`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`应答`}),(0,i.jsx)(a.td,{children:`无`}),(0,i.jsx)(a.td,{children:`有`}),(0,i.jsx)(a.td,{children:`无`})]}),(0,i.jsxs)(a.tr,{children:[(0,i.jsx)(a.td,{children:`典型器件`}),(0,i.jsx)(a.td,{children:`GPS、蓝牙模块、调试口`}),(0,i.jsx)(a.td,{children:`EEPROM、传感器、小 OLED 屏`}),(0,i.jsx)(a.td,{children:`Flash（W25Q64）、SD 卡、TFT 屏`})]})]})]}),`
+`,(0,i.jsx)(c,{question:`主机要从 SPI 从机读 1 个字节，它需要做什么？`,options:[`只管接收，不用发送`,`先发从机地址，等它应答`,`发一个占位字节，同时把从机的字节换回来`],answer:2,explain:`SPI 的收和发共用同一组时钟：主机每发出 8 个时钟，自己移出一个字节，也移进一个字节。SPI 没有地址，也没有应答。`,hints:[`时钟由主机产生，收和发同时进行；主机不往外移位，从机的数据也回不来。`,`先发地址、等应答是 I²C 的做法；SPI 靠片选指定从机，也没有应答。`,``]}),`
+`,(0,i.jsx)(a.h2,{children:`小结`}),`
+`,(0,i.jsxs)(a.ul,{children:[`
+`,(0,i.jsx)(a.li,{children:`SPI 用 SCK、MOSI、MISO 加每个从机一根片选，主机产生时钟，全双工。`}),`
+`,(0,i.jsx)(a.li,{children:`本质是两个移位寄存器首尾相接：8 个时钟，主从各交换一个字节。`}),`
+`,(0,i.jsx)(a.li,{children:`CPOL 定时钟的空闲电平，CPHA 定在第几个沿采样；多数器件用模式 0 或模式 3。`}),`
+`,(0,i.jsx)(a.li,{children:`速率可到几十 MHz，但没有地址和应答，只适合板内的短距离连接。`}),`
+`,(0,i.jsx)(a.li,{children:`要速度选 SPI（Flash、SD 卡、屏幕），要省线选 I²C，点对点和调试用 UART。`}),`
+`]})]})}function o(e={}){let{wrapper:n}={...t(),...e.components};return n?(0,i.jsx)(n,{...e,children:(0,i.jsx)(a,{...e})}):a(e)}function s(e,t){throw Error(`Expected `+(t?`component`:`object`)+" `"+e+"` to be defined: you likely forgot to import, pass, or provide it.")}export{o as default};

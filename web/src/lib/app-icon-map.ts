@@ -28,6 +28,7 @@ export const DYN_ICON: Record<string, string> = {
   documents: '文档',
   notes: '笔记本',
   presentation: '演示屏',
+  bento: '演示屏',
   pdf: '文档',
   'spreadsheet-ported': '表格',
   calendar: '日历',

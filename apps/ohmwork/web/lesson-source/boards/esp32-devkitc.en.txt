@@ -1,0 +1,195 @@
+On the [Arduino Uno](/learn/boards/arduino-uno) we took apart earlier, the main chip sits right in the middle of the board. On the ESP32-DevKitC you can't see the ESP32: it's hidden in the module at the top, the one with the metal can. This lesson takes apart Espressif's official V4 version, whose schematic also fits on a single page.
+
+Compared with the Uno, this board has three new things:
+
+- **The module**: the chip, crystal, flash and antenna are sealed under one metal can, and the schematic draws them as a single box.
+- **A USB-to-serial chip**, the CP2102N: the Uno uses a second microcontroller for this job; here it's a ready-made dedicated chip.
+- **Download mode**: the Uno gets into its bootloader for an upload just by resetting; the ESP32 starts the download program built into the chip only if it sees IO0 low the moment it leaves reset. The board has two transistors just to get this order right.
+
+The method is the same as in the Uno lesson: predict first for each block, then click “Next” to read the drawing; some blocks come with a lab; finally, find the same block on the official schematic. The original is split into five frames: Power Supply, Micro USB 5V&USB-UART, ESP32 Module, SWITCH BUTTON and Connector.
+
+<Esp32Map />
+
+## USB-to-serial: a CP2102N
+
+<Predict
+  question="What sits between the TX and RX pins on the header and the CP2102N?"
+  options={["0 Ω resistors, the same as a direct connection", "1 kΩ resistors, like on the Uno", "A level-shifter chip"]}
+  answer={0}
+  explain="0 Ω. The CP2102N and the ESP32 both run at 3.3 V, so there's no level to shift; the 0 Ω resistors just leave a spot where the link can be broken. So an external serial device on these pins fights the CP2102N directly for the two lines."
+  hints={["", "On the Uno, the 1 kΩ lets an external device win over the 16U2. Check the values marked on R17 and R18 in the schematic.", "A level shifter is only needed when the two sides run at different voltages. What does the CP2102N run from, and the ESP32?"]}
+/>
+
+<Esp32UsbWalk />
+
+<SourceRef href="https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf">
+Look in the “Micro USB 5V&USB-UART” frame at the bottom left of the original: J1 and the ESD parts D4–D6 are in zone 5C; U1 CP2102N is in zone 4C, with the VBUS divider R25 and R26 in the green box below it (zone 4B); the 0 Ω R17 and R18 are in zone 5B.
+</SourceRef>
+
+## Auto-program: DTR, RTS and two transistors
+
+<Predict
+  question="When a serial program opens the port, it sets DTR and RTS both active, and both lines drop to 0 V together. What does the ESP32 do?"
+  options={["It resets once", "Nothing happens", "It enters download mode"]}
+  answer={1}
+  explain="Nothing happens. The two transistors are cross-coupled: with both lines equally low, neither base is above its emitter, so neither conducts, and EN and IO0 stay where they are."
+  hints={["Q1's base is on DTR and its emitter on RTS. With both lines at 0 V, is this NPN's base any higher than its emitter?", "", "Download mode takes two steps: EN low first, then IO0 low before EN comes back up. If both lines change together, is there any order?"]}
+/>
+
+<Esp32AutoWalk />
+
+Put the four combinations in a table and you get the “Auto program” truth table printed on the original (pin levels; 1 is high):
+
+| DTR | RTS | Q1 | Q2 | EN | IO0 | Chip |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | Off | Off | 1 | 1 | Runs normally |
+| 0 | 0 | Off | Off | 1 | 1 | Runs normally |
+| 1 | 0 | On | Off | 0 | 1 | Reset |
+| 0 | 1 | Off | On | 1 | 0 | IO0 pulled low |
+
+Before an upload, esptool switches them in this order: first (1, 0), which holds the chip in reset for 0.1 s; then (0, 1), passing briefly through (0, 0) on the way; by the time EN rises past the threshold, IO0 is already low, and the chip enters download mode; 0.05 s later both lines go back high. Flip them yourself, then let esptool run through it:
+
+<Esp32AutoLab />
+
+Flipping the switches by hand won't get you into download mode: EN rises past the threshold within a few milliseconds of being let go, and no hand is that fast. Only with the software making both moves back to back, and the RC in the next section slowing EN down a little, does IO0 get there in time.
+
+<SourceRef href="https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf">
+The bottom-left corner of the same frame, zone 5B: Q1 and Q2 (SS8050) and R21, R22, with the truth table printed to their right.
+</SourceRef>
+
+## EN reset: the few milliseconds it buys
+
+<Predict
+  question="Press the EN button and let go. Does the chip start running the instant you release it?"
+  options={["A few milliseconds later", "Yes, immediately", "After about a second"]}
+  answer={0}
+  explain="A few milliseconds later. Once you let go, EN charges 0.2 μF through 10 kΩ, and the chip leaves reset only when EN passes 75% of 3.3 V, after about 2.8 ms."
+  hints={["", "Besides the pull-up, EN has capacitors on it. Charging them takes time, so EN doesn't jump high the moment you let go.", "Estimate the RC: 10 kΩ with a few tenths of a microfarad. Is that time constant milliseconds or seconds?"]}
+/>
+
+<Esp32EnWalk />
+
+EN climbs from 0 along the RC curve. The time it takes to reach the threshold $0.75\,V_{DD}$ is
+
+$$
+t = RC \ln\frac{V_{DD}}{V_{DD} - 0.75\,V_{DD}} = RC \ln 4 \approx 1.39\,RC
+$$
+
+On this board RC is 10 kΩ × 0.2 μF = 2 ms, which works out to about 2.8 ms. With the 10 kΩ and 1 μF Espressif recommends, it's about 14 ms.
+
+esptool lets go of EN and pulls IO0 low with two separate commands, one after the other; how long passes between them depends on the computer, the operating system and the USB driver. If EN rises too fast, the chip leaves reset before IO0 has fallen:
+
+<Esp32EnLab />
+
+This is the “Failed to connect” error so many people run into: uploading works while you hold the BOOT button, but not automatically. The fix esptool's documentation gives is exactly this: add a 1–10 μF capacitor between EN and GND.
+
+<SourceRef href="https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf">
+R11 and C9 are at the bottom left of the “ESP32 Module” frame (zone 3C), next to the module's EN; the EN button SW2 and C14 are in the right half of the “SWITCH BUTTON” frame (zone 2C).
+</SourceRef>
+
+## Strapping pins: what the chip reads at boot
+
+<Predict
+  question="You connect a module to IO12, and it has its own pull-up resistor. What happens?"
+  options={["No effect", "IO12 burns out", "The board won't boot, and you can't upload to it either"]}
+  answer={2}
+  explain="It won't boot. IO12 is a strapping pin: if the chip reads it high at boot, it sets the flash voltage to 1.8 V, and the WROOM-32E's flash needs 3.3 V."
+  hints={["IO12 has an on-chip pull-down, so the chip wants it low at boot. What does an external pull-up turn it into?", "A pull-up only supplies a small current, not enough to hurt the pin. At boot, IO12's level sets the voltage of what inside the module?", ""]}
+/>
+
+<Esp32BootWalk />
+
+| Strapping pin | On-chip | What its level at boot decides |
+| --- | --- | --- |
+| IO0 | Pull-up | High: boot from flash; low: enter download mode |
+| IO2 | Pull-down | Must be low or floating to enter download mode |
+| IO5 | Pull-up | SDIO slave timing; rarely matters |
+| IO12 (MTDI) | Pull-down | High: the flash voltage becomes 1.8 V, and the WROOM-32E won't boot |
+| IO15 (MTDO) | Pull-up | Low: no boot log |
+
+After boot, all of these pins work as ordinary GPIO; whatever you connect to them just mustn't pull them the wrong way at the moment of boot. After EN goes high, their levels must hold for at least another 1 ms for the chip to read them reliably.
+
+<SourceRef href="https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf">
+The BOOT button SW1 and C15 are in the left half of the “SWITCH BUTTON” frame (zone 3C); C15's value is followed by a green (NC), meaning not fitted. IO2, IO12 and IO15 have no parts around them and run straight from the module to the headers.
+</SourceRef>
+
+## Power: 5 V to 3.3 V
+
+<Predict
+  question="You power the board only through the 3V3 pin on the header, and the program runs as usual. What about the red power LED on the board?"
+  options={["It's on", "It's off", "It glows faintly"]}
+  answer={1}
+  explain="It's off. The red LED hangs off the 5 V section (EXT_5V), and the 3V3 pin is after the regulator, so its power can't reach the LED."
+  hints={["A power LED only sees the segment it hangs on, not every live rail. Is the red LED on the regulator's input side or output side?", "", "Even a faint glow needs current through the LED. The 3V3 pin is after the regulator; power would have to flow back through it."]}
+/>
+
+<Esp32PowerWalk />
+
+<Warn title="Use only one of the three power inputs">
+The USB port, the 5V pin, the 3V3 pin: connect only one at a time. With USB plugged into a computer and an external supply on the 3V3 pin as well, the two supplies fight each other on the same 3.3 V line, which can damage the board or the supply.
+</Warn>
+
+<SourceRef href="https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf">
+The “Power Supply” frame at the top left (zones 4D–5D): the red LED D1, R2 and U2 AMS1117-3.3 are in the left half of the frame, and the output capacitor C3 is on the right. D3 BAT760 isn't in this frame; it's in the “Micro USB 5V&USB-UART” frame, next to J1 (zone 5C).
+</SourceRef>
+
+## The module: under the metal can
+
+<Predict
+  question="On the DevKitC, the top end of the module sticks out past the edge of the board. Why?"
+  options={["There must be no copper under the antenna", "For cooling", "To make the header spacing line up"]}
+  answer={0}
+  explain="For the antenna. That end is a PCB antenna; copper under it detunes it, and the Wi-Fi range gets shorter."
+  hints={["", "The part that sticks out is outside the metal can, and the chip is under the can. What's drawn in that top section?", "The headers run along the long sides, so the module's top end doesn't affect them. Look at the shape of the copper up there."]}
+/>
+
+<Esp32ModuleWalk />
+
+<SourceRef href="https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf">
+The “ESP32 Module” frame at the top right: the module D2 is in zones 2D–3D, and its symbol carries the old part number ESP-WROOM-32; boards today carry the WROOM-32E. Next to it is a U3 ESP32_WROVER(NC): there's also a version of this board with a WROVER module, and here it's marked not fitted. The decoupling capacitors C21 and C22 are in zone 3D.
+</SourceRef>
+
+## Headers: where the pins go
+
+Two rows of 19 pins each: J2 and J3 on the original, in the “Connector” frame.
+
+| Pin | What to watch for when reading |
+| --- | --- |
+| 3V3, 5V, GND | 3V3 is the AMS1117's output; 5V is EXT_5V, after D3; use only one of the three power inputs |
+| EN | The reset pin: ground it and the chip resets; it's the same line as the EN button |
+| TX (IO1), RX (IO3) | Connected straight to the CP2102N through 0 Ω, so an external serial device will fight it for the lines |
+| IO34, IO35, SVP (IO36), SVN (IO39) | Input only, with no on-chip pull-up or pull-down |
+| IO0, IO2, IO5, IO12, IO15 | Strapping pins: don't pull them the wrong way at boot |
+| SD0–SD3, CMD, CLK | The module's flash lines (IO6–IO11): not connected on the WROOM-32E, so you can't use them |
+| Analog inputs | The ADC2 channels (IO0, 2, 4, 12–15, 25–27) can't be used while Wi-Fi is on; prefer ADC1 (IO32–IO39) |
+
+<Quiz
+  question="You want to connect a button to IO34 and save a resistor by using the on-chip pull-up. Will that work?"
+  options={["Yes, every GPIO has a pull-up", "Yes, but only with the pull-down", "No: IO34–IO39 have no on-chip pull-up, so you need an external one"]}
+  answer={2}
+  explain="No. IO34–IO39 are input only and have no on-chip pull-up or pull-down. To connect a button, add your own pull-up resistor, such as 10 kΩ to 3.3 V; see [Microcontrollers and GPIO](/learn/mcu/gpio)."
+  hints={["Not every pin is the same. IO34–IO39 get a special note in the header table; take another look.", "A pull-down would still rely on an on-chip resistor. Do these input-only pins have on-chip pull-ups or pull-downs at all?", ""]}
+/>
+
+## Change something
+
+<Quiz
+  question="You want to use IO0 as an ordinary input too, for a page-turn button. What do you need to watch out for?"
+  options={["You can't: IO0 is a dedicated pin", "You can, but don't hold it down at power-up or reset", "You have to remove the BOOT button first"]}
+  answer={1}
+  explain="You can; the BOOT button on the board is exactly that kind of button. But if it's held down the moment the chip leaves reset, IO0 is low and the chip goes into download mode, which looks as if “the program didn't run”."
+  hints={["Strapping pins are read only at the moment reset ends; after that they're ordinary GPIO. Which pin is the board's own BOOT button on?", "", "The BOOT button just connects IO0 to ground, the same thing your button would do. Would two buttons in parallel conflict?"]}
+/>
+
+## Summary
+
+- The CP2102N runs on the board's 3.3 V and translates USB into serial; TX and RX connect straight to the ESP32's UART0 through 0 Ω.
+- Two SS8050s are cross-coupled: DTR high and RTS low pulls EN low; DTR low and RTS high pulls IO0 low; when the two are the same, neither transistor does anything.
+- Download mode depends on order: first EN low, then IO0 low before EN rises past the threshold. The 10 kΩ and 0.2 μF on EN (about 2.8 ms) are the time set aside for that; Espressif recommends 1 μF.
+- IO0, IO2, IO5, IO12 and IO15 are read the moment the chip leaves reset: IO0 picks how it boots, and IO12 high sets the flash voltage to 1.8 V.
+- USB's 5 V becomes 3.3 V through the BAT760 and the AMS1117; use only one of the three power inputs; the red LED hangs off the 5 V section.
+- The module holds the chip, a 40 MHz crystal, the flash and a PCB antenna; the antenna sticks out about 6 mm past the board edge, and there must be no copper under it.
+
+<Note title="Where the drawings come from">
+The circuit drawings in this lesson are redrawn and simplified from Espressif's official ESP32-DevKitC V4 schematic (February 2020 revision). The original states no license, so it isn't reproduced here; instead, here's [a link to the original](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf) to read alongside. The 3D board at the top is built from Espressif's published PCB layout and dimension drawing for the ESP32-DevKitC V4: the positions of its outline, pads, traces and silkscreen are taken from those two files.
+</Note>

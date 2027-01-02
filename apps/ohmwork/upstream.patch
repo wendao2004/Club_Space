@@ -1,0 +1,65 @@
+diff --git a/index.html b/index.html
+index 4aa8758..2d9a914 100644
+--- a/index.html
++++ b/index.html
+@@ -10,9 +10,8 @@
+     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+     <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)" />
+     <title>Ohmwork · 交互式电子电路学堂</title>
+-    <script>
+-      (function(){try{var p=localStorage.getItem("appearance");var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d)}catch(e){}})()
+-    </script>
++    <!-- external file (public/theme-init.js) so a strict script-src 'self' host policy does not block it -->
++    <script src="/theme-init.js"></script>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/public/theme-init.js b/public/theme-init.js
+new file mode 100644
+index 0000000..3841e4d
+--- /dev/null
++++ b/public/theme-init.js
+@@ -0,0 +1,8 @@
++/* Sets the colour scheme before first paint (was inline in index.html; external so a strict script-src 'self' CSP allows it). */
++(function () {
++  try {
++    var p = localStorage.getItem("appearance");
++    var d = p === "dark" || (p !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
++    document.documentElement.classList.toggle("dark", d);
++  } catch (e) {}
++})();
+diff --git a/src/main.tsx b/src/main.tsx
+index 9dbf3ff..e467177 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -10,12 +10,15 @@ import { Toaster, TooltipProvider } from "jim-learn/kit/ui"
+ import { course } from "./course"
+ import { App } from "./App"
+ 
++// The router lives under the portal's /ohmwork/ prefix (vite.config.ts base); links and useHref follow it.
++const BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, "")
++
+ createRoot(document.getElementById("root")!).render(
+   <StrictMode>
+     <LucideProvider strokeWidth={1.75}>
+       <TooltipProvider>
+         <CourseProvider course={course}>
+-          <BrowserRouter>
++          <BrowserRouter basename={BASENAME}>
+             <App />
+           </BrowserRouter>
+         </CourseProvider>
+diff --git a/vite.config.ts b/vite.config.ts
+index 17a356e..da092ff 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -33,6 +33,9 @@ function cfWebAnalytics(spec = process.env.CF_WEB_ANALYTICS?.trim()): Plugin {
+ }
+ 
+ export default defineConfig({
++  // Hosted under /ohmwork/ by the club-space portal: assets, canonical page preloads and the tutor's
++  // lesson-source URLs all derive from this base.
++  base: "/ohmwork/",
+   plugins: [
+     // Lessons are MDX: prose + formulas ($…$ via KaTeX) + live React widgets.
+     {

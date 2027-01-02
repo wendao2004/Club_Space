@@ -1,0 +1,99 @@
+When a microcontroller needs to send data to a computer, a GPS module or another microcontroller, the simplest way is a serial port: two wires, one bit at a time. Almost every debug message you see printed on a computer travels this way.
+
+## Two wires, no clock
+
+A **UART** (universal asynchronous receiver-transmitter) uses one wire for each direction: **TX** to transmit, **RX** to receive. “Asynchronous” means there's no clock wire: each side keeps its own time at a speed agreed in advance.
+
+<Figure caption="TX goes to the other side's RX, crossed over; the two grounds must be connected">
+<UartWiringFigure />
+</Figure>
+
+Two rules for the wiring:
+
+- **Cross over**: my TX goes to your RX, and my RX to your TX.
+- **Share a ground**: a voltage is measured between two points. Without a common ground, the other side can't tell whether the wire is high or low.
+
+## What a frame looks like
+
+While idle, the line stays high. Sending one byte is called a **frame**:
+
+| Part | Level | What it does |
+| --- | --- | --- |
+| Start bit | Low, 1 bit | Its falling edge tells the receiver “start timing” |
+| Data bits | 8 bits, LSB first | The byte being sent |
+| Parity bit | Optional, 1 bit | Makes the number of 1s even or odd, so a single-bit error can be caught |
+| Stop bit | High, 1 bit | Returns the line to high, so the next frame has a falling edge |
+
+The most common format is written **8N1**: 8 data bits, no parity (None), 1 stop bit. One byte takes 10 bits on the line.
+
+<UartFrameLab />
+
+The character A is code 0x41, binary 0100 0001. The LSB goes first, so the line carries 1, 0, 0, 0, 0, 0, 1, 0 in that order.
+
+## Baud rate
+
+The **baud rate** is how many bits are sent per second, and each bit lasts its reciprocal:
+
+$$
+T_{bit} = \frac{1}{\text{baud rate}} = \frac{1}{9600} \approx 104\ \mu\text{s}
+$$
+
+| Baud rate | Bit time | Bytes per second, 8N1 |
+| --- | --- | --- |
+| 9600 | 104 μs | 960 |
+| 115200 | 8.68 μs | 11520 |
+
+The receiver starts at the falling edge of the start bit and, timing with its own clock, samples the middle of each bit. The two clocks can never be exactly the same, so the error builds up bit by bit. Fortunately every frame's start bit lines them up again, so it's enough not to drift by half a bit within one frame. In 8N1 the last bit is centered at bit 9.5:
+
+$$
+9.5 \times \text{error} < 0.5 \quad\Rightarrow\quad \text{error} < 5.3\%
+$$
+
+That's the theoretical limit for the two sides' errors combined. In practice, leave a margin and keep it within 2%.
+
+<Quiz
+  question="At 9600 baud with 8N1, about how long does it take to send 100 bytes in a row?"
+  options={["About 83 ms", "About 10 ms", "About 104 ms"]}
+  answer={2}
+  explain="Each byte with its start and stop bits is 10 bits, so 100 bytes are 1000 bits, and 1000 ÷ 9600 ≈ 104 ms."
+  hints={["83 ms counts only the 8 data bits; each byte also has a start bit and a stop bit.", "10 ms is about one bit time per byte; first count how many bits one byte takes on the line.", ""]}
+/>
+
+## Levels: TTL, RS-232 and USB
+
+A UART only defines the frame format. The voltages on the line follow one of several standards:
+
+| Name | Logic 1 | Logic 0 | Notes |
+| --- | --- | --- | --- |
+| TTL serial | 3.3 V or 5 V | 0 V | What comes straight out of a microcontroller's pins |
+| RS-232 | −3 V to −15 V | +3 V to +15 V | The 9-pin port on old PCs and industrial equipment; needs a converter chip such as the MAX232 or MAX3232 |
+| USB to serial | — | — | Chips such as the CH340 and CP2102 turn a TTL serial port into a serial port on the computer |
+
+<Warn title="Never connect RS-232 straight to a microcontroller">
+RS-232 voltages are both positive and negative, can reach more than ten volts, and the logic is inverted as well. Connected straight to a microcontroller pin, they'll destroy it.
+</Warn>
+
+## What to check first when it doesn't work
+
+| Symptom | Most likely |
+| --- | --- |
+| Garbage characters | The two sides use different baud rates |
+| Nothing at all | TX and RX aren't crossed over, or there's no shared ground |
+| Only one direction works | One of the wires is connected wrong |
+| Works on and off, or even burns a pin | Mismatched levels: 5 V into 3.3 V, or RS-232 into TTL |
+
+<Quiz
+  question="Your serial terminal shows nothing but garbage. What should you check first?"
+  options={["The value of the pull-up resistors", "Whether the two baud rates match", "Whether the cable is too long"]}
+  answer={1}
+  explain="Garbage means every bit is being sampled in the wrong place, and the most common cause is mismatched baud rates. Only when no data arrives at all should you check whether TX and RX are swapped and whether the grounds are shared."
+  hints={["A UART's TX drives high and low by itself, no pull-up needed; garbage means data arrives but is sampled in the wrong places.", "", "Debug cables are usually short, and a long cable causes occasional errors, not garbage on every character."]}
+/>
+
+## Summary
+
+- A UART is asynchronous: there's no clock wire, and both sides keep time by an agreed **baud rate**.
+- Wiring: TX to RX, crossed over, and the two sides must share a ground.
+- A frame = start bit (low) + 8 data bits (LSB first) + optional parity bit + stop bit (high). 8N1 is the most common.
+- The two baud rates together must be off by much less than 5%. If you get garbage, check the baud rate first.
+- A microcontroller's serial port uses TTL levels. Connecting to RS-232 needs a MAX232-type chip; connecting to a computer needs a USB-to-serial chip such as the CH340 or CP2102.

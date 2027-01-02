@@ -442,6 +442,36 @@ export const APPS: AppDef[] = [
     component: () => import('@/apps/PresentationApp.vue'),
   },
   {
+    // 电子电路学堂（Ohmwork：移植自 linjiejim/ohmwork，MIT）。纯静态多页 SPA，
+    // 由服务端 STATIC_APPS 按 /ohmwork/ 托管；课程进度只存浏览器本地。
+    id: 'ohmwork',
+    name: '电子电路学堂',
+    icon: 'bulb',
+    description: 'Ohmwork 交互式电路课：64 节课配可拖仿真、动画讲解与立体拆板，另带计算器和速查',
+    tint: '#c2410c',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '工具',
+    defaultSize: { w: 1180, h: 780 },
+    minSize: { w: 680, h: 460 },
+    component: () => import('@/apps/OhmworkApp.vue'),
+  },
+  {
+    // 在线协作PPT（Bento Slides，MIT）：单文件演示文稿，自带编辑器/演示/图表/动画，
+    // 联网时可经 E2EE 中继实时协作。独立静态产物，由 STATIC_APPS 按 /bento/ 托管。
+    id: 'bento',
+    name: '在线协作PPT',
+    icon: 'slide',
+    description: 'Bento Slides：单文件演示文稿，编辑/演示/导出，支持端到端加密实时协作',
+    tint: '#16273e',
+    onDesktop: true,
+    inStartMenu: true,
+    group: '常用',
+    defaultSize: { w: 1200, h: 780 },
+    minSize: { w: 720, h: 480 },
+    component: () => import('@/apps/BentoApp.vue'),
+  },
+  {
     // 与上面原有的「白板」（服务端场景 + SSE 实时同步）并存：
     // 那个是多人同步的轻量白板，这个是无限画布的单机重工具。
     id: 'whiteboard-ported',

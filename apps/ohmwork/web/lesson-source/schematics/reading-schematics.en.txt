@@ -1,0 +1,103 @@
+Knowing every symbol isn't the same as being able to read a drawing. A microcontroller board has dozens of parts, and if you go through them one by one from the top left corner, you'll soon be lost. This lesson covers two things: what the markings on a drawing mean, and in what order to read it.
+
+## A schematic shows only connections
+
+A schematic says who is connected to whom. It doesn't say where the parts sit on the board. Two parts side by side in the drawing may be ten centimeters apart on the board, and how long a line is drawn or how many corners it turns means nothing at all.
+
+So whoever draws it groups things by function and lays them out along the signal flow, whatever reads best. When you read, don't ask “where is this on the board”; only look at what it connects to.
+
+## Net labels: connected without a wire
+
+All the points that are electrically connected together form a **net**, and each net has a name. A **net label** is that name attached to a wire: labels with the same name belong to the same net, even if not a single wire is drawn between them.
+
+<Figure caption="The two drawings, top and bottom, are electrically identical">
+<NetLabelFigure />
+</Figure>
+
+Joining distant signals with labels keeps the page from filling up with long wires and crossings. The supply and ground symbols from the last lesson are really just special net labels.
+
+Markings you'll often see on a schematic:
+
+| Marking | Meaning |
+| --- | --- |
+| Net labels with the same name | Connected |
+| Supply or ground symbols with the same name | All connected |
+| Two crossing wires with a dot at the crossing | Connected |
+| Two crossing wires with no dot | Not connected, one just passes over the other |
+| A cross at the end of a pin | NC (no connect): left open on purpose |
+| TP with a small circle | Test point: a pad left on the board for a multimeter or scope probe |
+| A thick line whose branches each carry a label | Bus: a group of similar signals, such as D0–D7 |
+| A label with an arrow and a page number beside it | Off-page connector: the signal continues on another sheet |
+
+In a multi-page schematic, local labels that are valid only on their own sheet don't cross pages; to cross pages you need global labels or ports. The rules differ a little between EDA programs, so when you read, notice the shape of the labels.
+
+<Tip title="Good drawings avoid four-way junctions">
+If four wires meet at one point with a dot, you can't tell on a smudged print whether they connect. The proper way is to offset connected wires into two T-junctions, each with its own dot, and use a plain cross only to mean “not connected”.
+</Tip>
+
+<Quiz
+  question="Two wires cross, and there's no dot at the crossing. Are they connected?"
+  options={["Connected", "It depends on the wire colors", "Not connected"]}
+  answer={2}
+  explain="A crossing with no dot is just one wire passing over the other. For wires that cross to be connected there must be a dot, and a well-drawn schematic splits the junction into two Ts as well."
+  hints={["To show a connection at a crossing, the drawing needs one extra mark. Is it there at this crossing?", "Wire color is just the software's display style and carries no electrical meaning. Look at the mark at the crossing instead.", ""]}
+/>
+
+## Read by functional block
+
+When you get a drawing, go through it in this order:
+
+| Order | Look for | Why |
+| --- | --- | --- |
+| 1 | Where power comes in, and how many voltages it becomes | It decides what voltage every chip runs at |
+| 2 | Ground | Check that every chip and connector is grounded |
+| 3 | The main chip | The center of the drawing; everything else is arranged around it |
+| 4 | Inputs | Buttons, sensors, ADC: where signals come in |
+| 5 | Outputs | LEDs, relays, motors: what the chip controls |
+| 6 | Communication | I²C, SPI, UART: who the chip talks to |
+
+Below is a complete small board: USB power, an AMS1117-3.3 regulator, a microcontroller that reads a button and lights an LED, and a temperature and humidity sensor on I²C.
+
+<SchematicWalkLab />
+
+Step through it, and the drawing turns into five or six blocks you recognize. Each block on its own is simple, and earlier lessons covered every one. Pick “SDA” and look again: not one wire is drawn between the microcontroller and the sensor; they're connected by two labels with the same name.
+
+<Quiz
+  question="In the drawing above, no wire is drawn between the microcontroller's PC1 and the SDA pin of sensor U3. Are they connected?"
+  options={["No, there's no wire on the drawing", "Yes, both carry an SDA label with the same name", "You'd have to check the PCB"]}
+  answer={1}
+  explain="Net labels with the same name are connected. The pin name (PC1) says which pin of the chip it is; the net name (SDA) says what the wire is for."
+  hints={["A connection on a schematic doesn't need a drawn wire. Recall the net label section: what do labels with the same name mean?", "", "The schematic defines the connections, and the PCB is routed from it. Look at the name each of these pins carries on the drawing."]}
+/>
+
+## Drawing conventions
+
+Most schematics follow the same conventions:
+
+- **Signals flow left to right**: input connectors on the left, outputs on the right, with the circuit processing the signal from left to right.
+- **Power at the top, ground at the bottom**: higher voltages are drawn higher, and ground symbols point down.
+- **One block per function**: power, microcontroller and connectors each get their own area, often framed with a dashed box and a title.
+- **Small capacitors next to chips** are almost always decoupling capacitors, mostly 100 nF.
+- **Pin names and net names differ**: PC1 is the chip's pin name, SDA is the wire's net name.
+
+## Cross-check with the BOM and PCB
+
+The schematic, the BOM and the PCB are tied together by designators. You see R3 on the schematic, find in the BOM that it's 10 kΩ in an 0603 package, and find the spot printed R3 on the PCB silkscreen.
+
+KiCad and EasyEDA both support **cross-probing**: click a part in the schematic and the same part lights up on the PCB, which is how you get from the drawing to the spot on the board while debugging. Parts marked NC or DNP are supposed to be empty on the board.
+
+## Reading open-source hardware
+
+The best material for practicing is a published development board schematic: the Arduino Uno, the Raspberry Pi Pico and the ESP32-DevKitC can all be downloaded from their official sites.
+
+- Start with the block diagram or the contents on the first page, to see how many sheets there are and what each covers.
+- Read with questions in mind: how is it powered? How does a program get loaded? Which pins are brought out?
+- Compare with the typical application circuit in the main chip's datasheet. Most of a development board's surrounding circuitry is copied straight from there.
+
+## Summary
+
+- A schematic shows only connections; where parts sit on the drawing and how long the wires are mean nothing.
+- Net labels, supply symbols and ground symbols with the same name are connected; crossing wires connect only where there's a dot; NC means left open on purpose.
+- Reading order: power → ground → main chip → inputs → outputs → communication, breaking the whole drawing into blocks you recognize.
+- By convention signals flow left to right, with power at the top and ground at the bottom; a small capacitor next to a chip is most likely decoupling.
+- The schematic, BOM and PCB are cross-referenced by designator.

@@ -1,0 +1,99 @@
+The circuits so far had a single resistor. Real circuits have hundreds or thousands of parts, but there are only two basic ways to connect them: **series** and **parallel**. Even a complicated resistor network can be broken down into these two and worked out one layer at a time.
+
+## Series: only one path
+
+Resistors connected end to end, so the current has only one path, are in **series**.
+
+- **The current is the same everywhere.** A pipe with no branches lets out exactly as much as goes in.
+- **The voltage divides by resistance.** The drop across each resistor is $I \times R$, so the larger the resistance, the more voltage it gets. The drops add up to the source voltage.
+- **The equivalent resistance is the sum of the resistances.** Replace the whole string with one resistor of value $R$ and the source can't tell the difference. This $R$ is the **equivalent resistance**:
+
+$$
+R = R_1 + R_2 + R_3 + \cdots
+$$
+
+**Example:** 1 kΩ, 2 kΩ and 3 kΩ in series across 6 V. The equivalent resistance is 6 kΩ and the current is $6\ \text{V} \div 6\ \text{k}\Omega = 1\ \text{mA}$. The voltages across the three resistors are 1 V, 2 V and 3 V, which add up to exactly 6 V.
+
+## Parallel: several paths
+
+Resistors with both their ends connected together, so the current can take several paths at once, are in **parallel**. Each path is a **branch**.
+
+- **The voltage is the same everywhere.** Every resistor sits between the same two points.
+- **The current divides by the inverse of resistance.** Each branch carries $V / R$, so the smaller the resistance, the larger the current. The branches add up to the total current.
+- **The reciprocal of the equivalent resistance is the sum of the reciprocals:**
+
+$$
+\frac{1}{R} = \frac{1}{R_1} + \frac{1}{R_2} + \frac{1}{R_3} + \cdots
+$$
+
+With only two resistors, you can write it directly as “product over sum”:
+
+$$
+R = \frac{R_1 R_2}{R_1 + R_2}
+$$
+
+**Example:** The same three resistors, now in parallel across 6 V. The three branches carry 6 mA, 3 mA and 2 mA, 11 mA in total. The equivalent resistance is $6\ \text{V} \div 11\ \text{mA} \approx 545\ \Omega$, smaller than even the smallest resistor, 1 kΩ.
+
+<Note title="Conductance">
+The reciprocal of resistance is **conductance**, $G = 1/R$, measured in siemens (S). It says how “easily” current gets through. In parallel, conductances simply add, and the current divides in proportion to them.
+</Note>
+
+## Try it
+
+<SeriesParallelLab />
+
+Try these three things:
+
+- In series, make one resistor very large. It takes almost all the voltage.
+- In parallel, switch off R3 and set R1 and R2 to the same value. The equivalent resistance is exactly half of one resistor.
+- In parallel, however you set them, the equivalent resistance is always smaller than the smallest resistor. One more path always makes it easier for current to get through.
+
+<Quiz
+  question="What is the equivalent resistance of two 4.7 kΩ resistors in parallel?"
+  options={["2.35 kΩ", "9.4 kΩ", "4.7 kΩ"]}
+  answer={0}
+  explain="Two equal resistors in parallel give half the resistance: 4.7 kΩ ÷ 2 = 2.35 kΩ. 9.4 kΩ is what you'd get in series."
+  hints={["", "Adding them is the series rule. Parallel adds a path, so does current get through more easily or less?", "Each extra resistor is one more path for current. Would the equivalent resistance really stay the same as one?"]}
+/>
+
+## Side by side
+
+| | Series | Parallel |
+| --- | --- | --- |
+| Current | the same everywhere | the branch currents add up to the total |
+| Voltage | the resistor voltages add up to the total | the same across every branch |
+| Equivalent resistance | add them up; larger than the largest | add the reciprocals; smaller than the smallest |
+| Which gets more | the larger resistance gets more voltage | the smaller resistance gets more current |
+| One breaks | no current anywhere in the string | the other branches keep working |
+
+<Tip title="Mental math shortcuts">
+- $n$ equal resistors in parallel give $1/n$ of one: two 10 kΩ in parallel make 5 kΩ.
+- When two values differ by 10 times or more, series is about the larger one and parallel about the smaller: 100 Ω and 10 kΩ in parallel make 99 Ω.
+- A parallel result is always smaller than the smallest resistor. Use this to check your answer.
+</Tip>
+
+<Quiz
+  question="In a string of small bulbs wired in series, one filament burns out. What happens to the other bulbs?"
+  options={["They stay lit", "They get brighter", "They all go out"]}
+  answer={2}
+  explain="Series has only one path. One break and the current in the whole loop is 0, so all the bulbs go out together."
+  hints={["That's how parallel behaves. In series every bulb is on the same single path; what does one break do?", "A bigger share of the voltage only matters if current still flows. Can current get past the broken filament?", ""]}
+/>
+
+## In real circuits
+
+- **Making up values.** If all you have is 10 kΩ: two in series give 20 kΩ, two in parallel give 5 kΩ.
+- **Sharing power.** Two equal resistors, in series or in parallel, each take only half the power. If one 1/4 W resistor isn't enough, use two.
+- **The outlets in your home are in parallel.** Every appliance gets the full mains voltage (220 V in China, 120 V in the US), and switching one off doesn't affect the others.
+- **Batteries in series add their voltages.** Two 1.5 V AA batteries in series make 3 V.
+
+<Warn title="Measured on the board, a resistor reads low">
+When a resistor is soldered onto a board, there are often other paths connected in parallel with it. The multimeter measures the parallel combination, so it reads lower than the marked value. To measure it accurately, power off first, then unsolder one leg of the resistor.
+</Warn>
+
+## Summary
+
+- **Series**: the same current, the voltage divides by resistance, $R = R_1 + R_2 + \cdots$.
+- **Parallel**: the same voltage, the current divides by the inverse of resistance, $1/R = 1/R_1 + 1/R_2 + \cdots$.
+- Two equal resistors in parallel give half the resistance; a parallel result is always smaller than the smallest resistor.
+- When the values differ greatly, series is about the larger one and parallel about the smaller.

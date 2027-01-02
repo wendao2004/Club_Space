@@ -1,0 +1,130 @@
+The lessons so far have covered parts and building blocks one at a time. This lesson takes apart a real open-source board: the Arduino Uno (Rev3), the most widely used microcontroller development board in the world. Its schematic is public and fits on a single page.
+
+The method is the same as in [How to read a schematic](/learn/schematics/reading-schematics): split it into functional blocks and read them one at a time. Every block goes through the same four steps:
+
+1. **Predict**: before reading, answer a question. It's fine to guess wrong.
+2. **Read the drawing**: click “Next”, and the parts involved light up, with a sentence on why each one is there.
+3. **Try it**: some blocks come with a small lab to play with.
+4. **Compare with the original**: find the same block on the official schematic, to practice getting from the simplified drawing back to the real one.
+
+Below is a block diagram of the whole board. Click a block to jump to its section.
+
+<UnoMap />
+
+## Power: USB or the adapter, which one wins
+
+The Uno has two power inputs: the USB port and the DC jack. What happens when both are plugged in?
+
+<Predict
+  question="USB is plugged into a computer, and a 9 V adapter is plugged into the DC jack at the same time. What supplies the board's 5 V?"
+  options={["USB", "The 9 V adapter", "Both together"]}
+  answer={1}
+  explain="The adapter. Read on: a comparator on the board watches the voltage on the adapter side and, when it's high enough, disconnects the USB side."
+  hints={["USB reaches +5V only through the switch T1, and a comparator controls T1. Which supply is it watching?", "", "Two supplies tied straight together would push current into each other, so the USB path has a switch in it. When would it open?"]}
+/>
+
+<UnoPowerWalk />
+
+The threshold is 6.6 V on VIN; at the adapter, add D1's drop, which comes to about 7.4 V. Try it yourself: raise the adapter from 5 V and see where the comparator flips.
+
+<UnoPowerLab />
+
+<SourceRef href="https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf">
+Find these on the official schematic (one A3 page): the DC jack, D1 and U1 in zones 5A–7B; comparator U5A, divider RN1 and T1 in zones 2A–3B; the USB connector and fuse F1 in zones 1D–2D.
+</SourceRef>
+
+## The L LED: the other half of the op-amp
+
+<Predict
+  question="The program never touches D13. What does the L LED on the board do?"
+  options={["Hard to say; it may glow faintly", "It's always off", "It's always on"]}
+  answer={0}
+  explain="Hard to say. When D13 isn't set as an output it floats, and the L LED sits behind an op-amp follower, so when the input drifts, the output drifts with it."
+  hints={["", "An unconfigured pin is an input and doesn't drive low. Is there a pull-down on D13? What sits in front of the L LED?", "To be on for sure, something must hold D13 high. Untouched by the program it's just an input; what's pulling it up?"]}
+/>
+
+<UnoLedWalk />
+
+## USB-to-serial: the second microcontroller on the board
+
+<Predict
+  question="A GPS module's TX is wired to the Uno's D0 and sends data nonstop. What happens if you upload a program from the computer now?"
+  options={["No effect", "It will damage the computer's USB port", "It will most likely fail"]}
+  answer={2}
+  explain="It will most likely fail. D0 is also the line the USB-to-serial chip sends data in on, and that chip sits behind a 1 kΩ resistor, so it can't win against a GPS module driving D0 directly."
+  hints={["D0 isn't just a header pin; the USB-to-serial chip sends its data on that same line. What happens when two transmitters drive one wire?", "D0 reaches the computer only through the 16U2 and a 1 kΩ resistor, so the current stays small. Does the hardware suffer, or the data?", ""]}
+/>
+
+<UnoSerialWalk />
+
+<SourceRef href="https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf">
+The 16U2 (designator U3) is in zones 3C–4E, and its crystal Y1 in zone 2D; the USB connector, the 22 Ω resistors and the ESD parts Z1 and Z2 are in zones 1D–2D; the 1 kΩ serial resistors (RN4) are in zone 6E.
+</SourceRef>
+
+## Auto-reset: one 100 nF capacitor
+
+<Predict
+  question="Your program is running, and you open the serial monitor in the Arduino IDE. What happens to the program?"
+  options={["It keeps running", "It starts over from the beginning", "It freezes"]}
+  answer={1}
+  explain="It starts over. When the computer opens the serial port, DTR falls and the 328P gets reset once. That's so you don't have to press the reset button to upload a program; the price is that the program restarts every time you open the serial monitor."
+  hints={["Opening the port makes the computer toggle the DTR control line. On the Uno, which 328P pin does DTR reach through a capacitor?", "", "Staying stopped would need something holding it there. Opening the port drops DTR just once, through a capacitor, and a capacitor passes only changes."]}
+/>
+
+<UnoResetWalk />
+
+How long the reset pulse lasts depends entirely on the time constant of RN1D and C5. Swap the capacitor or remove D2, and watch the voltage on the RESET pin:
+
+<UnoResetLab />
+
+## The main chip: ATmega328P
+
+<UnoMcuWalk />
+
+<SourceRef href="https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf">
+The 328P (designator ZU4) is in zones 6D–6E; the resonator and AVCC's L2 and C10 are in zone 5D; the auto-reset capacitor, D2 and the reset button are in zone 5C.
+</SourceRef>
+
+## Headers: where the pins go
+
+| Header | Pins | What to watch for when reading |
+| --- | --- | --- |
+| Power | IOREF, RESET, 3V3, 5V, GND, VIN | IOREF connects straight to 5 V, telling shields “this board uses 5 V logic”; 3V3 supplies 50 mA at most; VIN is after D1, so power fed in here has no reverse protection |
+| Digital | D0–D13 | D0 and D1 are taken by the USB-to-serial chip; 3, 5, 6, 9, 10 and 11 can output PWM; D10–D13 are SPI, and D13 also carries the L LED |
+| Analog | A0–A5 | Go to the ADC; A4 and A5 double as I²C's SDA and SCL |
+| Next to AREF | SDA, SCL | The same pair of lines as A4 and A5, brought out again so shields plug in more easily |
+| ICSP | 6 pins | For programming the 328P directly, without the bootloader; the other set near the USB port is for the 16U2 |
+
+Each I/O pin can supply 20 mA at most, and must never exceed 40 mA; see [Microcontrollers and GPIO](/learn/mcu/gpio).
+
+<Quiz
+  question="How do the SDA and SCL pins next to AREF on the header relate to A4 and A5?"
+  options={["They're the same lines, brought out again in another spot", "They're a second I²C bus", "They're only for 3.3 V shields"]}
+  answer={0}
+  explain="The same lines. On the schematic they carry the same net names, so on the board they're connected: if you use A4 and A5 as analog inputs, you can't use I²C as well."
+  hints={["", "The 328P has only one hardware I²C. Compare the net names on these two pins with those on A4 and A5.", "SDA and SCL don't depend on the shield's voltage, and the Uno's IOREF is 5 V anyway. Which chip pins do they come from?"]}
+/>
+
+## Change something
+
+The best test of understanding a board is to imagine what a change would do.
+
+<Quiz
+  question="You want to power an Uno from a single 3.7 V lithium cell. Can you connect it to the VIN pin?"
+  options={["Yes, VIN takes any voltage", "Yes, the comparator switches to the battery automatically", "No: VIN feeds a 5 V linear regulator, and 3.7 V isn't enough for it to make 5 V"]}
+  answer={2}
+  explain="No. U1 needs its input at least about 1 V above its output to regulate; put 3.7 V in and +5V gets less than 3 V, at which the 328P won't run reliably at 16 MHz. Either boost it to 5 V first with a boost module and connect that to the 5V pin, or use a 3.3 V board instead, such as the Raspberry Pi Pico in the next lesson, whose buck-boost supply works from anything between 1.8 and 5.5 V."
+  hints={["Behind VIN is U1, a 5 V linear regulator. How much higher than its output does a linear regulator's input need to be?", "The comparator only decides whether USB is cut off, and it trips when VIN passes 6.6 V. Does 3.7 V come anywhere near that?", ""]}
+/>
+
+## Summary
+
+- A comparator chooses between the two supplies: when VIN is above 6.6 V (an adapter above about 7.4 V), the P-MOS disconnects USB and the adapter takes priority.
+- There are two microcontrollers on the board: the 16U2 translates USB into serial, and the 328P runs your program; D0 and D1 are taken by the serial link.
+- Opening the serial port resets the 328P: DTR sends a falling edge through a 100 nF capacitor to RESET, 10 kΩ brings it back after about 1 ms, and D2 blocks the overshoot on the way back.
+- The L LED sits behind an op-amp follower so it doesn't load the SPI clock line.
+- The 328P's minimal system is only a resonator, decoupling capacitors, AVCC filtering and reset, all covered in earlier lessons.
+
+<Note title="Where the drawings come from">
+The circuit drawings in this lesson are redrawn and simplified from the official Arduino UNO Rev3 schematic (UNO-TH_Rev3e), which Arduino publishes under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the drawings in this lesson are released under the same license. The 3D board at the top is built from the board file of the same design (UNO-TH_Rev3e.brd): its outline, traces, pads and silkscreen are as in the original, and it too is released under CC BY-SA 4.0. Arduino is a trademark of Arduino SA.
+</Note>

@@ -1,0 +1,94 @@
+The last lesson ended with this: the higher the voltage, the larger the current; the larger the resistance, the smaller the current. In 1827 the German physicist Georg Ohm put that into numbers. It's the formula you'll use most in this whole course.
+
+## One formula, three forms
+
+The current through a resistor equals the voltage across it divided by its resistance:
+
+$$
+I = \frac{V}{R}
+$$
+
+Rearrange it and you get the other two forms. Know any two of the three quantities and you can work out the third:
+
+| To find | Formula | In words |
+| --- | --- | --- |
+| Current | $I = V / R$ | voltage divided by resistance |
+| Voltage | $V = I \times R$ | current times resistance |
+| Resistance | $R = V / I$ | voltage divided by current |
+
+Use matching units: volts (V), amperes (A), ohms (Ω).
+
+## Try it
+
+<OhmsLawLab />
+
+Look at the graph on the right. Voltage is on the horizontal axis and current on the vertical one. This line is the resistor's **I–V curve**.
+
+- It's a straight line through the origin: double the voltage and the current doubles too.
+- The smaller the resistance, the steeper the line; the larger the resistance, the flatter it is. Its slope is $1/R$.
+- The dot is the state the circuit is in right now, called its **operating point**.
+
+## A few real examples
+
+**Example 1:** A 5 V supply is connected straight to a 1 kΩ resistor. What is the current?
+
+$$
+I = \frac{5\ \text{V}}{1000\ \Omega} = 0.005\ \text{A} = 5\ \text{mA}
+$$
+
+**Example 2:** You want a 3.3 V supply to deliver only 1 mA. What resistor do you put in series?
+
+$$
+R = \frac{3.3\ \text{V}}{0.001\ \text{A}} = 3300\ \Omega = 3.3\ \text{k}\Omega
+$$
+
+**Example 3:** You measure 50 mA through a 100 Ω resistor. What is the voltage across it?
+
+$$
+V = 0.05\ \text{A} \times 100\ \Omega = 5\ \text{V}
+$$
+
+<Tip title="Mental math shortcut">
+Volts divided by kilohms gives milliamps directly: 5 V ÷ 1 kΩ = 5 mA, 3.3 V ÷ 10 kΩ = 0.33 mA. Most resistors in real circuits are in the kilohm range, so this is the fastest way to work it out.
+</Tip>
+
+<Quiz
+  question="The voltage stays the same and the resistor is swapped for one twice as large. What happens to the current?"
+  options={["It doubles", "It stays the same", "It halves"]}
+  answer={2}
+  explain="I = V / R. The denominator doubles, so the current halves."
+  hints={["More opposition, yet more current? Look at where R sits in I = V / R.", "The voltage didn't change, but the resistance did. In I = V / R, when R changes, I has to change too.", ""]}
+/>
+
+## Voltage drop across a resistor
+
+Ohm's law also reads the other way round: whenever current flows through a resistor, there is a voltage across it, equal to $I \times R$. This voltage is called the **voltage drop**.
+
+This reading is very practical. Say a long, thin wire has 0.5 Ω of resistance. At 2 A, the wire alone loses 1 V. When a motor or an LED strip isn't getting enough voltage, the cause is often a wire that's too thin and too long.
+
+## It doesn't apply to everything
+
+Ohm's law holds only for **linear components**, the ones whose I–V curve is a straight line. A resistor is one, and so is a piece of wire.
+
+Many components aren't:
+
+- **Diodes and LEDs**: they barely conduct at low voltage, then past a threshold the current shoots up.
+- **Incandescent filaments**: the hotter they get, the higher their resistance, so the curve bends.
+- **Bipolar transistors and MOSFETs**: their current also depends on a third pin.
+
+You can't apply $I = V/R$ to these directly, but you can apply it to the resistors in series with them. Later lessons use this trick again and again.
+
+<Quiz
+  question="A resistor has 9 V across it and 3 mA flowing through it. What is its resistance?"
+  options={["3 Ω", "3 kΩ", "27 kΩ"]}
+  answer={1}
+  explain="R = V / I = 9 V ÷ 3 mA = 3 kΩ. Volts divided by milliamps gives kilohms."
+  hints={["9 ÷ 3 is right, but the current is in milliamps, not amps. Convert 3 mA to amps, then divide.", "", "27 is 9 × 3, a product. Resistance is voltage divided by current."]}
+/>
+
+## Summary
+
+- Ohm's law: $I = V / R$, also written $V = IR$ or $R = V / I$.
+- A resistor's I–V curve is a straight line through the origin with slope $1/R$.
+- Current through a resistor creates a **voltage drop** of $IR$.
+- It applies only to linear components. Devices like diodes and transistors need other methods.

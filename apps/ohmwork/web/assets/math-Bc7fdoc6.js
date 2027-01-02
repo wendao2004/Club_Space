@@ -1,0 +1,1 @@
+import{f as e}from"./Lab-Bew1DcGI.js";function t(...e){let t=e.reduce((e,t)=>e+1/t,0);return t===0?1/0:1/t}function n(t,n=1e-12,r=.05){return n*(Math.exp(e(t/r,-60,60))-1)}function r(e,t,r=1e-12,i=.05){if(e<=0)return{vd:e,id:n(e,r,i)};let a=0,o=e;for(let s=0;s<60;s++){let s=(a+o)/2;(e-s)/t>n(s,r,i)?a=s:o=s}let s=(a+o)/2;return{vd:s,id:(e-s)/t}}export{t as n,r,n as t};

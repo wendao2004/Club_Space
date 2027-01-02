@@ -11,7 +11,7 @@
 </p>
 
 **把一整个「社团办公室」装进一台 NAS 的局域网协作平台。** 桌面式界面（多窗口、任务栏、开始菜单、贴边分屏），
-聊天 / 文件 / 23 个工具 / 记账 / 财物 / 象棋 · 斗地主 · 狼人杀 · 听歌房 · 短剧 / 局域网投屏，外加 16 个移植进来的独立应用。
+聊天 / 文件 / 23 个工具 / 记账 / 财物 / 象棋 · 斗地主 · 狼人杀 · 听歌房 · 短剧 / 局域网投屏，外加 17 个移植进来的独立应用。
 单机 Docker 在 8GB 内存的 NAS 上实测可用，操作习惯贴近 Windows。
 
 > 一个可以**自己部署、数据全在自己手里**的替代品：不用把社团的账目、文件和聊天记录交给任何云服务。
@@ -119,6 +119,19 @@
 - 内置 **23 个完整演示**（Linux、Pocket Tank、MicroPython、hello_world、Touch-LCD-4B 能源面板、Atech、C6 WiFi/802.15.4、S31 Mosaico、T-Display 等），所需 ROM/固件全部随项目下载校验；界面已汉化
 - 配置面板的下拉框从平台文件系统（共享/个人文件）和内置固件库选择 ROM/bootloader/分区表/app/ELF/脚本，不再使用本机文件选择器；适配生产 Caddy 的 CSP（内联脚本全部外置）
 - 纯静态托管在 `/esp32sim/`（不占服务端算力、固件只在浏览器内运行）；桌面与开始菜单入口「ESP32 模拟器」
+
+**在线协作PPT（Bento Slides）**
+- 移植 [nyblnet/bento](https://github.com/nyblnet/bento)（MIT，v1.4.0，commit `5a06716`）：单文件演示文稿——编辑器、演示模式、图表、Morph 动画、评论和导出 PDF 都编进一个 HTML，文件本身就是软件
+- 纯静态托管在 `/bento/`（无 `/api/bento/*` 存储、不占服务端算力）；桌面与开始菜单入口「在线协作PPT」
+- 协作：走上游盲中继 `wss://sync.bento.page`，端到端加密（AES-GCM）；本地编辑与演示断网也能用
+- 保存：通过 File System Access API 改写自身（同源 iframe 内可用），被拦时回落为下载 `.bento.html`；`/bento/` 是唯一单独放开的 CSP 路径（`script-src 'unsafe-inline'`、`connect-src` 加 `bento.page` / `sync.bento.page`），其余路径维持严格策略
+- 已知边界：暂未接文件区 / `@node` 直通
+
+**电子电路学堂（Ohmwork）**
+- 移植 [linjiejim/ohmwork](https://github.com/linjiejim/ohmwork)（MIT，commit `e0c4e432713b6b37bc264dd6bccaef478af72651`）：交互式电子电路课程，5 个阶段 14 章 64 节课（电的基础 → 半导体/模拟 → 数字/单片机/传感器/电机 → 射频/原理图/PCB → Uno / Pico / ESP32 拆板），每节配能动手拖的仿真与动画讲解（含配音），另有立体板子、12 个计算器、符号速查和术语表
+- 纯静态托管在 `/ohmwork/`（无 `/api/ohmwork/*` 存储、不占服务端算力）；桌面与开始菜单入口「电子电路学堂」；学习进度只存在浏览器本地，无账号与跨设备同步
+- 适配 `/ohmwork/` 前缀（`base` + 路由 `basename`）；内联主题脚本外置为 `theme-init.js`，通过全站严格 CSP；`/ohmwork/*` 唯一放开的是 `connect-src https://api.deepseek.com`，供读者用**自己的** DeepSeek key 直连 AI 助教（没有 key 或内网无公网出口时助教不可用，其余功能照常）
+- 上游改动清单（`upstream.patch`）与重新构建步骤见 `apps/ohmwork/README.md`
 
 **记账（社团报账）**
 - 收支流水、分类管理（可归档不可删，历史记录还要引用）
@@ -330,10 +343,13 @@ node scripts/run-all-tests.mjs --only chat-test,games-test
 | `upload-limit-test` | 11 | 磁盘余量守卫（余量不足时拒绝并告知差多少） |
 | `upload-resilience-test` | 42 | 上传稳定性：崩溃残尾截断 / 磁盘落后偏移回退 / 相同分片幂等重试（异字节仍 409）/ 并发同一分片不写坏 / `complete` 重放返回同一 nodeId |
 | `client-update-test` | 16 | 桌面客户端热更新源：清单 204/200 与绝对下载地址、无需登录、下载字节一致、`no-store`、路径穿越与清单外文件 404 |
+| `bento-test` | 16 | 在线协作PPT（Bento Slides）静态应用：`/bento` 重定向与 `/bento/` 可访问、单文件产物完整（约 866 KB：`#bento-doc` 数据块、内嵌 lzma-b91 运行时、许可声明）、无外网脚本/样式/图片引用、无内联事件属性、内联引导脚本存在、不注册多余 `/api/bento/*`；Caddyfile 仅对 `/bento/` 单独放开 CSP（默认策略仍严格） |
 | `esp32sim-test` | 60 | ESP32 模拟器静态应用：页面/脚本无外网依赖、CSP 兼容（无内联脚本/事件）、WASM 哈希与魔数、xterm/ROM/全部 23 演示固件可访问、内置目录完整、下拉框无本机 file input、不注册多余 `/api/esp32sim/*` |
 | `esp32sim-browser-test` | 17 | 真实 Chrome：桌面壳打开、23 个演示就绪；WASM 启动 hello 输出 `Hello world!`；下拉框从平台共享文件系统读到测试文件并展示内置固件，手动选择 hello 固件也能启动，无页面异常 |
 | `typewords-test` | 87 | TypeWords：同步接口鉴权/校验/用户隔离；静态 SPA 可访问、无内联脚本/importmap（CSP 兼容）、深层路由回退、缺失资源 404；5 套词库长度与结构、音频/依赖库同源、统计脚本已移除 |
 | `typewords-browser-test` | 13 | 真实 Chrome：中文界面与词库可见、无外网请求/异常；IndexedDB 按用户命名；选择 CET-4 开始练习进入 `/practice-words/1`；dict 状态同步到服务端；清空本地存储后从服务端恢复进度 |
+| `ohmwork-test` | 65 | 电子电路学堂（Ohmwork）静态应用：`/ohmwork` 重定向、首页与深层课程页（中英文、工具/电路台/符号/术语）可访问、资源全部带 `/ohmwork/` 前缀、无外网脚本/样式引用、无内联脚本与内联事件属性、未知深层路径回落 SPA、缺失资源 404、课文原文（助教用）可取、不注册多余 `/api/ohmwork/*`；Caddyfile 的 `/ohmwork/*` 例外只放开 `api.deepseek.com` 且 `script-src` 不宽于默认策略 |
+| `ohmwork-browser-test` | 17 | 真实 Chrome：首页目录与站内链接前缀、SPA 内跳转（章节→课程，地址栏与标题跟随 basename）、深层链接打开「欧姆定律」、英文版 `lang=en`、未知课程 404 页、`appearance=dark` 下外置主题脚本首屏生效；全程无外网请求、无页面异常 |
 | `ratelimit-test` | 12 | 真打满阈值的限流 |
 | `image-tools-test` | 37 | 图片转换/缩放/压缩，含"透明转 JPEG 不能变黑" |
 | `tools-extra-test` | 67 | 工具集扩展：PDF、文本、抽签 |
@@ -522,6 +538,8 @@ Club_Space/
 │   ├── documents/          # 文档：完整排版的 .docx 文字处理器（MIT）
 │   ├── notes/              # 笔记：分区/标签/手写/表格/搜索（AGPL-3.0-only）
 │   ├── presentation/       # 演示：真实 .pptx（AGPL-3.0-only）
+│   ├── bento/              # 在线协作PPT（Bento Slides）：单文件演示文稿（MIT，静态应用）
+│   ├── ohmwork/            # 电子电路学堂：Ohmwork 交互式电路课静态 SPA（MIT，预构建 web + upstream.patch）
 │   ├── pdf/                # PDF：批注/表单/签名/离线 OCR（AGPL-3.0-only）
 │   ├── spreadsheet/        # 表格：完整 .xlsx 工作簿（AGPL-3.0-only）
 │   ├── whiteboard/         # 白板：无限画布（AGPL-3.0-only）

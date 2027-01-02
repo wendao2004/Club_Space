@@ -1,0 +1,114 @@
+In most of the circuits so far, voltages never changed: a 1.5 V battery stayed at 1.5 V. But in sound, radio, the data on a serial port and the mains at the wall outlet, the voltage changes over time. So does the motor supply with the wavy line in the [contactor lab](/learn/components/contactor). Draw how a voltage changes over time and you get a **waveform**. This lesson teaches you to pin down a waveform with a few numbers, and they're exactly the readings you see most often on an oscilloscope screen.
+
+## DC, AC and offset
+
+**Direct current** (DC) keeps the same direction; batteries and USB chargers put out DC. In **alternating current** (AC) the voltage swings between positive and negative and the current reverses back and forth; mains power and the audio signal from a microphone are both AC.
+
+Real signals are often both at once: a steady DC voltage with an AC signal rising and falling on top of it. The DC part is called the **DC offset**, and it's also the average of the whole waveform.
+
+## Describing a waveform
+
+The most basic AC waveform is the **sine wave**. To describe it, you need these quantities:
+
+| Parameter | Meaning | Unit |
+| --- | --- | --- |
+| Period $T$ | Time the waveform takes to repeat once | s |
+| Frequency $f$ | How many times it repeats per second | Hz |
+| Amplitude (peak) $V_p$ | Height from the center line to the top | V |
+| Peak-to-peak $V_{pp}$ | Height from the bottom to the top | V |
+
+Period and frequency are reciprocals of each other:
+
+$$
+f = \frac{1}{T}
+$$
+
+Mains power is 50 Hz in China and Europe, so its period is $1 \div 50 = 0.02$ s, or 20 ms; at the 60 Hz used in the US it's 16.7 ms. A 1 kHz signal has a period of 1 ms.
+
+For a waveform that's symmetric top to bottom, the peak-to-peak value is twice the amplitude. On an oscilloscope the highest and lowest points jump out at you, so signal generators and datasheets often give a signal's size as peak-to-peak (written Vpp).
+
+<WaveformLab />
+
+Try setting the amplitude to 1.5 V and the offset to 1.65 V: the whole waveform then sits between 0 and 3.3 V. A microcontroller's ADC can't accept negative voltages, so an AC signal usually gets an offset like this before it's sampled.
+
+<Quiz
+  question="A signal has a period of 2 ms. What is its frequency?"
+  options={["50 Hz", "2 kHz", "500 Hz"]}
+  answer={2}
+  explain="f = 1 / T = 1 ÷ 0.002 s = 500 Hz."
+  hints={["50 Hz mains has a 20 ms period. Convert 2 ms to seconds and take the reciprocal.", "1 kHz has a 1 ms period. With a longer 2 ms period, should the frequency go up or down?", ""]}
+/>
+
+## RMS: measured by heating
+
+An AC voltage keeps changing, so which number stands for its size? Engineers use the **RMS** value (root mean square): it's the DC voltage that would heat a resistor just as much.
+
+A sine wave's RMS value is 0.707 times its amplitude:
+
+$$
+V_{rms} = \frac{V_p}{\sqrt{2}} \approx 0.707\,V_p
+$$
+
+The 3 V amplitude sine wave on the bench has an RMS value of $3 \times 0.707 = 2.12$ V. Going the other way, when mains is called 220 V (or 120 V in the US), that's the RMS value; the peak is $220 \times 1.414 \approx 311$ V, or about 170 V for 120 V mains.
+
+The factor depends on the waveform:
+
+| Waveform (no offset) | RMS value |
+| --- | --- |
+| Sine | $0.707\,V_p$ |
+| Triangle | $0.577\,V_p$ |
+| Square | $V_p$ |
+
+<Warn title="Choose voltage ratings by the peak">
+220 V mains peaks at 311 V, and after rectifying and smoothing, the capacitor sits at about 311 V DC, so a capacitor there needs a 400 V rating. (120 V mains peaks at about 170 V.) Mains can kill; while you're starting out, don't wire anything to it.
+</Warn>
+
+<Tip title="Your multimeter's AC range">
+A multimeter's AC range shows the RMS value. Cheap meters assume a sine wave and read square and triangle waves wrong; only a meter marked True RMS is accurate for any waveform.
+</Tip>
+
+## Square waves and duty cycle
+
+Digital circuits are full of **square waves**: only two levels, high and low. Besides frequency and amplitude, they have one more parameter, the **duty cycle** $D$: the fraction of each period spent high.
+
+$$
+D = \frac{t_{on}}{T}
+$$
+
+A 0–3.3 V square wave at 25% duty cycle averages $3.3 \times 0.25 = 0.825$ V. Change the duty cycle and you change the average. That's how PWM dims lights and controls motor speed, which gets its own lesson later.
+
+## Phase: which comes first
+
+Two waveforms of the same frequency don't necessarily reach their crests at the same time. This offset in time is described by **phase**: count one period as 360°, and a shift of a quarter period is a phase difference of 90°.
+
+$$
+\Delta t = \frac{\varphi}{360^\circ} \times T
+$$
+
+Two 1 kHz signals 90° apart are offset by $0.25 \times 1$ ms, or 250 μs.
+
+<PhaseShiftLab />
+
+A phase difference of 0° is called **in phase**, and 180° is **antiphase**. Two in-phase signals add up to double; two in antiphase cancel. In the next lesson you'll see that capacitors and inductors put the current and voltage 90° apart.
+
+<Quiz
+  question="When mains is described as “220 V”, which statement is right?"
+  options={["Its RMS value is 220 V, and its peak is about 311 V", "Its highest instantaneous voltage is 220 V", "Its peak-to-peak value is 220 V"]}
+  answer={0}
+  explain="220 V is the RMS value. A sine wave's peak is 1.414 times its RMS value, about 311 V, and its peak-to-peak value is about 622 V."
+  hints={["", "220 V isn't the top of the waveform. Which value is usually quoted for AC, and how does the peak compare?", "Peak-to-peak is mostly for scopes and signal generators. For mains voltage, what matters is how much heat it delivers."]}
+/>
+
+## Reading these on an oscilloscope
+
+An oscilloscope draws exactly this: time on the horizontal axis, voltage on the vertical one. How much each division stands for is set by the “timebase” (such as 1 ms/div) and the “vertical scale” (such as 1 V/div). Count divisions and you can read off the period and the peak-to-peak value; the measure menu can also show frequency, peak-to-peak, RMS, mean and duty cycle directly.
+
+With coupling set to “DC” you see the whole waveform; with “AC” the scope removes the DC offset and leaves only the part that rises and falls. To see a few millivolts of ripple on a 3.3 V supply, use AC coupling.
+
+## Summary
+
+- Period and frequency are reciprocals: $f = 1/T$.
+- Peak-to-peak is the height from the lowest point to the highest; for a symmetric waveform it's twice the amplitude.
+- RMS is the heating equivalent: 0.707 times the amplitude for a sine wave, so 220 V mains peaks at about 311 V (120 V mains at about 170 V).
+- The DC offset is a waveform's average; a square wave's average is set by its duty cycle.
+- Phase describes which of two same-frequency waveforms comes first; one period is 360°.
