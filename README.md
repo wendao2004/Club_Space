@@ -1,367 +1,328 @@
-# 社团空间（Club Space）
+# Club Space（社团空间）
+
+**English** ｜ [简体中文](README_zh.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/wendao2004/Club_Space/actions/workflows/ci.yml/badge.svg)](https://github.com/wendao2004/Club_Space/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white)](.nvmrc)
 
 <p align="center">
-  <img src="docs/assets/overview.svg" alt="社团空间总览：桌面外壳 + 聊天 / 文件 / 工具集 / 记账 / 财物 / 象棋 / 斗地主 / 狼人杀 / 听歌房 / 短剧 / 投屏" width="880">
+  <img src="docs/assets/overview.svg" alt="Club Space overview: desktop shell + chat / files / 23 tools / ledger / assets / Chinese chess / Dou Dizhu / Werewolf / music room / short dramas / screen casting" width="880">
 </p>
 
-**把一整个「社团办公室」装进一台 NAS 的局域网协作平台。** 桌面式界面（多窗口、任务栏、开始菜单、贴边分屏），
-聊天 / 文件 / 23 个工具 / 记账 / 财物 / 象棋 · 斗地主 · 狼人杀 · 听歌房 · 短剧 / 局域网投屏，外加 16 个移植进来的独立应用。
-单机 Docker 在 8GB 内存的 NAS 上实测可用，操作习惯贴近 Windows。
+**A LAN-only collaboration platform that puts a whole club's office on one NAS.** A desktop-style UI — overlapping windows, taskbar, Start menu, edge snapping — with chat, files, 23 tools, a ledger, asset tracking, Chinese chess / Dou Dizhu / Werewolf / a shared music room / short dramas / LAN screen casting, plus 16 standalone apps ported in. Runs in a single Docker container on an 8 GB NAS; the UI follows Windows conventions.
 
-> 一个可以**自己部署、数据全在自己手里**的替代品：不用把社团的账目、文件和聊天记录交给任何云服务。
-> 也适合当作「桌面式 Web 应用」的工程样例来读。
+> A self-hosted alternative where **the data never leaves the building**: no cloud service ever sees the club's ledger, files or chat history.
+> Also readable as a worked example of a "desktop-style web app".
 
-**为什么值得看一眼**
+**Why it's worth a look**
 
-- **桌面外壳是自研的**：多窗口自由重叠、任务栏、开始菜单、右键菜单、拖到屏幕边缘贴边分屏、刷新后恢复窗口布局；窄屏切到独立的移动端界面，不是把桌面缩小。
-- **隐藏信息真的藏得住**：狼人杀 / 斗地主按玩家视角裁剪，别人的手牌与身份在你收到的 payload 里根本不存在；象棋规则引擎经 perft 验证，深度 4 为 3,290,240，与公开已知值一致。
-- **工程可验证**：43 个测试套件 / 5886 条断言；CI 跑类型检查、构建、测试套件（`--skip-ui`，跳过需要本机 Chrome 的 ui-smoke）与容器冒烟；每个功能都写明了「验证到什么程度」（见 [迭代记录](docs/迭代记录.md)）。
-- **音视频自己写**：听歌房全厅同步（服务端权威时钟 + 漂移校正）；局域网投屏用 WebCodecs H.264 + PCM16 音频，服务端零转码，浏览器与 Android TV 解同一条流。
-- **三端在手**：Web（PWA）/ Tauri 2 桌面客户端 / 原生 Android TV 客户端（Kotlin，minSdk 19，不依赖 WebView 与系统输入法）。
-- **不止一个聊天室**：记账有审批流且金额全程整数「分」，财物借还在事务里校验可用量；做不到的能力会明确标「未启用」，不假装可用。
+- **The desktop shell is hand-written**: overlapping windows, taskbar, Start menu, context menus, drag-to-edge snapping, window layout restored after a refresh; narrow screens switch to a separate mobile UI instead of shrinking the desktop.
+- **Hidden information actually stays hidden**: Werewolf and Dou Dizhu are redacted per player — other players' hands and roles **do not exist** in the payload you receive. The xiangqi rules engine is validated by perft: 3,290,240 leaf nodes at depth 4, matching published values.
+- **Verifiable engineering**: 43 test suites / 5,886 assertions; CI runs typecheck, build, the test suites (`--skip-ui`, skipping the suite that needs a local Chrome) and a container smoke test; every feature states how far it was verified (see [docs/迭代记录.md](docs/迭代记录.md)).
+- **Audio and video written from scratch**: the music room keeps the whole site in sync (server-authoritative clock + drift correction); LAN casting uses WebCodecs H.264 + PCM16 audio with zero transcoding on the server, and browsers and Android TV decode the same stream.
+- **Three clients**: Web (PWA) / Tauri 2 desktop client / native Android TV client (Kotlin, minSdk 19, no WebView, no system keyboard needed).
+- **More than a chat room**: the ledger has an approval workflow and keeps money in integer cents; asset loans check availability inside a transaction; anything that can't work is explicitly marked "not enabled" instead of pretending.
 
-<sub>**In English** — Club Space is a self-hosted, LAN-only, desktop-style collaboration platform that runs on a single 8 GB NAS in Docker: chat, files, 23 tools, ledger, asset tracking, and games (Chinese chess, Dou Dizhu, Werewolf), plus 16 ported apps, a Tauri 2 desktop shell and a native Android TV client. Docs are currently Chinese-only.</sub>
-
-**当前状态：需求里的五项功能全部实现并可运行** —— 工具集（23 个）· 聊天 · 管理员管控 · 记账 · 财物管理 · 娱乐项目（象棋/斗地主/狼人杀），外加桌面外壳与文件系统。
+**Status: all five feature areas from the original request are implemented and running** — toolbox (23 tools) · chat · admin controls · ledger · asset management · entertainment (xiangqi / Dou Dizhu / Werewolf), plus the desktop shell and a file system.
 
 <details>
-<summary><b>目录</b>（点击展开）</summary>
+<summary><b>Contents</b></summary>
 
-- [它现在能做什么](#它现在能做什么)
-- [快速开始（本机开发）](#快速开始本机开发)
-- [桌面客户端（Tauri 2）](#桌面客户端tauri-2)
-- [部署到 NAS](#部署到-nas)
-- [技术栈与关键决策](#技术栈与关键决策)
-- [已知限制（如实列出）](#已知限制如实列出)
-- [目录结构](#目录结构)
-- [后续可以做的](#后续可以做的)
-- [参与与许可](#参与与许可)
+- [What it does](#what-it-does)
+- [Docs](#docs)
+- [Quick start (local dev)](#quick-start-local-dev)
+- [Desktop client (Tauri 2)](#desktop-client-tauri-2)
+- [Deploying to a NAS](#deploying-to-a-nas)
+- [Tech stack and key decisions](#tech-stack-and-key-decisions)
+- [Known limitations (stated honestly)](#known-limitations-stated-honestly)
+- [Repository layout](#repository-layout)
+- [What could come next](#what-could-come-next)
+- [Contributing & license](#contributing--license)
 
 </details>
 
 ---
 
-## 它现在能做什么
+## What it does
 
 <details>
-<summary><b>展开完整功能清单（约 200 条，按模块）</b></summary>
+<summary><b>Full feature list (about 200 bullets, grouped by module)</b></summary>
 
-**桌面外壳**
-- 多窗口自由重叠：拖动标题栏移动、拖四边/四角缩放、最小化/最大化/关闭
-- 贴边分屏：把窗口拖到屏幕左右边缘自动占半屏
-- 任务栏居中排列，显示每个已打开的应用；点图标切换，再点最小化（Windows 的惯例）
-- 开始菜单：搜索应用、按分组列出、底部显示当前用户
-- 桌面图标：单击选中、双击打开、右键菜单、方向键导航
-- 刷新页面后**恢复上次打开的窗口布局**
-- 深色/浅色主题；4 套预设壁纸 + **从文件空间选图片当壁纸**（桌面右键「更换壁纸…」）
-- **系统音效**：开机、开关窗、最小化/最大化、通知、出错、删除、注销各有不同的合成音（Web Audio 现场合成，零音频文件）；
-  任务栏喇叭可调音量（滚轮也行）、一键静音，与「设置 → 声音」同一份状态
-- 窄屏自动切换到**独立的移动端界面**（不是把桌面缩小）；手机横屏、平板（触屏粗指针）也走移动壳，旋转不丢状态
-- **全量响应式适配**：全部应用支持 320px 小屏、手机竖屏/横屏、平板与桌面窗口；侧栏折叠/横向标签、工具栏换行、表格与长内容限定在内部滚动；触屏操作不依赖右键/hover（文件管理每项有「更多」、消息操作常显）；代码编辑器/表格/白板画布等在窄屏重排
-- **跨平台基础**：PWA manifest 与 iOS 全屏 meta、安全区（刘海/Home 指示条）、`100dvh`、输入框 16px 防 iOS 自动放大、Android 键盘 `resizes-content`、主题色跟随明暗、触控目标与粗指针优化
-- **原生客户端（Tauri 2）**：`client/` 提供 Windows 桌面壳安装包（NSIS，约 2.4MB），启动页可选外网 Tailscale / 局域网 / 自定义服务器，记住地址自动连接；原生菜单可检查更新、切换服务器、重载、退出；支持网页预览弹窗与拖拽上传。客户端只加载 NAS 现有站点，**前端更新无需重装客户端**
-- **客户端热更新**：客户端启动后自动检查当前服务器 `/api/client/update`（或菜单「检查更新…」），发现新版本弹出更新窗口，下载安装包并校验 minisign 签名后静默更新并重启；更新源为 NAS 的 `data/updates/`（清单 + 安装包），发布无需重建服务端镜像，支持 Tailscale 与局域网入口（客户端内置社团根 CA 公钥证书）
-- **手机端**：当前可直接用 PWA「添加到主屏幕」；同目录已保留 Tauri 2 的 Android/iOS 移动入口与资源（需 JDK/Android SDK 或 macOS Xcode 构建）
+**Desktop shell**
+- Free-form overlapping windows: drag the title bar to move, drag any edge or corner to resize, minimize / maximize / close
+- Edge snapping: drag a window to the left or right screen edge and it takes half the screen
+- Centered taskbar listing every open app; click to switch, click again to minimize (the Windows convention)
+- Start menu: search apps, grouped list, current user at the bottom
+- Desktop icons: click to select, double-click to open, context menu, arrow-key navigation
+- **Window layout is restored after a page refresh**
+- Light / dark theme; 4 preset wallpapers + **pick any image from the file space as wallpaper** (desktop right-click → "Change wallpaper…")
+- **System sounds**: boot, open/close window, minimize/maximize, notification, error, delete and sign-out each have a different synthesized sound (generated live with Web Audio, zero audio files); the taskbar speaker adjusts volume (mouse wheel works too) and mutes in one click, sharing one state with Settings → Sound
+- Narrow screens switch to a **separate mobile UI** (not a shrunken desktop); landscape phones and tablets (coarse pointer) use the mobile shell too, and rotation keeps state
+- **Fully responsive**: every app works on 320px screens, portrait/landscape phones, tablets and desktop windows; sidebars collapse into horizontal tabs, toolbars wrap, tables and long content scroll inside their own box; touch never depends on right-click or hover (every file row has a "More" button, message actions are always visible); code editors, spreadsheets and the whiteboard canvas reflow on narrow screens
+- **Cross-platform groundwork**: PWA manifest and iOS full-screen meta, safe areas (notch / home indicator), `100dvh`, 16px inputs so iOS doesn't auto-zoom, Android keyboard `resizes-content`, theme-color follows light/dark, touch-target and coarse-pointer tuning
+- **Native client (Tauri 2)**: `client/` ships a Windows installer (NSIS, about 2.4 MB); the launch page offers Tailscale over the internet / LAN / a custom server and remembers the address; the native menu checks for updates, switches server, reloads and quits; supports in-page preview popups and drag-and-drop upload. The client only loads the existing NAS site, so **front-end updates need no reinstall**
+- **Client hot updates**: on start the client checks the current server's `/api/client/update` (or via menu "Check for updates…"); if there is a new version it shows an update window, downloads the installer, verifies the minisign signature, installs silently and restarts. The update source is `data/updates/` on the NAS (manifest + installer), so shipping a release needs no image rebuild; works over both Tailscale and LAN (the client embeds the club's root CA public key)
+- **Phones**: add to home screen as a PWA today; Tauri 2 Android/iOS entry points and assets are kept in the same directory (building them needs JDK/Android SDK or macOS Xcode)
 
-**聊天**
-- 单聊与群聊，同一套界面
-- **实时推送（SSE）**：对方发消息立刻到，不用刷新
-- 未读计数与角标（任务栏 + **桌面图标红点**，服务端精确计算）；收到消息时**右下角弹出可点击提示**（点一下直接跳到那个会话）
-- 已读回执、正在输入提示、在线状态
-- 消息编辑与撤回（**撤回后服务端不再返回正文**）
-- 中文全文检索（FTS5 trigram 分词，搜「会议纪要」能找到「我会带上次的会议纪要过去」）
-- 文件消息、断线重连后按 seq 增量补拉
+**Chat**
+- One UI for 1:1 and group chats
+- **Real-time push over SSE**, messages arrive instantly with no refresh
+- Unread counts and badges (taskbar + **red dot on desktop icons**, computed exactly on the server); an incoming message shows a **clickable toast in the bottom-right corner** that jumps straight to that conversation
+- Read receipts, typing indicator, online presence
+- Edit and recall: **recalled messages are no longer returned by the server**
+- Chinese full-text search (SQLite FTS5 trigram — searching "会议纪要" finds "我会带上次的会议纪要过去")
+- File messages; after a reconnect, missed messages are fetched incrementally by seq
 
-**文件**
-- 共享空间与个人空间
-- 拖拽上传、网格/列表视图、面包屑、筛选
-- **大文件分片上传 + 断点续传**（关掉页面再打开，重新选同一个文件会从中断处继续）
-- **上传稳定性**：客户端按 4MB 分片、每个分片独立超时并自动退避重试（最多 4 次），服务端偏移漂移时按 `/api/uploads/:id` 重新对齐后从断点续传；网络响应丢失的分片重发幂等、`complete` 重试幂等返回同一节点；服务端按会话串行写入并自动修复崩溃留下的多余/缺失尾部；失败任务保留「重试 / 移除」按钮，Hash 改为流式计算（不再把 64MB 整块读进内存）
-- **秒传**（同一空间内 —— 跨空间不生效，否则可用哈希探测他人私人空间）
-- 新建文件夹、重命名、移动、删除、下载、右键菜单
-- 图片/PDF/文本/音视频预览：**每个预览都是独立窗口**（可拖拽、缩放、最大化、贴边，与其它窗口完全一致；每个文件可各开一个）
+**Files**
+- Shared and personal spaces
+- Drag-and-drop upload, grid / list views, breadcrumbs, filtering
+- **Chunked upload with resume for large files** (close the page, open it again, pick the same file and it continues from where it stopped)
+- **Upload robustness**: 4 MB chunks with per-chunk timeout and backoff retries (up to 4); if the server's offset drifts, the client re-aligns via `/api/uploads/:id` and resumes from that point; re-sending a chunk whose response was lost is idempotent; `complete` retries return the same node id; the server serializes writes per session and repairs surplus or missing tails left by a crash; failed tasks keep "Retry / Remove" buttons; hashing is streamed (no longer reads a 64 MB block into memory)
+- **Instant upload** (within one space only — disabled across spaces, otherwise hashes could be used to probe someone else's private files)
+- New folder, rename, move, delete, download, context menu
+- Image / PDF / text / audio / video preview: **every preview is its own window** (draggable, resizable, maximizable, snaps to edges, exactly like any other window; each file can open its own)
 
-**工具集**
+**Toolbox** (23 tools)
 
-| 工具 | 状态 |
+| Tool | Status |
 |---|---|
-| PDF：信息 / 合并 / 提取页码范围 / 旋转 / **删除页面** / **逐页拆分** / **加页码** / **加水印** | ✅ 纯 JS（pdf-lib） |
-| **图片转 PDF** | ✅ pdf-lib + sharp |
-| 图片：信息 / 格式转换 / 缩放 / 压缩 / **加水印** / **拼接** / **九宫格切图** / **主色调提取** | ✅ sharp（WebP 与 AVIF 能省掉 90%+ 体积） |
-| 生成二维码（支持中文） | ✅ 纯 JS |
-| **文件哈希 / 校验**（MD5 / SHA-1 / SHA-256） | ✅ 零依赖 |
-| **文本工具**：JSON 格式化、Base64、URL 编解码、去重排序、字数统计 | ✅ 零依赖 |
-| **随机抽签 / 分组** | ✅ 零依赖（社团点名、抽奖、分组） |
-| Word/Excel/PPT → PDF | ⏸ 需按需部署转换服务，见部署指南第 9 节 |
-| 视频转码/压缩 | ⏸ 会明确报"还没有可用的服务端实现"，不假装可用 |
+| PDF: info / merge / extract page ranges / rotate / **delete pages** / **split per page** / **add page numbers** / **add watermark** | ✅ pure JS (pdf-lib) |
+| **Images → PDF** | ✅ pdf-lib + sharp |
+| Images: info / convert / resize / compress / **watermark** / **stitch** / **3×3 slice** / **dominant colors** | ✅ sharp (WebP and AVIF cut 90%+ off the size) |
+| QR code generation (Chinese text supported) | ✅ pure JS |
+| **File hashing / checksums** (MD5 / SHA-1 / SHA-256) | ✅ zero dependencies |
+| **Text tools**: JSON formatting, Base64, URL encode/decode, dedupe & sort, word count | ✅ zero dependencies |
+| **Random draw / grouping** | ✅ zero dependencies (club roll calls, raffles, team splits) |
+| Word / Excel / PPT → PDF | ⏸ needs an on-demand conversion service, see section 9 of the deployment guide |
+| Video transcoding / compression | ⏸ reports "no server-side implementation yet" — it doesn't pretend |
 
-> 未启用的工具会**明确显示"未启用"并说明原因**，不会点了没反应。
+> Tools that are disabled **explicitly show "not enabled" and say why** — they don't silently do nothing when clicked.
 >
-> 有两个能力是**做不到**的，这里说清楚免得反复期待：pdf-lib 不解析 PDF 文本内容，
-> 所以"PDF 转文字/Word"做不了；它也不能保存为加密 PDF，所以"PDF 加密"也做不了。
-> 另外容器里没装中文字体，PDF 上的文字水印/页码只支持 ASCII（中文请用图片水印）。
+> Two things are genuinely out of reach, stated here so nobody keeps hoping: pdf-lib does not parse PDF text, so "PDF → text / Word" is impossible; and it cannot write encrypted PDFs, so "PDF encryption" is out too.
 >
-> 图片工具刻意做成 sharp 的**动态导入**：sharp 是原生模块，某些 NAS 架构可能没有
-> 对应的预编译包。动态导入让它在缺失时显示为"未启用"，而不是让整个服务起不来。
+> Also, the container has no CJK fonts installed, so text watermarks and page numbers on PDFs are ASCII-only (use image watermarks for Chinese).
+>
+> Image tools import sharp **dynamically**: sharp is a native module and some NAS architectures may lack a prebuilt binary. A dynamic import lets it show as "not enabled" instead of taking the whole service down.
 
-**打字背单词（TypeWords）**
-- 移植 [zyronon/TypeWords](https://github.com/zyronon/TypeWords)（GPL-3.0，commit `2365041420a50c4dc1c598a46b9527fbc5ee84e7`）替换原先的自定义打字练习：跟打 / 默写 / 自测 / 听写、记忆曲线复习、文章练习、错题 / 收藏 / 已掌握
-- 词库：TypeWords 原生 CET-4（2607 词）与文章数据 + 原项目词库转换的 CET-6、考研英语、程序员常用词、MySQL INSERT（共 5 套词库）
-- 内网离线：移除第三方统计 / 推广弹窗 / 外网发音（改用系统语音合成 TTS）/ 远程字体；静态资源全部同源托管，兼容生产 Caddy CSP
-- 账号隔离与跨设备同步：登录后按 WebLearning 用户隔离本地 IndexedDB/localStorage，并通过 `/api/typewords/sync` 同步进度与设置（schema v27）；未登录可直接本地使用
+**TypeWords (typing-based vocabulary practice)**
+- Ported from [zyronon/TypeWords](https://github.com/zyronon/TypeWords) (GPL-3.0, commit `2365041420a50c4dc1c598a46b9527fbc5ee84e7`), replacing the earlier custom typing drill: chase / dictation / self-test / listening modes, spaced-repetition review, article practice, wrong answers / favourites / mastered
+- Word lists: TypeWords' native CET-4 (2,607 words) and article data, plus CET-6, postgraduate entrance-exam English, common programmer words and a MySQL INSERT list converted from the original project (5 lists in total)
+- LAN offline: third-party analytics, promo popups, external pronunciation (now system TTS) and remote fonts removed; all static assets served same-origin, compatible with the production Caddy CSP
+- Per-account isolation and cross-device sync: after login, IndexedDB/localStorage is isolated per Club Space user and progress/settings sync through `/api/typewords/sync` (schema v27); usable locally without logging in
 
-**ESP32 模拟器**
-- 移植自 [mikroverk/esp32sim](https://github.com/mikroverk/esp32sim)（MIT）：浏览器内 WebAssembly 模拟器，不用硬件就能跑真实 ESP32-S3 / ESP32 / C3 / C6 / P4 / S31 固件
-- 内置 **23 个完整演示**（Linux、Pocket Tank、MicroPython、hello_world、Touch-LCD-4B 能源面板、Atech、C6 WiFi/802.15.4、S31 Mosaico、T-Display 等），所需 ROM/固件全部随项目下载校验；界面已汉化
-- 配置面板的下拉框从平台文件系统（共享/个人文件）和内置固件库选择 ROM/bootloader/分区表/app/ELF/脚本，不再使用本机文件选择器；适配生产 Caddy 的 CSP（内联脚本全部外置）
-- 纯静态托管在 `/esp32sim/`（不占服务端算力、固件只在浏览器内运行）；桌面与开始菜单入口「ESP32 模拟器」
+**ESP32 simulator**
+- Ported from [mikroverk/esp32sim](https://github.com/mikroverk/esp32sim) (MIT): an in-browser WebAssembly simulator that runs real ESP32-S3 / ESP32 / C3 / C6 / P4 / S31 firmware without hardware
+- Ships **23 complete demos** (Linux, Pocket Tank, MicroPython, hello_world, Touch-LCD-4B energy panel, Atech, C6 WiFi/802.15.4, S31 Mosaico, T-Display, …); every required ROM and firmware is bundled and checksum-verified; UI localised to Chinese
+- Config-panel dropdowns pick ROM / bootloader / partition table / app / ELF / script from the platform file system (shared or personal) and the built-in firmware library — no local file picker; CSP-compliant (all inline scripts externalised)
+- Served as static files under `/esp32sim/` (no server CPU; firmware runs only in the browser); entries on the desktop and in the Start menu
 
-**记账（社团报账）**
-- 收支流水、分类管理（可归档不可删，历史记录还要引用）
-- 报销审批流：草稿 → 待审批 → 已通过/已驳回 → 已支付，**不能跳步**
-- **不能审批自己提交的账目**
-- 分摊与欠款：谁垫付、谁该给谁多少，可标记结清
-- 统计只算**已通过/已支付**的（草稿与待审批不进报表 —— 否则报表会随人随手记草稿而变）
-- **金额全程用整数「分」**，连解析字符串都不经过 parseFloat
-- 导出 CSV（带 BOM 让 Excel 不乱码，且转义 `=` 开头的单元格防公式注入）
+**Ledger (club expenses)**
+- Income / expense entries and categories (categories can be archived, never deleted — history still references them)
+- Reimbursement approval flow: draft → pending → approved / rejected → paid, **no skipping steps**
+- **You cannot approve your own submission**
+- Splits and debts: who fronted the money, who owes whom, mark as settled
+- Statistics count only **approved / paid** entries (drafts and pending stay out — otherwise reports would change whenever someone jots a draft)
+- **Amounts are integer cents throughout**; even string parsing never goes through parseFloat
+- CSV export (with BOM so Excel doesn't garble it, and cells starting with `=` are escaped against formula injection)
 
-**狼人杀**
-- 9 人局：3 狼人 + 预言家 + 女巫 + 猎人 + 3 村民
-- **服务端权威的完整状态机**：夜晚（狼刀 → 预言家查验 → 女巫用药）→ 公布结果 → 讨论 → 投票 → 猎人开枪 → 判定胜负
-- **按玩家视角裁剪**：别人的身份在你收到的 payload 里**根本不存在**（不是前端藏起来的，控制台也看不到）。
-  狼人之间互相可见是规则的一部分；观战者连自己的身份都没有
-- 每个角色的可用动作与合法目标都由服务端给出，前端只负责渲染按钮 —— 不重推一遍规则
-- 超时兜底：某个人不行动不会把整局卡死（阶段会自动推进）
-- 身份分配用 `node:crypto` 的随机数，且**不从任何公开信息可推导**
+**Werewolf**
+- 9 players: 3 werewolves + seer + witch + hunter + 3 villagers
+- **Server-authoritative state machine**: night (wolf kill → seer check → witch potion) → reveal → discussion → vote → hunter shot → win check
+- **Redacted per player**: other players' roles **do not exist at all** in the payload you receive (not hidden in the front-end — invisible in the console too). Werewolves seeing each other is part of the rules; spectators don't even get their own role
+- Legal actions and targets come from the server; the front-end only renders buttons and never re-implements the rules
+- Timeouts: one player not acting cannot stall the game (phases advance automatically)
+- Roles are assigned with `node:crypto` randomness and **nothing public can derive them**
 
-**财物管理**
-- 物品台账：名称/编号/分类/数量/单价/购入日期/存放位置/成色/备注，可导出 CSV
-- **借还记录**：谁在什么时候借走了什么、应还日期、逾期多少天、归还时是什么状态
-- **可用数量是算出来的**（总数 − 未归还），不存冗余字段 —— 存了就一定会漂移
-- 借出在**事务里**校验可用量：两个人同时借最后一件，第二个人会被明确拒绝
-- 逾期是派生的，不存字段（它每天都在变）；有东西在外时不能把总数改到比它更少
-- **退役而不是删除**：一件东西报废了，它的借还历史仍然留着
+**Asset management**
+- Item registry: name / code / category / quantity / unit price / purchase date / location / condition / notes, with CSV export
+- **Loan records**: who borrowed what and when, due date, days overdue, condition on return
+- **Available quantity is computed** (total − on loan), never stored — a stored copy would drift
+- Loans check availability **inside a transaction**: when two people borrow the last unit at the same moment, the second is rejected explicitly
+- Overdue is derived, not stored (it changes every day); you cannot lower a total below what is currently out
+- **Retire instead of delete**: a scrapped item keeps its loan history
 
-**象棋**
-- 完整规则引擎自研：蹩马腿、塞象眼、九宫、过河、炮的隔子吃、将帅照面、困毙判负
-- 正确性由 **perft 着法计数**保证：初始局面深度 1/2/3/4 = 44 / 1920 / 79666 / **3290240**，与公开已知值精确一致
-- 对局房间：创建/加入/观战、实时推送、走子历史、认输与中途退出判负
-- **服务端权威**：客户端只提交"我想从哪走到哪"的意图，合法性完全由服务端裁定
-- 棋盘用 SVG 绘制：河界「楚河汉界」、九宫斜线、位置标记、选中高亮、合法落点提示、将军脉冲光晕、执黑自动翻转视角
-- **人机对战**：三档难度（简单/普通/困难），坐下即开局、不用等人。机器人是**自研的 alpha-beta 搜索**
-  （子力 + 位置表评估、静态搜索、杀手着法/历史启发、迭代加深 + 时间预算），
-  每步有硬时间上限，不会把 NAS 拖住；简单档会故意走漏着让新手赢得下来。
-  另一套为速度重写的走法生成与规则引擎**逐局面差分测试**，不许两份实现分叉
-- **绝杀识别**：将死时会报出杀法名 —— 对面笑（白脸将）、卧槽马、钓鱼马、挂角马、双车错、
-  立马车、马后炮、重炮、沉底车…… 认不出来就老实说「将死」，不硬凑名字
-- **音效**：落子、吃子、将军、绝杀各有不同的合成音（Web Audio 现场合成，不依赖任何音频文件），
-  可一键静音并记住
+**Chinese chess (Xiangqi)**
+- Complete hand-written rules engine: horse-leg blocking, elephant-eye blocking, the palace, river crossing, cannon screen captures, flying general, stalemate = loss
+- Correctness is backed by **perft move counts**: from the start position, depth 1/2/3/4 = 44 / 1920 / 79666 / **3290240**, matching published values exactly
+- Game rooms: create / join / spectate, real-time push, move history, resign and abandon = loss
+- **Server-authoritative**: the client only submits "I want to move from here to there"; legality is decided on the server
+- Board drawn in SVG: river with "楚河汉界", palace diagonals, position marks, selection highlight, legal-move hints, pulsing check glow, auto-flip when playing Black
+- **Play the bot**: three levels (easy / normal / hard); sit down and the game starts. The bot is a **hand-written alpha-beta search** (material + piece-square tables, quiescence search, killer moves and history heuristic, iterative deepening with a time budget) with a hard per-move cap so it never bogs the NAS down; easy deliberately blunders so a beginner can win. A second, speed-oriented move generator and rules engine is **differentially tested position by position** against the first — the two implementations are not allowed to diverge
+- **Checkmate naming**: a mate announces the pattern — flying general (对面笑), 卧槽马 / 钓鱼马 / 挂角马 horse mates, double-rook mate (双车错), 立马车, 马后炮, 重炮, 沉底车 … when it can't recognise a pattern it says "checkmate" rather than inventing a name
+- **Sound**: move, capture, check and mate each have their own synthesized sound (Web Audio, no audio files), with a one-click mute that is remembered
 
-**斗地主**
-- 完整牌型引擎：单张/对子/三张/三带一/三带二/顺子/连对/飞机（带单或带对）/四带二（单或对）/炸弹/王炸
-- 规则细节都做对了：顺子与连对不能含 2、飞机必须连续、王炸压一切、炸弹只能被更大的炸弹或王炸压
-- **三人房间**：叫地主、出牌、要不起、结算
-- **手牌按玩家视角裁剪**：服务端在发给你之前就把别人的手牌剥掉了，
-  你拿到的是"我的手牌 + 别人的张数"。这不是前端藏起来的 —— 打开浏览器控制台也看不到
-- 服务端算好出牌提示（前端不实现牌型判断，避免"前端说合法、服务端说非法"）
-- 自动出牌可选
-- 反馈效果：我方回合高亮、出牌动画、炸弹/王炸特效、报单报双提示、结算动画
+**Dou Dizhu**
+- Complete hand-pattern engine: single / pair / triple / triple+single / triple+pair / straight / consecutive pairs / airplane (with singles or pairs) / four+two (singles or pairs) / bomb / rocket
+- Rule details are right: straights and consecutive pairs cannot contain a 2, airplanes must be consecutive, the rocket beats everything, bombs only fall to a bigger bomb or the rocket
+- **Three-player rooms**: bidding, card play, passing, scoring
+- **Hands are redacted per player**: the server strips everyone else's cards before sending; you get "my hand + everyone else's count". This is not hidden in the front-end — it is invisible in DevTools
+- Legal-play hints are computed server-side (the front-end never implements pattern logic, so it can't say "legal" while the server says "illegal")
+- Optional auto-play
+- Feedback: your-turn highlight, play animations, bomb / rocket effects, one-card / two-card warnings, end-of-round animation
 
-> 关于 **三国杀**（需求里提到但未实现）：它的武将技能本质上是一套复杂的规则引擎
-> （触发时机 + 事件总线），工作量大致等于象棋 + 斗地主 + 狼人杀之和，
-> 也是最容易做成半成品烂尾的一个。建议放在最后。
+> About **Legends of the Three Kingdoms (三国杀)** — mentioned in the original request, not built: its hero skills are essentially a complex rules engine (trigger timing + event bus), roughly the size of xiangqi + Dou Dizhu + Werewolf combined, and the easiest to leave half-finished. Best left for last.
 
-**听歌房**
-- 全站一个厅：不管谁上线都在同一个厅里听。队列上限 50 首，服务端只维护「当前曲目 + 起播时间」
-- 排歌只能排**自己读得到**的音频；排进厅后全厅都能听（离开队列立刻失去播放权）
-- 播放位置由服务端权威给出，暂停/继续/切歌全厅同步；文件被删也不断声
-- **在线曲库（哔哩哔哩）**：直接搜 B 站视频，可以**排进队列，全厅同步播放**（第 41 轮从
-  「单人试听」升级）。音源由**服务端代理拉流** —— 浏览器只认识本站一个地址，
-  外链与 Cookie 都不出服务端，支持 Range 拖动进度条
-- 在线曲目**整首落盘缓存**（`data/tmp/online-audio/`，2GiB LRU）：首次排播时后台把整首搬到本地，
-  之后切歌、拖进度条、第二个人加入，首字节都来自磁盘。实测首字节 274ms（走上游）→ **6ms**（命中磁盘）
-- 同步精度不分曲目来源：在线曲目和文件曲目共用同一套「服务端权威位置 + 客户端漂移校正」，
-  没有为在线流另造一套时钟
-- **在线歌单**：搜到的在线曲目可以「加入歌单」收藏起来；歌单持久化在服务端、全站可见、成员共建，
-  支持新建/改名/删除、整单「播放全部」按收录顺序排进队列、单曲排进队列、移出已失效的曲目
-- 歌单详情和播放队列分开：改歌单不会打断正在播放的队列；歌单里的在线曲目保存标题/UP 主/时长快照
-- 播放器界面按主流音乐盒重做：左侧导航 + 歌单列表、正在播放英雄卡、常驻底部播放条（播放/暂停、
-  切歌、可拖动进度条、全局音量），在线曲库/队列/歌单详情各自成页
-- 在线曲库连不上时**降级成一句人话**（已排进队列的那首靠磁盘缓存继续放），文件区听歌完全不受影响
-- **电视端**：网页版提供独立大屏入口 `/tv/`（遥控器方向键焦点导航、在线搜索、队列）；另提供**原生 Android TV 客户端**（`tv-android/`，不依赖 WebView，含听歌房 + 短剧 + 投屏观看，详见 `tv-android/README.md`）
+**Music room**
+- One room for the whole site: whoever is online hears the same thing. Queue capped at 50 tracks; the server only keeps the current track and its start time
+- You can only queue audio you can read; once queued, everyone hears it (leaving the queue revokes playback rights immediately)
+- Playback position comes from the server; pause / resume / skip sync for everyone; deleting the file doesn't cut the sound
+- **Online library (Bilibili)**: search Bilibili videos and queue them for everyone to hear (upgraded from "solo preview" in round 41). Audio streams through a **server-side proxy** — the browser only ever sees this site's address, external URLs and cookies stay on the server, Range requests work for seeking
+- Online tracks are **cached whole on disk** (`data/tmp/online-audio/`, 2 GiB LRU): the first time a track is queued the server copies it in the background; after that, skips, seeks and second listeners hit disk. Measured first-byte time 274 ms (upstream) → **6 ms** (disk hit)
+- Sync precision is the same for online and file tracks: one "server-authoritative position + client drift correction" serves both, with no separate clock for streams
+- **Online playlists**: search results can be saved to playlists; playlists persist server-side, are visible site-wide and co-edited by members, with create / rename / delete, "play all" in saved order, queue a single track, and removal of dead tracks
+- Playlist detail and the playback queue are separate: editing a playlist never interrupts what's playing; online entries snapshot title / uploader / duration
+- Player UI rebuilt after mainstream music apps: left nav with playlists, a now-playing hero card, a persistent bottom bar (play/pause, skip, draggable progress, global volume); library, queue and playlist detail are separate pages
+- When the online library is unreachable it **degrades to a plain-language message** (tracks already queued keep playing from the disk cache); file-based listening is unaffected
+- **TV**: a dedicated big-screen web entry `/tv/` (D-pad focus navigation, online search, queue) plus a **native Android TV client** (`tv-android/`, no WebView, music room + short dramas + cast viewing; see `tv-android/README.md`)
 
-**短剧**
-- 红果短剧：**推荐流 / 搜索 / 剧详情与选集 / 播放**。从 Windows 桌面版「短剧播放器」（`guo-v1.2.36-windows-amd64`，Wails 应用）
-  移植进站内：原先要每台机器装 HEVC 扩展或跑本地 ffmpeg，现在解码与转码都收在服务端
-- 上游接口经服务端匿名 SDK（`openhongguo`，设备档案存 `data/drama/anonymous.json`）访问，浏览器只认识本服务同源地址；
-  播放模型在内存缓存 3 分钟（匿名设备配额很薄，同一集不反复解析）
-- 上游分集是 **cenc-aes-ctr 加密 + H.265（bytevc1）**：服务端 ffmpeg 按需**解密 + 转成 H.264/AAC faststart MP4**，
-  落盘缓存到 `data/tmp/drama/<分集>-<清晰度>.mp4`（默认上限 1.5GiB、按 mtime 淘汰；限 2 线程、同一时刻 1 个转码任务）；
-  转码期间前端轮询 `/api/drama/episodes/:id/playback` 并显示"正在转码"，就绪后把同源流地址交给 `<video>`
-- 清晰度可选 360p/480p/540p/720p/1080p，默认 480p（约 3~10 秒/集）；再点同一集直接读磁盘、秒开
-- 封面：上游给的是带签名的 HEIC，服务端改取免签的 JPEG 变体并做内存缓存（`/api/drama/cover?p=...`，slug 白名单防 SSRF）
-- 上游不可用时列表接口仍然 200 + `degraded:true` + 固定文案；服务端没有完整版 ffmpeg 时明确报"需要带 libx264 的完整版"
-- **片源并行分片下载**：加密片源先按 3~6 个 Range 并发拉到本地再喂 ffmpeg（上游 CDN 对单连接限速，参考 `zfdang/hongguo-open-player` 的实测结论），主地址失败自动换 `backup_url`
-- **风控冷却**：解析播放模型命中限流/匿名设备受限后 60 秒内不再打上游（冷却期间已缓存的集照常播放）
-- **观看进度精确到秒**：本地记录每部剧看到哪一集、第几秒（5 秒节流落盘），再点开自动续播并提示起点（兼容旧版"最近观看"数据）
-- **体验对齐参考项目**：最近搜索（保留 10 条）、多季短剧**全季切换**、播完自动连播下一集并在后台预取下一集、播放器快捷键（空格/K 暂停、←→ 5 秒、↑↓ 切集、F 全屏、M 静音）
-- **列表请求并发保护**：推荐流（冷启动约 5 秒）与搜索/重试共用请求序号，先发后到的旧响应不会覆盖新列表（避免"标题是搜索结果、列表却是推荐"）
-- **浏览器端冒烟**：`node scripts/drama-ui-test.mjs [截图目录]`（无头 Chrome，需本地服务端 + 测试账号 `dramaui`）——登录 → 桌面双击「短剧」→ 推荐流 → 搜索「老板」→ 剧详情 → 点第 1 集进播放器，全程截图并断言无 console.error；本机没有 ffmpeg 时断言播放器给出 `FFMPEG_MISSING` 诚实降级
-- **面向低速 NAS 的转码调优**（实测机：Amlogic S922X 6 核 ARMv8，容器限 3 核、512MiB）：
-  480p `veryfast/crf26/2 线程` 一集（55 秒片长）约 **16 秒**，产物约 1.8MiB，转码峰值内存约 208MiB；
-  对比实测：容器只给 1.5 核时同样参数要 37 秒（**CPU 配额是主要瓶颈**，放宽配额比改预设更有效）；
-  `-threads` 2 已能吃饱 3 核，开 4 线程反而降到 20 秒；`ultrafast` 约 11 秒但产物 5.7MiB（3 倍多），故默认不用
-- **转码进度与预热**：解析 `ffmpeg -progress` 把 0~100 进度显示在播放页；打开剧详情 1.2 秒后自动预热最可能播放的那一集；
-  预热请求（`?warm=1`）是低优先级——真实播放请求一到，服务端立刻终止/移除预热任务，把唯一的转码位让出来
-- 可调环境变量：`WL_FFMPEG_PATH`、`WL_DRAMA_CACHE_BYTES`、`WL_DRAMA_TRANSCODE_CONCURRENCY`、`WL_DRAMA_DEVICE_FILE`、
-  `WL_DRAMA_X264_PRESET`（默认 `veryfast`）、`WL_DRAMA_X264_CRF`（默认 `26`）、`WL_DRAMA_THREADS`（默认 `2`）；
-  容器 CPU 配额见 `deploy/.env.example` 的 `WL_APP_CPUS` 说明
+**Short dramas**
+- Hongguo short dramas: **feed / search / detail with episode picker / playback**. Ported from the Windows "short-drama player" (`guo-v1.2.36-windows-amd64`, a Wails app) into the site: instead of installing HEVC extensions or running local ffmpeg on every machine, decoding and transcoding now live on the server
+- The upstream API is reached through a server-side anonymous SDK (`openhongguo`, device profile in `data/drama/anonymous.json`); the browser only sees same-origin endpoints
+- Playback models are cached in memory for 3 minutes (anonymous device quota is thin; the same episode isn't resolved twice)
+- Upstream episodes are **cenc-aes-ctr encrypted + H.265 (bytevc1)**: server-side ffmpeg **decrypts and transcodes on demand to H.264/AAC faststart MP4**, cached to `data/tmp/drama/<episode>-<quality>.mp4` (default cap 1.5 GiB, evicted by mtime; 2 threads, one transcode at a time); the page polls `/api/drama/episodes/:id/playback` and shows "transcoding", then hands the same-origin stream URL to `<video>`
+- Qualities 360p / 480p / 540p / 720p / 1080p, default 480p (about 3–10 s per episode); clicking the same episode again reads from disk instantly
+- Covers: upstream serves signed HEIC, so the server requests the unsigned JPEG variant and memory-caches it (`/api/drama/cover?p=...`, slug whitelist against SSRF)
+- When upstream is unavailable the list endpoint still returns 200 with `degraded:true` and a fixed message; without a full ffmpeg the server says "needs a full ffmpeg with libx264"
+- **Parallel range download of sources**: encrypted sources are fetched with 3–6 concurrent Range requests before feeding ffmpeg (the upstream CDN throttles per connection, per the measurements in `zfdang/hongguo-open-player`); the primary URL falls back to `backup_url`
+- **Cooldown**: after a rate limit or anonymous-device restriction from upstream, upstream isn't touched for 60 s (already-cached episodes still play)
+- **Watch progress to the second**: the episode and second are remembered locally (writes throttled to every 5 s); reopening resumes and shows where it starts (compatible with older "recently watched" data)
+- **Parity with the reference project**: recent searches (10 kept), full season switching, auto-play the next episode with background prefetch, player shortcuts (Space/K pause, ←→ 5 s, ↑↓ episodes, F fullscreen, M mute)
+- **Request ordering guard**: feed (about 5 s cold start), search and retries share a sequence number so an older response can't overwrite a newer list (no more "title says search results, list shows the feed")
+- **Browser smoke test**: `node scripts/drama-ui-test.mjs [screenshot dir]` (headless Chrome, local server + test account `dramaui`): login → double-click "短剧" on the desktop → feed → search "老板" → detail → episode 1 → player, screenshotting throughout and asserting zero console errors; without local ffmpeg it asserts the player degrades honestly with `FFMPEG_MISSING`
+- **Transcoding tuned for a slow NAS** (test machine: Amlogic S922X 6-core ARMv8, container limited to 3 cores / 512 MiB): 480p `veryfast/crf26/2 threads` takes about **16 s** per 55-second episode, output about 1.8 MiB, peak transcode memory about 208 MiB; comparison: with only 1.5 cores the same settings take 37 s (**CPU quota is the main bottleneck** — raising the quota beats changing presets); `-threads 2` already saturates 3 cores while 4 threads slow it to 20 s; `ultrafast` takes 11 s but produces 5.7 MiB (3× the size), hence not the default
+- **Progress and prewarming**: `ffmpeg -progress` is parsed into a 0–100 progress bar; opening the detail page prewarms the most likely episode after 1.2 s; prewarm requests (`?warm=1`) are low priority — a real playback request immediately cancels or removes a prewarm job and takes the single transcode slot
+- Tunables: `WL_FFMPEG_PATH`, `WL_DRAMA_CACHE_BYTES`, `WL_DRAMA_TRANSCODE_CONCURRENCY`, `WL_DRAMA_DEVICE_FILE`, `WL_DRAMA_X264_PRESET` (default `veryfast`), `WL_DRAMA_X264_CRF` (default `26`), `WL_DRAMA_THREADS` (default `2`); the container CPU quota is documented at `WL_APP_CPUS` in `deploy/.env.example`
 
-**局域网投屏（画面 + 声音）**
-- 桌面「投屏」应用：`getDisplayMedia` 抓屏 → `MediaStreamTrackProcessor` 取帧 → WebCodecs `VideoEncoder` 编 H.264
-  （Annex-B、`realtime`、无 B 帧、2 秒关键帧；720p@30 约 3.5Mbps，码率随分辨率/帧率缩放），不支持时回落 JPEG；
-  画质 1080p/720p/480p、帧率 10–60 fps，默认 720p@30；界面显示编码方式、帧率、码率与丢帧
-- 声音与画面共用一条 WebSocket：未压缩 PCM16 48kHz 立体声（`AudioWorklet` 每 20ms 一块，1.5Mbps），
-  二进制首字节 `0x01` 音频 / `0x02` H.264 / `0xFF` JPEG；浏览器用 `VideoDecoder` + WebAudio 播放（约 80ms 缓冲），顶栏可静音
-- 服务端只做转发，不解码不转码（`server/src/screen-cast.ts`）：校验包头/大小并限速，慢客户端按背压丢帧；
-  缓存最近一个 GOP（≤8MB）让新观众、新电视秒开；上限 4 路并发、每路 24 位观众、单帧 2MB；投屏状态只在内存
-- Android TV 原生客户端：顶栏「投屏」进入，列表 3 秒刷新；走 `/h264` 与 `/audio` 长流，MediaCodec 硬解输出到
-  TextureView（规避 YunOS 老机型 SurfaceView 打洞失效的黑屏），AudioTrack 播放；断线自动重连，返回键逐级退回；
-  另有 MJPEG（`/stream`）与快照（`/frame`）接口
-- 权限：所有入口需登录；WebSocket 校验同源 Origin（跨站 4403）；发起人或管理员可结束投屏；单用户同时只开 1 路
-- 反向控制通道已按协议预留（pointer/button/wheel/key，坐标归一化 0..1，白名单裁剪），默认关闭，界面未开放
+**LAN screen casting (video + audio)**
+- Desktop "投屏" app: `getDisplayMedia` captures the screen → `MediaStreamTrackProcessor` pulls frames → WebCodecs `VideoEncoder` encodes H.264 (Annex-B, `realtime`, no B-frames, 2 s keyframes; about 3.5 Mbps at 720p30, bitrate scaled with resolution and fps), falling back to JPEG when unsupported; quality 1080p / 720p / 480p, frame rate 10–60 fps, default 720p30; the UI shows codec, fps, bitrate and dropped frames
+- Audio shares one WebSocket with video: uncompressed PCM16 48 kHz stereo (`AudioWorklet`, one 20 ms block per message, 1.5 Mbps); the first byte of a binary frame is `0x01` audio / `0x02` H.264 / `0xFF` JPEG; browsers play it with `VideoDecoder` + WebAudio (about 80 ms buffer) and a mute button in the header
+- The server only forwards — no decoding, no transcoding (`server/src/screen-cast.ts`): it validates headers and size, rate-limits, drops frames under backpressure for slow viewers, caches the latest GOP (≤8 MB) so new viewers and TVs start instantly; caps: 4 concurrent casts, 24 viewers each, 2 MB per frame; cast state lives in memory only
+- Android TV client: "投屏" in the top bar, list refreshes every 3 s; `/h264` and `/audio` long streams, MediaCodec hardware decode into a TextureView (works around black screens on old YunOS boxes where SurfaceView punching fails), AudioTrack playback; auto-reconnect, back button steps back one level; MJPEG (`/stream`) and snapshot (`/frame`) endpoints exist too
+- Permissions: every entry point requires login; the WebSocket checks the same-origin Origin header (cross-site gets 4403); the initiator or an admin can stop a cast; one cast per user at a time
+- The reverse-control channel is reserved by protocol (pointer / button / wheel / key, normalised 0..1 coordinates, whitelist-clipped), off by default and not exposed in the UI
 
-> 选型：WebRTC 需要 SFU 且老电视没有 WebView/WebRTC；参考 scrcpy 的 H.264 + raw PCM 思路，落成 WebCodecs H.264 +
-> WebSocket 中继 + PCM16 音频——服务端零转码，浏览器与 Android TV 都能直接解；JPEG/MJPEG 仅作兼容回落。
+> Why this stack: WebRTC needs an SFU and old TVs have neither WebView nor WebRTC; following scrcpy's H.264 + raw PCM idea we ended up with WebCodecs H.264 + a WebSocket relay + PCM16 audio — zero transcoding on the server, decodable by both browsers and Android TV; JPEG/MJPEG exists only as a compatibility fallback.
 
-**管理与安全**
-- 邀请制注册、角色（创建者/管理员/成员）
-- **哈希链审计日志** + 数据库触发器禁改，可一键校验整条链
-- scrypt 口令哈希、httpOnly cookie 会话、登录失败审计
-- **任何格式的文件都能上传**（没有类型白名单）；文件真实类型按文件头（内容）判定、**不采信扩展名**——
-  预览只内联位图 / PDF / 文本 / 音视频，SVG 与未知内容一律走下载，防同源 XSS
-- **上传没有单文件大小上限**；唯一限制是磁盘余量（写完后至少要剩 2GB，否则拒绝并告诉你还差多少）——那是在保命，不是限额
-- **管理员两步验证（TOTP）**：自研实现，通过 RFC 6238 全部 6 条标准测试向量
-- **受控运维操作**：白名单式的固定动作（启停指定服务、按模板安装扩展），
-  **不提供任意命令终端**；参数只能来自白名单，命令不经过 shell；默认关闭
+**Admin & security**
+- Invite-only registration, roles (creator / admin / member)
+- **Hash-chained audit log** plus database triggers that block edits, whole-chain verification in one click
+- scrypt password hashing, httpOnly cookie sessions, failed-login auditing
+- **Any file type can be uploaded** (no type whitelist); the real type is sniffed from the content, **never from the extension** — previews inline only bitmaps / PDF / text / audio / video, while SVG and unknown content always download, preventing same-origin XSS
+- **No per-file upload size limit**; the only limit is free disk (at least 2 GB must remain after the write, otherwise it refuses and tells you how much is missing) — that's self-preservation, not a quota
+- **Admin two-factor auth (TOTP)**: hand-written, passes all 6 RFC 6238 standard test vectors
+- **Controlled ops**: fixed whitelisted actions (start / stop a given service, install an extension from a template), **no arbitrary shell**; parameters come only from whitelists and commands never pass through a shell; off by default
 
 </details>
 
 ---
 
-## 文档
+## Docs
 
-| 想了解 | 看这里 |
+> Documentation beyond this README is currently **Chinese-only** — machine translation works fine for most of it.
+
+| I want to know | Read |
 |---|---|
-| 现在有哪些功能 | 本文「它现在能做什么」 |
-| 从零部署到自己的机器 | [docs/部署指南.md](docs/部署指南.md) |
-| 一次真实部署的记录（含踩过的坑） | [docs/部署记录.md](docs/部署记录.md) |
-| 每轮改了什么、验证到什么程度 | [docs/迭代记录.md](docs/迭代记录.md) |
-| 为什么这么设计、绕过哪些坑 | [docs/开发纪实.md](docs/开发纪实.md)、本文「技术栈与关键决策」 |
-| 最初的需求原文 | [docs/需求.md](docs/需求.md) |
-| 全部文档索引 | [docs/README.md](docs/README.md) |
+| Which features exist | "What it does" above |
+| Deploying from scratch to my own machine | [docs/部署指南.md](docs/部署指南.md) |
+| A real deployment log (including the pits) | [docs/部署记录.md](docs/部署记录.md) |
+| What changed each round and how far it was verified | [docs/迭代记录.md](docs/迭代记录.md) |
+| Why it is designed this way and which pitfalls were sidestepped | [docs/开发纪实.md](docs/开发纪实.md), "Tech stack and key decisions" below |
+| The original request | [docs/需求.md](docs/需求.md) |
+| Full docs index | [docs/README.md](docs/README.md) |
 
 ---
 
-## 快速开始（本机开发）
+## Quick start (local dev)
 
-本机不需要 Docker：
+No Docker needed locally:
 
 ```bash
 pnpm install
-pnpm dev          # 后端 :3000 + 前端 :5173
+pnpm dev          # backend :3000 + frontend :5173
 ```
 
-打开 `http://127.0.0.1:5173`，首次会显示"创建管理员"。
+Open `http://127.0.0.1:5173` — the first run shows "create administrator".
 
-> `pnpm install` 走的是 `registry.npmmirror.com`（见 `.npmrc`）。如果你的网络能直连 npm 官方源，可以改掉。
+> `pnpm install` uses `registry.npmmirror.com` (see `.npmrc`). If your network can reach the official npm registry directly, change it.
 
-跑测试：
+Running tests:
 
 ```bash
-pnpm test                 # 跑全部（约 3-5 分钟，含真实浏览器那一项）
-pnpm test:fast            # 跳过需要浏览器的 ui-smoke-test
+pnpm test                 # everything (about 3-5 minutes, including the real-browser suite)
+pnpm test:fast            # skips ui-smoke-test, which needs a browser
 node scripts/run-all-tests.mjs --only chat-test,games-test
 ```
 
-单独跑某一项：`node scripts/run-all-tests.mjs --only chat-test`（会自己起服务端、用完清干净）；
-直接 `node scripts/xxx-test.mjs` 则需要后端已在 3000 端口跑着。
+To run a single suite: `node scripts/run-all-tests.mjs --only chat-test` (starts its own server and cleans up afterwards); calling `node scripts/xxx-test.mjs` directly expects a backend already listening on port 3000.
 
-全量 **43 个套件 / 5886 条断言**：
+Full run: **43 suites / 5,886 assertions**:
 
-| 测试 | 项数 | 验证内容 |
+| Suite | Cases | What it verifies |
 |---|---|---|
-| `xiangqi-test` | 69 | 规则引擎，**perft 深度 1/2/3/4 = 44 / 1920 / 79666 / 3290240** 精确匹配 |
-| `xiangqi-ai-test` | 36 | 机器人：**903 个随机局面上与规则引擎逐条差分**、棋力、时间预算、自对弈 |
-| `xiangqi-mate-test` | 11 | 九种杀法：**先确认"这确实是将死"，再断言名字** |
-| `games-test` | 84 | 象棋房间：80 手逐步与引擎差分、人机对战、三次重复判和、按人推送 |
-| `xiangqi-bot-test` | 12 | 人机对战：搜索跑在 Worker 里，**搜索期间 `/api/health` 的 p99 不被拖红**；卡死自愈 |
-| `game-isolation-test` | 31 | 三种游戏共用 `game_rooms` 一张表时的隔离（`board` 列含义不同） |
-| `doudizhu-test` | 109 | 全部牌型的正例与反例、比较规则、400 手自动对局 |
-| `doudizhu-room-test` | 58 | **手牌隐藏**、叫地主、出牌校验、自动打完整局 |
-| `doudizhu-ux-test` | 26 | 驱动动画的"这一手"标识与结算文案映射 |
-| `werewolf-test` | 274 | 身份分配随机性、隐藏信息、超时兜底、房主退房解散房间 |
-| `werewolf-route-test` | 59 | 9 个真实账号走 HTTP 全流程，逐个比对 view 有没有泄露 |
-| `draw-test` | 85 | 你画我猜引擎：计分/提示公式、阶段机、**视角裁剪逐视角断言**（词漏了游戏就死了）、选词随机性（本局不重复/跨局避开/分布多样性） |
-| `draw-room-test` | 103 | 你画我猜 HTTP 层：画笔写入口校验、猜词计分、SSE 实时同步与载荷形状、回合轮转清屏、**对局存档（谁画了什么词、那张画）**、轮数上限；用真库改时间戳加速超时推进 |
-| `board-test` | 31 | 留言板：谁能发/谁能标记已处理/谁能删（权限边界是这模块的命脉）、类型筛选、撤回语义 |
-| `poll-test` | 39 | 投票：一人一票与改票语义（全量替换）、关闭/截止两个定稿态、谁能关谁能删、实名结果聚合 |
-| `music-room-test` | 93 | 听歌房：排播权限（只能排自己读得到的音频）、切歌状态机（token 防旧上报）、文件删除不断声 |
-| `music-playlist-test` | 73 | 听歌房歌单：持久化与去重、成员共建权限边界、改名/删除仅创建者或管理员、播放全部按序入队并跳过失效文件、改歌单不动正在播放的队列 |
-| `music-online-test` | 186 | 哔哩哔哩在线曲库：搜索（剥 `<em>` 标签、`"4:30"` 转毫秒）、**SSRF 白名单**（12 种敌意 id 全 400）、服务端代理拉流（200/206 + content-range）、连续两次 Range 只打一次上游、**首页一条 cookie 都不下发时仍能搜出结果**、断网降级 |
-| `drama-test` | 114 | 在线短剧：封面 slug 白名单/清晰度挑选/Range 解析/缓存淘汰/片源地址白名单/并行分片下载（逐字节一致 + 忽略 Range 的整包回退）/风控冷却；转码 progress 字段取值与 ready=100；warm 预热参数；接口 401/400/409/404 与列表 degraded 形状；有网且服务端有 ffmpeg 时真跑 搜索→详情→并行下载→转码轮询→206 拉流（`ftyp` 校验）→416，没 ffmpeg 时验证 `FFMPEG_MISSING` 诚实降级 |
-| `typing-test` | 5669 | 打字练习：词库逐词校验（1280 词：无重复/纯字母/有释义/音标）、个人进度 upsert、错题本累加与清理、数据隔离 |
-| `whiteboard-test` | 21 | 白板：全员可读/作者可写、场景 JSON 形状校验（缺 elements/非 JSON/超 2MB 都拒） |
-| `screen-cast-test` | 106 | 局域网投屏：鉴权（401/4401）与跨站 Origin 4403、列表与 SSE、WS 收帧与缓存帧、非法帧丢弃、`/frame`、MJPEG 分帧、音频包 WS 中继与 `/audio` 长流、H.264 校验/中继/GOP 补发与 `/h264` 长流（H.264 模式 MJPEG 返回 409）、控制通道门控与裁剪、停投屏权限、一人一路 4409、超 2MB 帧断开 1009 |
-| `records-test` | 40 | 数据表存储层：未登录一律 401、路径穿越（编码 `../`/反斜杠/绝对路径/空字节）、两个用户互不可见、目录幂等删除 |
-| `documents-test` | 46 | 文档存储层：目录不存在与空目录要能区分、撞名自动换名而不覆盖旧稿、改名不覆盖、子目录列出、产物不引用外网 |
-| `ported-apps-test` | 198 | 十四个移植应用冒烟 + **`@node` 直通**：页面可取/无外网依赖/存储往返/`data-app` 与路径一致；文件区里的真实文件能被应用读、原地改写（文件管理器里立刻是新内容）、别人读写 403、路径穿越 400、应用内删除会级联到文件区；kv 的**冒号键**（`contact:<uuid>`）写读、全量列表、null 残留不出现、删除幂等、非法键 400；十二个用汉化层的应用各挂了自己的字典文件且已构建进产物 |
-| `file-range-test` | 42 | HTTP Range：206/416/后缀段/**逐字节比对**（拖进度条拿到的就是那一段）、多段与语法错误退回整份、下载续传、带 Range 不放宽鉴权 |
-| `totp-test` | 36 | **RFC 6238 附录 B 的 6 条标准向量**全部匹配 |
-| `totp-ratelimit-test` | 13 | 两步登录限流按 IP / 按账号分桶，两个桶不互相污染 |
-| `admin-test` | 88 | 运维管控的权限门禁与参数白名单 |
-| `ops-runner-test` | 43 | 执行器的独立白名单校验 |
-| `admin-e2e-test` | 71 | 两步验证绑定/确认/关闭、秘密不外泄 |
-| `e2e-test` | 64 | 文件分片续传、秒传、**任何格式上传（内容定类型）**、跨空间隔离、路径穿越 |
-| `upload-limit-test` | 11 | 磁盘余量守卫（余量不足时拒绝并告知差多少） |
-| `upload-resilience-test` | 42 | 上传稳定性：崩溃残尾截断 / 磁盘落后偏移回退 / 相同分片幂等重试（异字节仍 409）/ 并发同一分片不写坏 / `complete` 重放返回同一 nodeId |
-| `client-update-test` | 16 | 桌面客户端热更新源：清单 204/200 与绝对下载地址、无需登录、下载字节一致、`no-store`、路径穿越与清单外文件 404 |
-| `esp32sim-test` | 60 | ESP32 模拟器静态应用：页面/脚本无外网依赖、CSP 兼容（无内联脚本/事件）、WASM 哈希与魔数、xterm/ROM/全部 23 演示固件可访问、内置目录完整、下拉框无本机 file input、不注册多余 `/api/esp32sim/*` |
-| `esp32sim-browser-test` | 17 | 真实 Chrome：桌面壳打开、23 个演示就绪；WASM 启动 hello 输出 `Hello world!`；下拉框从平台共享文件系统读到测试文件并展示内置固件，手动选择 hello 固件也能启动，无页面异常 |
-| `typewords-test` | 87 | TypeWords：同步接口鉴权/校验/用户隔离；静态 SPA 可访问、无内联脚本/importmap（CSP 兼容）、深层路由回退、缺失资源 404；5 套词库长度与结构、音频/依赖库同源、统计脚本已移除 |
-| `typewords-browser-test` | 13 | 真实 Chrome：中文界面与词库可见、无外网请求/异常；IndexedDB 按用户命名；选择 CET-4 开始练习进入 `/practice-words/1`；dict 状态同步到服务端；清空本地存储后从服务端恢复进度 |
-| `ratelimit-test` | 12 | 真打满阈值的限流 |
-| `image-tools-test` | 37 | 图片转换/缩放/压缩，含"透明转 JPEG 不能变黑" |
-| `tools-extra-test` | 67 | 工具集扩展：PDF、文本、抽签 |
-| `csv-parser-test` | 33 | CSV/TSV 解析：引号内换行、转义引号、分隔符自动识别 |
-| `office-edit-test` | 26 | Word/Excel 在线编辑：保存、权限、并发写、内容去重的引用计数 |
-| `convert-test` | 32 | 与 Gotenberg 的接口契约（用一个假服务验证，不需要真装） |
-| `chat-test` | 111 | SSE 实时推送、中文全文检索、撤回不留正文、加人/退群、引用快照、@ 未读 |
-| `realtime-test` | 34 | 在线状态：**连接表说了算**（库里痕迹全抹掉仍显示在线）、断线立刻变灰 |
-| `ledger-test` | 201 | 金额精度、状态机不许跳步、分摊合计、CSV 注入防护、活动汇总与逐笔对账 |
-| `assets-test` | 93 | 可用量算而不存、事务内防超借、逾期派生、退役保留历史 |
-| `user-admin-test` | 82 | 管理员改成员、安全红线拒绝路径、借还记录的作废与恢复 |
-| `health-test` | 25 | 健康检查：写探针、磁盘余量、**增量审计链**、审计表**真的**不可改删 |
-| `health-degraded-test` | 6 | 磁盘告急时必须 503（把底线设成 1 PiB，断言与机器实际余量无关） |
-| `cert-health-test` | 12 | 证书剩余天数进健康检查；快到期只 `degraded` 不 503；换证书后按 mtime 立刻生效 |
-| `db-migrate-test` | 21 | **4 个真子进程同时迁移一个空库**，只迁一次、没有 `duplicate column` |
-| `video-seek-test` | 12 | **真浏览器里录一段视频→上传→播放→拖进度条**：`seeked` 位置到位、画面就绪、网络层确认拿到 206 |
-| `ui-smoke-test` | 551 | **在真实 Chrome 里开窗口、发消息、记一笔账、走一步棋、跟机器人下一盘、登记物品、引用与 @、画一笔看对面收到**；新建表格/文档走的是移植应用的 iframe（`@node` 直通、`#/edit/` 路由、带结构的 docx 不退只读）；另数 `AudioContext` 的声源，确认开窗/试听真在发声、静音后一声不出；用假的 `Notification` 验后台提醒；**全量应用在 390/320/844×390/768 视口下的横向溢出与 iframe 内部溢出回归** |
-| `open-file-test` | 35 | **文件 → 内置应用的整条链路（真实 Chrome）**：双击 .docx/.pptx 打开的是对应移植应用的 iframe（`/documents/?`、`/presentation/?`、带 `@node` 直通路径，应用进入 `#/edit/`）；右键菜单的默认项写明应用名、「打开方式」对话框列出全部应用且不兼容的置灰；把文件**拖进**应用窗口就地打开，拖一个打不开的过去会明确提示而不是装没看见 |
+| `xiangqi-test` | 69 | Rules engine; **perft depth 1/2/3/4 = 44 / 1920 / 79666 / 3290240** matches exactly |
+| `xiangqi-ai-test` | 36 | The bot: **differential comparison against the rules engine on 903 random positions**, strength, time budget, self-play |
+| `xiangqi-mate-test` | 11 | Nine mate patterns: **first confirm it really is mate, then assert the name** |
+| `games-test` | 84 | Xiangqi rooms: 80 plies step-by-step against the engine, bot games, threefold repetition, per-player push |
+| `xiangqi-bot-test` | 12 | Bot games: search runs in a Worker, **`/api/health` p99 stays clean during a search**; stuck-search self-healing |
+| `game-isolation-test` | 31 | Three games sharing one `game_rooms` table (the `board` column means different things) |
+| `doudizhu-test` | 109 | Positive and negative cases for every pattern, comparison rules, 400 auto-played hands |
+| `doudizhu-room-test` | 58 | **Hand hiding**, bidding, play validation, a full auto-played game |
+| `doudizhu-ux-test` | 26 | Animation-driving "this play" flags and end-of-round copy mapping |
+| `werewolf-test` | 274 | Role randomness, hidden information, timeout fallbacks, room dissolves when the host leaves |
+| `werewolf-route-test` | 59 | 9 real accounts over HTTP, checking each view for leaks |
+| `draw-test` | 85 | Draw-and-guess engine: scoring / hint formulas, phase machine, **per-view redaction** (leak the word and the game is dead), word-pick randomness |
+| `draw-room-test` | 103 | Draw-and-guess over HTTP: stroke write validation, guess scoring, SSE sync and payload shape, round rotation clears the canvas, **match archive**, round cap; timestamps edited directly in the DB to fast-forward timeouts |
+| `board-test` | 31 | Message board: who can post / mark resolved / delete (permission edges are this module's lifeline), type filters, recall semantics |
+| `poll-test` | 39 | Polls: one vote per person and change semantics (full replace), closed vs expired as two final states, who can close / delete, named result aggregation |
+| `music-room-test` | 93 | Music room: queue rights (only audio you can read), skip state machine (token blocks stale reports), deleting a file doesn't cut the sound |
+| `music-playlist-test` | 73 | Playlists: persistence and dedupe, co-editing permission edges, rename / delete only by creator or admin, play-all in order skipping dead files, editing a playlist doesn't touch the live queue |
+| `music-online-test` | 186 | Bilibili online library: search (strips `<em>`, converts `"4:30"` to ms), **SSRF allowlist** (12 hostile ids all 400), server-side proxying (200/206 + content-range), two consecutive Range requests hit upstream once, **still searches when the front page hands out zero cookies**, offline degradation |
+| `drama-test` | 114 | Short dramas: cover slug allowlist / quality picker / Range parsing / cache eviction / source URL allowlist / parallel range download (byte-identical + whole-body fallback when Range is ignored) / cooldown; transcode `progress` field range and ready=100; `warm` parameter; 401/400/409/404 and the degraded list shape; with network + server ffmpeg, runs search → detail → parallel download → transcode poll → 206 fetch (`ftyp` check) → 416; without ffmpeg it checks for the honest `FFMPEG_MISSING` |
+| `typing-test` | 5669 | Typing practice: every word in the dictionary (1,280 words: no duplicates, letters only, has a gloss, has phonetics), progress upsert, wrong-answer accumulation and clearing, data isolation |
+| `whiteboard-test` | 21 | Whiteboard: everyone reads / only the author writes, scene JSON shape validation (missing elements / not JSON / over 2 MB all rejected) |
+| `screen-cast-test` | 106 | LAN casting: auth (401/4401) and cross-site Origin 4403, list and SSE, WS frame receive and cache, illegal frame dropped, `/frame`, MJPEG framing, audio packet relay and `/audio` long stream, H.264 validation / relay / GOP replay and `/h264` long stream (MJPEG returns 409 in H.264 mode), control channel gating and clipping, stop-cast permission, one cast per user 4409, frames over 2 MB close with 1009 |
+| `records-test` | 40 | Table storage: 401 when logged out, path traversal (encoded `../`, backslash, absolute path, null byte), two users can't see each other, idempotent folder delete |
+| `documents-test` | 46 | Document storage: missing folder vs empty folder must be distinguishable, name collisions rename automatically instead of overwriting, rename never overwrites, subdirectories listed, output never references external sites |
+| `ported-apps-test` | 198 | Fourteen ported apps smoke test + **`@node` pass-through**: pages fetch, no external dependencies, storage round trips, `data-app` matches the path; real files in the file space can be read and edited in place by apps (the file manager sees the new content immediately), other users get 403, path traversal 400, deleting inside an app cascades to the file space; kv **colon keys** (`contact:<uuid>`) read / write, full listing, no null residue, idempotent delete, invalid key 400; the twelve localised apps each ship their dictionary file built into the output |
+| `file-range-test` | 42 | HTTP Range: 206/416/suffix ranges/**byte-for-byte comparison** (what you get seeking is exactly that slice), multi-range and syntax errors fall back to the whole file, download resume, Range doesn't loosen auth |
+| `totp-test` | 36 | All **6 standard vectors from RFC 6238 Appendix B** match |
+| `totp-ratelimit-test` | 13 | 2FA login throttling bucketed by IP and by account; buckets don't pollute each other |
+| `admin-test` | 88 | Ops-control permission gates and parameter whitelists |
+| `ops-runner-test` | 43 | The runner's independent whitelist validation |
+| `admin-e2e-test` | 71 | 2FA bind / confirm / disable, secrets never leak |
+| `e2e-test` | 64 | Chunked upload resume, instant upload, **any file type upload (content decides type)**, cross-space isolation, path traversal |
+| `upload-limit-test` | 11 | Disk headroom guard (refuses and reports the shortfall) |
+| `upload-resilience-test` | 42 | Upload stability: truncating a crashed tail / rolling back a lagging offset / idempotent retry of the same chunk (different bytes still 409) / concurrent writes to one chunk / `complete` replay returns the same nodeId |
+| `client-update-test` | 16 | Desktop client update feed: manifest 204/200 and absolute download URL, no login needed, byte-identical download, `no-store`, path traversal and files outside the manifest 404 |
+| `esp32sim-test` | 60 | ESP32 simulator static app: no external dependencies in pages or scripts, CSP compliance (no inline scripts or handlers), WASM hash and magic, xterm / ROMs / all 23 demo firmware reachable, built-in catalog complete, dropdowns contain no local file input, no stray `/api/esp32sim/*` |
+| `esp32sim-browser-test` | 17 | Real Chrome: opens from the desktop, 23 demos ready; WASM hello prints `Hello world!`; dropdown reads a test file from the platform file space and lists built-in firmware, manually picking hello firmware also boots, no page errors |
+| `typewords-test` | 87 | TypeWords: sync endpoint auth / validation / user isolation; static SPA reachable, no inline scripts or importmap (CSP-safe), deep-route fallback, missing assets 404; 5 word lists length and structure, audio and libraries same-origin, analytics scripts removed |
+| `typewords-browser-test` | 13 | Real Chrome: Chinese UI and word lists visible, no external requests or errors; IndexedDB named per user; pick CET-4 and practice enters `/practice-words/1`; dict state syncs to the server; clearing local storage restores progress from the server |
+| `ratelimit-test` | 12 | Rate limits that really hit the threshold |
+| `image-tools-test` | 37 | Image convert / resize / compress, including "transparent to JPEG must not turn black" |
+| `tools-extra-test` | 67 | Extended toolbox: PDF, text, random draws |
+| `csv-parser-test` | 33 | CSV/TSV parsing: newlines inside quotes, escaped quotes, delimiter auto-detection |
+| `office-edit-test` | 26 | Word / Excel online editing: save, permissions, concurrent writes, dedupe reference counting |
+| `convert-test` | 32 | The interface contract with Gotenberg (verified against a fake service, no real install needed) |
+| `chat-test` | 111 | SSE push, Chinese full-text search, recall leaves no body, add/leave group, quote snapshots, @-mention unread |
+| `realtime-test` | 34 | Presence: **the connection table is the source of truth** (still online after erasing all DB traces), disconnect turns grey immediately |
+| `ledger-test` | 201 | Amount precision, state machine forbids skipping, split totals, CSV injection guard, event summaries reconciled entry by entry |
+| `assets-test` | 93 | Availability computed not stored, over-lending blocked in a transaction, overdue derived, retiring keeps history |
+| `user-admin-test` | 82 | Admins editing members, safe red-line rejection paths, loan record void and restore |
+| `health-test` | 25 | Health check: write probe, disk headroom, **incremental audit chain**, audit table **really** can't be edited or deleted |
+| `health-degraded-test` | 6 | Must return 503 when disk is critical (threshold set to 1 PiB so the assertion doesn't depend on the machine) |
+| `cert-health-test` | 12 | Certificate days-left in the health check; near expiry degrades without 503; a new certificate takes effect immediately by mtime |
+| `db-migrate-test` | 21 | **4 real child processes migrating one empty database at once**: migrates once, no `duplicate column` |
+| `video-seek-test` | 12 | **In a real browser: record a video → upload → play → drag the seek bar**: `seeked` lands where asked, the picture is ready, the network layer really sees a 206 |
+| `ui-smoke-test` | 551 | **In real Chrome: open a window, send a message, record an expense, make a xiangqi move, play a full game against the bot, register an item, quote and @, draw a stroke and see it arrive on the other side**; new tables and documents go through the ported apps' iframes (`@node` pass-through, `#/edit/` route, structured docx not reverted to read-only); also counts `AudioContext` sources to confirm windows and previews really make sound and mute really silences them; fake `Notification` verifies background alerts; **overflow regression for every app at 390 / 320 / 844×390 / 768 viewports, plus inside iframes** |
+| `open-file-test` | 35 | **File → built-in app, the whole chain (real Chrome)**: double-clicking .docx/.pptx opens the matching ported app iframe (`/documents/?`, `/presentation/?`, with an `@node` pass-through path; the app enters `#/edit/`); the default context-menu entry names the app, "Open with" lists every app and greys out the incompatible ones; dragging a file **into** an app window opens it in place, and dragging one that can't open says so instead of pretending |
 
-`ui-smoke-test` 用 DevTools 协议驱动系统里的 Chrome/Edge，
-验证界面**确实渲染出来了**（不是构建成功就算），并且**真的能操作**；
-每个操作都会再用 API 查一遍后端，确认状态确实被持久化 —— 不是前端乐观更新。
-（它需要一个真实的 Chrome，所以 CI 里跳过，其余套件都在 CI 里跑。）
+`ui-smoke-test` drives the system Chrome/Edge over the DevTools protocol and verifies the UI **actually rendered** (not just that the build succeeded) and **actually works**; after every action it re-checks the backend through the API to confirm the state was persisted rather than optimistically updated in the front-end. (It needs a real Chrome, so it is skipped in CI; every other suite runs there.)
 
-依赖 `data/` 的测试需要干净数据库（首次运行才能自举创建管理员），
-`run-all-tests.mjs` 会自动处理：每个端到端测试前重启服务并清空 `data/`。
+Tests that depend on `data/` need a clean database (the first run bootstraps the administrator), which `run-all-tests.mjs` handles: it restarts the server and clears `data/` before each end-to-end test.
 
-启用 perft 深度 4（较慢，约 30 秒）：
+Enabling perft depth 4 (slower, about 30 seconds):
 
 ```bash
 XIANGQI_PERFT4=1 node scripts/xiangqi-test.mjs
@@ -369,9 +330,9 @@ XIANGQI_PERFT4=1 node scripts/xiangqi-test.mjs
 
 ---
 
-## 桌面客户端（Tauri 2）
+## Desktop client (Tauri 2)
 
-`client/` 是独立的 Tauri 2 壳工程（不并入 pnpm workspace，避免影响服务端 Docker 构建）。
+`client/` is a standalone Tauri 2 shell project (deliberately outside the pnpm workspace so it can't disturb the server's Docker build).
 
 ```bash
 cd client
@@ -379,209 +340,186 @@ npm install --registry=https://registry.npmmirror.com
 npx tauri build
 ```
 
-- 安装包：`client/src-tauri/target/release/bundle/nsis/社团空间_0.1.0_x64-setup.exe`
-- 免安装可执行文件：`client/src-tauri/target/release/club-space-client.exe`
-- 服务器地址保存在 `%APPDATA%\cn.clubspace.client\server-url.txt`；菜单「社团空间 → 切换服务器…」（`Ctrl+Shift+S`）、「检查更新…」（`Ctrl+Shift+U`）
-- 热更新发布：`npx tauri build`（带签名私钥）后 `node scripts/publish-update.mjs`，上传到 NAS `data/updates/`；客户端通过 `/api/client/update` 拉取清单并校验签名
-- 外网入口依赖设备登录同一 Tailscale 账号；局域网入口依赖已安装社团内网根证书
-- 详细说明与移动端构建命令见 [`client/README.md`](client/README.md)
+- Installer: `client/src-tauri/target/release/bundle/nsis/社团空间_0.1.0_x64-setup.exe`
+- Portable executable: `client/src-tauri/target/release/club-space-client.exe`
+- Server address is stored in `%APPDATA%\cn.clubspace.client\server-url.txt`; menu "社团空间 → Switch server…" (`Ctrl+Shift+S`), "Check for updates…" (`Ctrl+Shift+U`)
+- Releasing a hot update: `npx tauri build` (with the signing key) then `node scripts/publish-update.mjs`, uploading to `data/updates/` on the NAS; clients fetch the manifest through `/api/client/update` and verify the signature
+- The internet entry point requires the device to be logged into the same Tailscale account; the LAN entry point requires the club root certificate to be installed
+- Details and mobile build commands are in [`client/README.md`](client/README.md)
 
-## 部署到 NAS
+## Deploying to a NAS
 
-见 [docs/部署指南.md](docs/部署指南.md)。简要：
+See [docs/部署指南.md](docs/部署指南.md). In short:
 
 ```bash
 cd deploy
-# 1) 生成内网 CA 与证书（含 IP SAN）。
-#    ⚠️ 把 IP 换成 NAS 的实际地址，端口与下面 .env 里填的保持一致
+# 1) Generate the internal CA and certificates (with IP SANs).
+#    ⚠️ Replace the IP with your NAS address; keep ports in sync with the .env below
 cd ca && WL_HOST_IP=192.168.1.100 WL_HTTPS_PORT=9443 WL_ONBOARD_PORT=8080 ./gen-certs.sh && cd ..
-# 2) 配置。至少填 WL_SESSION_SECRET，并按第 3 节填好端口与引导页地址
+# 2) Configure. At minimum set WL_SESSION_SECRET, and fill in ports and the onboarding URL per section 3
 cp .env.example .env && ${EDITOR:-vi} .env
-# 3) 数据目录的属主必须对齐容器内的 uid 10001，否则容器能起来但写不进数据
+# 3) The data directory must be owned by uid 10001 inside the container, or it starts but can't write
 sudo mkdir -p /vol1/docker/wl-club/data && sudo chown -R 10001:10001 /vol1/docker/wl-club/data
-# 4) 启动
+# 4) Start
 docker compose up -d --build
 ```
 
-然后引导成员装根证书，见 [docs/证书分发.md](docs/证书分发.md)。
+Then help members install the root certificate — see [docs/证书分发.md](docs/证书分发.md).
 
 ---
 
-## 技术栈与关键决策
+## Tech stack and key decisions
 
-| 层 | 选型 | 为什么 |
+| Layer | Choice | Why |
 |---|---|---|
-| 前端 | Vue 3.5 + TypeScript + Vite + Pinia | 全部 MIT、当前主线版本（已实测核实） |
-| 窗口管理 | **自研** | 评测过 winbox（2023 停更）、golden-layout（2022 停更）、OS.js（强锁定），都无法满足"自由重叠窗口 + 任务栏 + 贴边分屏"，皮肤类库（98.css 等）只有外观 |
-| 棋盘 | **自研 SVG** | 同上：能画对河界/九宫/位置标记，且完全可控 |
-| 象棋规则 | **自研 + perft 验证** | 上游库版本线无法核实（本机拿不到 GitHub/npm 官方源），而规则正确性不能押在无法核实的依赖上 |
-| 后端 | Node.js 24（容器与本机，见 `.nvmrc`） + Fastify 5 | 用 Node 原生类型剥离直接跑 `.ts`，无编译步骤 |
-| 数据库 | **`node:sqlite`**（内置，WAL） | 省掉一个 250-400MB 的 Postgres 容器；本机无 Docker 也能原生跑 |
-| 口令哈希 | `node:crypto` scrypt | 避开 argon2 的原生编译依赖 |
-| 会话 | httpOnly cookie + 服务端会话表 | 可即时吊销；localStorage 里的 JWT 做不到 |
-| 实时推送 | **SSE 而非 WebSocket** | 零依赖、EventSource 自带断线重连、绕开 WebSocket 的代理 Upgrade 配置坑（详见下文） |
-| 局域网投屏 | WebCodecs H.264 + WebSocket 中继 + PCM16 | 服务端零转码；浏览器 `VideoDecoder` 与 TV `MediaCodec` 解同一条流；WebRTC 需 SFU，老电视也无 WebView/WebRTC |
-| 中文检索 | SQLite **FTS5 trigram** | unicode61 会把整串中文当成一个词（搜不到），trigram 支持子串匹配，且零额外容器 |
-| 金额 | **整数「分」** | 浮点在记账里是灾难：几十笔后余额对不上，用户会认为"软件算错了" |
-| PDF | **pdf-lib (MIT)** | 事实核查发现 PyMuPDF 是 AGPL-3.0/商业双授权，闭源分发会触发传染 |
-| 时间口令 | **自研 TOTP** | 算法几十行，且 RFC 6238 有公开测试向量可以逐条验证 |
-| 存储 | 内容寻址（SHA-256）+ 引用计数 | 自然获得去重与秒传；blob 不可变，备份无撕裂问题 |
-| 反向代理 | Caddy 2 | 单二进制、几十 MB 内存、流式转发不缓冲请求体 |
+| Front-end | Vue 3.5 + TypeScript + Vite + Pinia | All MIT, current mainline versions (verified by measurement) |
+| Window management | **Hand-written** | Evaluated winbox (unmaintained since 2023), golden-layout (2022), OS.js (heavy lock-in) — none do "free overlapping windows + taskbar + edge snapping"; skin libraries (98.css etc.) are looks only |
+| Board | **Hand-written SVG** | Same: gets the river, palace and position marks right, and stays fully under control |
+| Xiangqi rules | **Hand-written + perft** | Upstream library versions couldn't be verified (no official GitHub/npm access from the build machine), and rules correctness must not rest on an unverifiable dependency |
+| Back-end | Node.js 24 (container and local, see `.nvmrc`) + Fastify 5 | Runs `.ts` directly via Node's native type stripping — no build step |
+| Database | **`node:sqlite`** (built-in, WAL) | Saves a 250–400 MB Postgres container; runs natively without Docker |
+| Password hashing | `node:crypto` scrypt | Avoids argon2's native build dependency |
+| Sessions | httpOnly cookie + server-side session table | Instantly revocable; a JWT in localStorage can't be |
+| Real-time | **SSE, not WebSocket** | Zero dependencies, EventSource reconnects by itself, sidesteps the proxy `Upgrade` class of bugs (see below) |
+| LAN casting | WebCodecs H.264 + WebSocket relay + PCM16 | Zero server transcoding; browsers' `VideoDecoder` and TV `MediaCodec` decode one stream; WebRTC needs an SFU and old TVs have no WebView/WebRTC |
+| Chinese search | SQLite **FTS5 trigram** | unicode61 treats a whole Chinese run as one token (unsearchable); trigram gives substring matching with no extra container |
+| Money | **Integer cents** | Floats are a disaster in bookkeeping: after a few dozen entries the balance won't match and users conclude "the software can't add" |
+| PDF | **pdf-lib (MIT)** | Due diligence found PyMuPDF is AGPL-3.0/commercial dual-licensed, which would taint closed-source distribution |
+| Time-based codes | **Hand-written TOTP** | A few dozen lines, and RFC 6238 publishes test vectors you can check one by one |
+| Storage | Content addressing (SHA-256) + refcounts | Free dedupe and instant upload; immutable blobs mean backups can't tear |
+| Reverse proxy | Caddy 2 | Single binary, tens of MB of RAM, streams request bodies without buffering |
 
-### 几个刻意的"不做"
+### Deliberate non-goals
 
-- **不用 Postgres / Redis / 消息队列**：单进程 + 10-100 人的规模用不上，但会固定吃掉几百 MB —— 而 NAS 留给业务容器的只有 2-4GB。
-- **不用子域名**：家用路由器不解析 `*.nas.lan`，子域方案在真实网络里跑不起来。收敛到单一 origin + 路径路由，顺带拿到同源（无 CORS）、单证书、Service Worker 作用域在根。
-- **重任务不常驻**：LibreOffice 单实例 1-2GB、ffmpeg 吃满 CPU，常驻必然 OOM 并连带杀掉 NAS 的存储服务。改成按需拉起、用完即停。
-- **不提供网页版任意命令终端**：需求原文要"管理员对 Docker 最高权限操控"，但能操作 Docker 就等于能拿到宿主机 root（起一个挂载宿主根目录的 privileged 容器即可）。所以实现的是一组**枚举好的固定操作** + 参数白名单 + TOTP 二次验证。"允许输入命令再拦截危险命令"这种黑名单思路永远能被绕过（`find / -exec sh -c`、`docker run -v /:/host`），只有枚举才是可证明安全的。
-- **不做开放注册**：内网平台开放注册等于把入口交给任何一个能连上 WiFi 的人。首次运行自举创建管理员，之后一律持邀请码入场。
-
----
-
-## 已知限制（如实列出）
-
-这些都是设计取舍或平台约束，不是待修的 bug：
-
-1. **浏览器无法拦截 Win 键、Alt+Tab** —— 所以"和 Windows 完全一致"在键位层面做不到 100%。平台内快捷键用 `Ctrl+Alt+*`（见"关于本平台"应用）。
-2. **无公网 ⇒ 浏览器推送通知（Web Push）不可用** —— 它依赖 FCM/Mozilla 的公网推送端点。通知只在页面打开时显示。关掉标签页就收不到，这个不粉饰。
-3. **视频"在线剪辑"是服务端处理**（裁剪、压缩、转封装），不是浏览器里的多轨实时预览 —— NAS 的 CPU 和内存撑不住后者。
-4. **格式转换依赖单独部署的转换服务**，默认未启用（内存原因）。
-5. **未装根证书的设备功能残缺** —— 见证书指南。
-6. **审计是"可检测的不可篡改"，不是"防 root 篡改"** —— 单台 NAS 上任何东西都能被 root 改。能做到的是：哈希链 + 触发器 + 链头外发，事后能查出被改过。
-7. **备份的离机副本依赖人工** —— 外接盘需要人换。没有任何自动化能替代"把盘带到另一个地方"这个物理动作。
-   **当前状态（2026-10-26 确认）**：这台 NAS 的 `WL_BACKUP_TARGET` 仍未配置，每次升级是「停服手工拷 `app.sqlite`（约 3MB）+ `WL_SKIP_BACKUP=1` 跳过备份闸门」，**不含 15GB blobs、也没有任何离机副本**。能恢复的只有数据库；文件区一旦损坏无法回滚。这是被明确接受的风险，不是待修 bug。
-8. **棋盘类游戏的房间状态用定向推送，不用广播**。象棋的棋盘本身是公开信息，但房间视图里的 `mySide`/`myTurn` 是**因人而异**的 —— 广播一份出去，对手收到的就是落子者的视角（`myTurn` 永远是 false，一步也点不动）。这条踩过，现在所有游戏都走 `pushTo` 按人推；斗地主与狼人杀更是必须如此（隐藏信息）。见 `pushXiangqiRoom` / `pushDoudizhuRoom` / `pushWerewolfRoom`。
-9. **娱乐项目还差三国杀**。象棋、斗地主、狼人杀都已完成。三国杀（6-10 周，武将技能本质是复杂规则引擎，最容易烂尾）未做 —— 它的工作量大致等于前三个之和。
-10. **管理员管控需要部署时显式启用**（环境变量 + TOTP 秘密），默认关闭。本机没有 Docker，所以**这条路径只有在 NAS 上才能真实验证** —— 我用可注入的执行器覆盖了权限、白名单、命令构造、审计这些安全逻辑，但"docker 命令真的跑通"未经验证。
-11. **在线曲库能不能用，不由这里的代码决定** —— 它依赖这台机器能出网，也依赖哔哩哔哩的未公开接口与它的 UA 策略。
-    已经实测过一次真实的静默故障：UA 版本被上游淘汰后，首页照样 200 却**一条 cookie 都不下发**，整条链路降级成"连不上"。
-    所以它的定位是"能连上就多一个来源，连不上不影响听歌"，不是承诺。自检命令：`node scripts/music-online-probe.mjs`
-    （退出码 0 = 这台机器现在可用）。见 [迭代记录第 40 轮](docs/迭代记录.md)。
-    第 41 轮起在线曲目进队列后**会占本机磁盘**做整首缓存（上限 2GiB，按最久未用淘汰；
-    第 42 轮起接入全站磁盘余量守卫，余量不足时降级为直连代理，且会回收中断下载留下的 .part），
-    播放不因磁盘不足而失败。版权立场：本项目为内网自用，
-    按使用者明确要求不做来源限制（对外提供服务前这一条必须重新评估）。
-12. **短剧能不能用，取决于上游与 ffmpeg** —— 依赖这台机器能出网、红果未公开接口与匿名设备配额的现状，
-    以及服务端有带 libx264/aac 的完整版 ffmpeg（应用镜像已 `apk add ffmpeg`）。转码是 CPU 密集操作
-    （限 2 线程、同一时刻 1 个任务），几个人同时点不同集会排队等几秒。和在线曲库一样，定位是"能连上就多一个来源"；
-    内容版权归原权利人，仅限内网自用，对外提供服务前必须重新评估。
-
-13. **投屏的画质与延迟取决于发送端与局域网** —— H.264 码流约 2–6 Mbps（720p@30 / 1080p@30）+ 1.5 Mbps PCM 音频；
-    编码看发送端浏览器（Chrome/Edge 桌面版支持 WebCodecs，不支持时回落 JPEG）；老电视建议 720p（TextureView 走 GPU 合成）。
-    抓屏与系统音频需要 HTTPS 安全上下文，并在共享弹窗勾选「共享系统音频 / 标签页音频」；WebView2 内 `getDisplayMedia`
-    受运行时策略限制，被拒时改用 Chrome / Edge 投屏。反向控制仅有服务端协议通道，界面未开放。
+- **No Postgres / Redis / message queue**: at one process and 10–100 users they buy nothing, but permanently eat several hundred MB — and a NAS leaves only 2–4 GB for app containers.
+- **No subdomains**: home routers don't resolve `*.nas.lan`, so subdomain schemes don't work in the real network. Collapsing to one origin + path routing also gives same-origin (no CORS), one certificate, and a Service Worker scoped at the root.
+- **Heavy tools are never resident**: one LibreOffice instance is 1–2 GB and ffmpeg saturates the CPU; resident, they guarantee OOM and take the NAS storage service down with them. They start on demand and stop when done.
+- **No arbitrary command terminal in the web UI**: the original request asked for "admin with full Docker control", but anyone who can drive Docker can get host root (start a privileged container mounting the host root). So the implementation is a set of **enumerated fixed operations** + parameter whitelists + TOTP. Blacklisting dangerous commands after allowing free text can always be bypassed (`find / -exec sh -c`, `docker run -v /:/host`); only enumeration is provably safe.
+- **No open registration**: open registration on a LAN platform hands the entrance to anyone who can join the WiFi. The first run bootstraps an administrator; after that, every account needs an invite code.
 
 ---
 
-## 目录结构
+## Known limitations (stated honestly)
+
+These are design trade-offs or platform constraints, not bugs waiting to be fixed:
+
+1. **Browsers can't intercept the Win key or Alt+Tab** — so "identical to Windows" can't be 100% true at the key level. In-platform shortcuts use `Ctrl+Alt+*` (see the "About" app).
+2. **No public internet ⇒ no Web Push** — it needs FCM/Mozilla endpoints on the public internet. Notifications only show while the page is open. Close the tab and they don't arrive; no sugar-coating.
+3. **"Online video editing" is server-side** (trim, compress, remux), not a multi-track preview in the browser — the NAS's CPU and memory can't sustain the latter.
+4. **Format conversion depends on a separately deployed conversion service**, off by default (memory reasons).
+5. **Devices without the root certificate get reduced functionality** — see the certificate guide.
+6. **Auditing is "detectably immutable", not "root-proof"** — on one NAS anything can be changed by root. What it does give is hash chain + triggers + external anchor of the chain head, so tampering is detectable after the fact.
+7. **Off-site backup copies depend on a human** swapping an external disk. No automation replaces physically carrying a disk somewhere else. **Current state (confirmed 2026-10-26)**: `WL_BACKUP_TARGET` on this NAS is still unset; every upgrade is "stop the service, copy `app.sqlite` (about 3 MB) by hand + `WL_SKIP_BACKUP=1` to skip the backup gate" — **without the 15 GB of blobs and with no off-site copy at all**. Only the database can be restored; if the file store is damaged there is no rollback. This is an explicitly accepted risk, not a bug waiting to be fixed.
+8. **Board-game room state is pushed per viewer, never broadcast**. The xiangqi board itself is public information, but `mySide`/`myTurn` in the room view **differ per player** — broadcast one copy and the opponent receives the mover's view (`myTurn` always false, nothing can be clicked). This was learned the hard way; every game now uses `pushTo` per player, and Dou Dizhu and Werewolf depend on it (hidden information). See `pushXiangqiRoom` / `pushDoudizhuRoom` / `pushWerewolfRoom`.
+9. **Still missing Legends of the Three Kingdoms**. Xiangqi, Dou Dizhu and Werewolf are done. 三国杀 (6–10 weeks; hero skills are essentially a complex rules engine and the easiest to abandon) is not — it's roughly as much work as the other three combined.
+10. **Admin ops controls must be enabled explicitly at deploy time** (env vars + a TOTP secret) and are off by default. There is no Docker on the dev machine, so **this path can only be truly verified on the NAS** — permissions, whitelists, command construction and auditing are covered with an injectable runner, but "the docker commands really execute" is unverified.
+11. **Whether the online music library works is not up to this code** — it depends on the machine having outbound internet and on Bilibili's undocumented endpoints and UA policy. One real silent failure has been observed: after upstream dropped a UA version, the front page still returned 200 but issued **not a single cookie**, degrading the whole chain to "can't connect". So its status is "if it connects, that's one more source; if not, listening still works", not a promise. Self-check: `node scripts/music-online-probe.mjs` (exit 0 = usable right now). See [round 40 in the iteration log](docs/迭代记录.md). Since round 41, queued online tracks **use local disk** for a whole-track cache (2 GiB cap, least-recently-used eviction; since round 42 wired into the site-wide disk headroom guard, falling back to a direct proxy when low and reclaiming `.part` files left by interrupted downloads), and playback never fails for lack of disk. Copyright stance: this project is for internal use; per the user's explicit instruction there is no source filtering (this must be re-evaluated before serving anyone outside).
+12. **Whether short dramas work depends on upstream and ffmpeg** — it needs outbound internet, the current state of Hongguo's undocumented API and anonymous-device quota, plus a full ffmpeg with libx264/aac on the server (the image runs `apk add ffmpeg`). Transcoding is CPU-heavy (2 threads, one job at a time), so several people picking different episodes queue up for a few seconds. Like the online library, it's "one more source if it connects"; content copyright belongs to the rights holders, internal use only, and this must be re-evaluated before serving anyone outside.
+13. **Cast quality and latency depend on the sender and the LAN** — H.264 streams run about 2–6 Mbps (720p30 / 1080p30) plus 1.5 Mbps PCM audio; encoding depends on the sender's browser (desktop Chrome/Edge support WebCodecs, otherwise it falls back to JPEG); old TVs should use 720p (TextureView composites on the GPU). Screen capture and system audio need an HTTPS secure context, and the share dialog must have "share system audio / tab audio" ticked; `getDisplayMedia` inside WebView2 is subject to runtime policy — if refused, cast from Chrome / Edge. Reverse control exists only as a server-side protocol channel and is not exposed in the UI.
+
+---
+
+## Repository layout
 
 ```
 Club_Space/
-├── server/                 # 后端（Node 24 + Fastify，直接跑 .ts）
+├── server/                 # backend (Node 24 + Fastify, runs .ts directly)
 │   └── src/
-│       ├── index.ts        # HTTP 入口：中间件、定时器、静态资源，以及尚未搬走的路由
-│       ├── routes/         # 已从 index.ts 抽出的路由模块（auth-guard / board / draw / app-storage）
-│       │                   #   app-storage.ts 是移植应用（数据表、文档）共用的文件接口
-│       ├── board.ts        # 留言板数据层
-│       ├── db.ts           # node:sqlite + schema 迁移（v1 文件 v2 聊天 v3 记账 v4 游戏 v5 两步验证）
-│       ├── auth.ts         # scrypt / 会话 / 邀请码 / RBAC
-│       ├── files.ts        # 文件树 / 内容寻址 / 分片上传
-│       ├── mime.ts         # 文件头嗅探（内容定类型；任何格式可传）
-│       ├── tools.ts        # 工具注册表 + 任务队列
-│       ├── audit.ts        # 哈希链审计
-│       ├── chat.ts         # 聊天数据层
-│       ├── realtime.ts     # SSE 推送中心
-│       ├── screen-cast.ts  # 局域网投屏中继（WebSocket 帧/音频 + /h264、/audio 长流）
-│       ├── ledger.ts       # 记账（整数分、状态机、分摊、CSV）
-│       ├── assets.ts       # 财物管理（可用量算而不存、事务内防超借）
+│       ├── index.ts        # HTTP entry: middleware, timers, static assets, and routes not yet moved out
+│       ├── routes/         # route modules already extracted from index.ts (auth-guard / board / draw / app-storage)
+│       │                   #   app-storage.ts is the file interface shared by ported apps (tables, documents)
+│       ├── board.ts        # message board data layer
+│       ├── db.ts           # node:sqlite + schema migrations (v1 files v2 chat v3 ledger v4 games v5 2FA)
+│       ├── auth.ts         # scrypt / sessions / invite codes / RBAC
+│       ├── files.ts        # file tree / content addressing / chunked upload
+│       ├── mime.ts         # file-header sniffing (content decides type; any format accepted)
+│       ├── tools.ts        # tool registry + task queue
+│       ├── audit.ts        # hash-chained audit log
+│       ├── chat.ts         # chat data layer
+│       ├── realtime.ts     # SSE push hub
+│       ├── screen-cast.ts  # LAN cast relay (WebSocket frames/audio + /h264, /audio long streams)
+│       ├── ledger.ts       # ledger (integer cents, state machine, splits, CSV)
+│       ├── assets.ts       # asset management (computed availability, transactional over-lending guard)
 │       ├── games/
-│       │   ├── xiangqi.ts       # 象棋规则引擎（perft 验证）
-│       │   ├── rooms.ts         # 象棋房间（服务端权威）
-│       │   ├── xiangqi-ai.ts    # 象棋机器人（快盘 + alpha-beta 搜索）
-│       │   ├── xiangqi-mates.ts # 绝杀识别（卧槽马/双车错/对面笑…）
-│       │   ├── doudizhu.ts      # 斗地主牌型引擎
-│       │   ├── doudizhu-rooms.ts# 斗地主房间（手牌按视角裁剪）
-│       │   ├── werewolf.ts      # 狼人杀规则引擎（身份/阶段/胜负）
-│       │   └── werewolf-rooms.ts# 狼人杀房间（身份按视角裁剪 + 超时兜底）
+│       │   ├── xiangqi.ts       # xiangqi rules engine (perft verified)
+│       │   ├── rooms.ts         # xiangqi rooms (server-authoritative)
+│       │   ├── xiangqi-ai.ts    # xiangqi bot (fast board + alpha-beta search)
+│       │   ├── xiangqi-mates.ts # checkmate pattern recognition
+│       │   ├── doudizhu.ts      # Dou Dizhu hand-pattern engine
+│       │   ├── doudizhu-rooms.ts# Dou Dizhu rooms (hands redacted per player)
+│       │   ├── werewolf.ts      # Werewolf rules engine (roles / phases / win check)
+│       │   └── werewolf-rooms.ts# Werewolf rooms (roles redacted per player + timeout fallback)
 │       ├── admin/
-│       │   ├── totp.ts     # TOTP（RFC 6238）+ 秘密加密
-│       │   └── docker.ts   # 受控运维操作（白名单 + 无 shell）
+│       │   ├── totp.ts     # TOTP (RFC 6238) + secret encryption
+│       │   └── docker.ts   # controlled ops (whitelist, no shell)
 │       └── config.ts
-├── web/                    # 前端
+├── web/                    # front-end
 │   └── src/
-│       ├── api.ts          # 类型化 API 客户端
-│       ├── stores/         # realtime（共享 SSE）/ windows / auth / ui / chat / ledger / assets / games / ddz / werewolf
-│       ├── desktop/        # 桌面外壳：外壳/窗口/任务栏/开始菜单/图标/右键菜单/通知/keyboard（全局键盘守卫）
-│       ├── components/     # XiangqiBoard（SVG 棋盘）等
-│       ├── apps/           # 聊天/文件/工具集/记账/财物/象棋/斗地主/狼人杀/任务/设置/管理/运维/关于/投屏（打字背单词为 TypeWords iframe）
-│       ├── mobile/         # 移动端外壳（独立界面）
-│       ├── views/          # 登录页 / 安全上下文提示条
-│       └── styles/         # 设计令牌与基础样式
-├── apps/                   # 移植来的独立应用（不进 web 的依赖图，各自 vite 构建）
-│   ├── records/            # 数据表：关联数据表（MIT）
-│   ├── documents/          # 文档：完整排版的 .docx 文字处理器（MIT）
-│   ├── notes/              # 笔记：分区/标签/手写/表格/搜索（AGPL-3.0-only）
-│   ├── presentation/       # 演示：真实 .pptx（AGPL-3.0-only）
-│   ├── pdf/                # PDF：批注/表单/签名/离线 OCR（AGPL-3.0-only）
-│   ├── spreadsheet/        # 表格：完整 .xlsx 工作簿（AGPL-3.0-only）
-│   ├── whiteboard/         # 白板：无限画布（AGPL-3.0-only）
-│   ├── calendar/           # 日历：事件/提醒/循环日程（MIT）
-│   ├── contacts/           # 通讯录：云端地址簿（MIT）
-│   ├── wiki/               # 维基：Markdown 知识库（MIT）
-│   ├── tasks/              # 任务清单：循环任务/.ics 订阅（MIT）
-│   ├── meetings/           # 会议：议程/纪要/屏幕共享（MIT）
-│   ├── survey/             # 问卷：创建/收集/统计（MIT）
-│   ├── signatures/         # 签名：PDF 画签名/落章（MIT）
-│   ├── esp32sim/           # ESP32 模拟器：浏览器内 WASM 模拟器（MIT，静态应用）
-│   ├── typewords/          # 打字背单词：TypeWords 静态 SPA（GPL-3.0，含 upstream 源码与预构建 web）
-│   ├── PORTING.md          # 移植应用的共用架构：先读这一页
-│   └── THIRD-PARTY-NOTICES.md  # 许可边界：哪些目录是 AGPL
-├── scripts/                # 测试（`pnpm test` 全跑，`--skip-ui` 跳过浏览器套件）
-├── client/                 # Tauri 2 桌面/移动客户端壳（launcher 启动页 + Rust 命令/菜单，独立 npm 依赖）
-├── tv-android/             # Android TV 原生客户端（Kotlin，不依赖 WebView：听歌房 / 短剧 / 投屏观看，附已签名 APK）
-├── deploy/                 # 部署：compose / Caddyfile / 证书 / 引导页 / 备份 / 转换镜像
-└── docs/                   # 需求、部署、开发纪实、迭代记录（索引见 docs/README.md）
+│       ├── api.ts          # typed API client
+│       ├── stores/         # realtime (shared SSE) / windows / auth / ui / chat / ledger / assets / games / ddz / werewolf
+│       ├── desktop/        # desktop shell: shell / windows / taskbar / start menu / icons / context menu / notifications / keyboard (global key guard)
+│       ├── components/     # XiangqiBoard (SVG board) and friends
+│       ├── apps/           # chat / files / tools / ledger / assets / xiangqi / Dou Dizhu / Werewolf / tasks / settings / admin / ops / about / casting (TypeWords runs as an iframe)
+│       ├── mobile/         # mobile shell (separate UI)
+│       ├── views/          # login page / secure-context banner
+│       └── styles/         # design tokens and base styles
+├── apps/                   # ported standalone apps (outside web's dependency graph, each built by its own Vite)
+│   ├── records/            # tables: linked data tables (MIT)
+│   ├── documents/          # documents: full-layout .docx word processor (MIT)
+│   ├── notes/              # notes: sections / tags / ink / tables / search (AGPL-3.0-only)
+│   ├── presentation/       # presentations: real .pptx (AGPL-3.0-only)
+│   ├── pdf/                # PDF: annotation / forms / signatures / offline OCR (AGPL-3.0-only)
+│   ├── spreadsheet/        # spreadsheets: full .xlsx workbooks (AGPL-3.0-only)
+│   ├── whiteboard/         # whiteboard: infinite canvas (AGPL-3.0-only)
+│   ├── calendar/           # calendar: events / reminders / recurring entries (MIT)
+│   ├── contacts/           # contacts: address book (MIT)
+│   ├── wiki/               # wiki: Markdown knowledge base (MIT)
+│   ├── tasks/              # tasks: recurring tasks / .ics subscription (MIT)
+│   ├── meetings/           # meetings: agenda / minutes / screen share (MIT)
+│   ├── survey/             # surveys: create / collect / aggregate (MIT)
+│   ├── signatures/         # signatures: sign and stamp PDFs (MIT)
+│   ├── esp32sim/           # ESP32 simulator: in-browser WASM simulator (MIT, static app)
+│   ├── typewords/          # TypeWords: typing vocabulary SPA (GPL-3.0, vendored upstream source + prebuilt web)
+│   ├── PORTING.md          # shared architecture of ported apps: read this first
+│   └── THIRD-PARTY-NOTICES.md  # licence boundaries: which directories are AGPL
+├── scripts/                # tests (`pnpm test` runs all, `--skip-ui` skips browser suites)
+├── client/                 # Tauri 2 desktop/mobile client shell (launcher page + Rust commands/menu, own npm deps)
+├── tv-android/             # native Android TV client (Kotlin, no WebView: music room / short dramas / cast viewing, signed APK included)
+├── deploy/                 # deployment: compose / Caddyfile / certs / onboarding page / backups / conversion image
+└── docs/                   # requirements, deployment, dev journal, iteration log (index at docs/README.md)
 ```
 
 ---
 
-## 后续可以做的
+## What could come next
 
-按"离做完还有多远"排的，不是按有趣程度：
+Ordered by how far from done they are, not by how fun they sound:
 
-1. **三国杀** —— 需求里提到但没做。武将技能本质是一套复杂规则引擎（触发时机 + 事件总线），
-   工作量大致等于象棋 + 斗地主 + 狼人杀之和，也最容易做成半成品。
-2. **在线表格的多人协作** —— 单机编辑已经能用了（桌面上的「表格（工作簿）」，完整 .xlsx），
-   但两个人同时改同一份还不行：上游的协作层绑在 Puter 的 worker 平台上，要自己实现 Yjs 服务端 + 鉴权。
-3. **视频转码/压缩** —— 接口和占位都在，服务端实现没做：会明确报"没有实现"，不假装可用。
-   （8GB 内存与"在线剪辑"不可兼得，已确认降级为服务端 ffmpeg 任务。）
-4. **Word/Excel/PPT → PDF** —— 代码路径完整，依赖单独部署的 Gotenberg（`deploy/convert/`），
-   默认不启（内存原因），需要时 `docker compose -f heavy-tools.compose.yml up -d` 拉起。
-5. **音视频通话** —— 需要独立部署 LiveKit 单容器（NAS 上不能常驻），并且必须先把内网 HTTPS 跑通。
-6. **更强的棋力** —— 现在的机器人是自研搜索（困难档约深度 5-6，陪社团里的人下够用）。
-   想再强一档可以接 Pikafish 的 UCI 子进程（GPL-3.0，内网自用不触发分发义务），
-   但那是 1-2GB 内存的常驻重任务，在 8GB 的 NAS 上要按需拉起（见 `heavy-tools.compose.yml` 的思路）。
-7. **长将判负** —— 现在只有"同一局面三次判和"。正式的象棋裁判还要区分长将/长捉
-   （单方面反复将军要判负），需要逐着判定"是否在将军、是否在捉同一个子"，规则量大，没做。
-8. **邮件/短信通知** —— 内网无外网，实际只能做站内通知。
+1. **Legends of the Three Kingdoms** — mentioned in the request, not built. Hero skills are a complex rules engine (trigger timing + event bus); about as much work as xiangqi + Dou Dizhu + Werewolf combined, and the easiest to leave half-finished.
+2. **Multi-user collaboration on spreadsheets** — single-user editing works (the "Spreadsheet (workbook)" desktop app does full .xlsx), but two people editing the same file at once doesn't: the upstream collaboration layer is tied to Puter's worker platform, so it needs a Yjs server of our own plus auth.
+3. **Video transcoding / compression** — the API and placeholder exist, the server implementation doesn't; it explicitly reports "not implemented" and doesn't pretend. (8 GB of RAM and "online editing" can't coexist; already settled on server-side ffmpeg jobs.)
+4. **Word / Excel / PPT → PDF** — the code path is complete and depends on a separately deployed Gotenberg (`deploy/convert/`), off by default (memory); bring it up with `docker compose -f heavy-tools.compose.yml up -d`.
+5. **Audio / video calls** — needs a dedicated LiveKit container (can't be resident on the NAS), and internal HTTPS must work first.
+6. **A stronger chess engine** — today's bot is a hand-written search (hard level roughly depth 5–6, enough to play people in the club). A step up would be Pikafish over a UCI subprocess (GPL-3.0, internal use doesn't trigger distribution duties), but it's a 1–2 GB resident job on an 8 GB NAS, so it has to start on demand (see `heavy-tools.compose.yml` for the pattern).
+7. **Perpetual check loses** — today there is only "same position three times = draw". A proper xiangqi arbiter also distinguishes perpetual check / perpetual chase (one side checking repeatedly must lose), which requires a move-by-move verdict of "is this a check, is this chasing the same piece" — a lot of rules, not done.
+8. **Email / SMS notifications** — the LAN has no outbound internet, so in practice only in-app notifications.
 
-### 关于实时层的选择（记录以免被"优化"掉）
+### On the real-time layer (written down so it doesn't get "optimised" away)
 
-聊天与象棋用的是 **SSE（Server-Sent Events）** 而不是 WebSocket：
+Chat and xiangqi use **SSE (Server-Sent Events)**, not WebSocket:
 
-- 零依赖，不需要 `@fastify/websocket`，也不用自己实现 WS 的帧解析与 ping/pong
-- 通信模式本来就是「客户端发用 POST、服务端推用流」，全双工能力用不上
-- `EventSource` 自带断线重连，比手写的重连逻辑可靠
-- 绕开了一整类运维坑：WebSocket 需要代理正确转发 `Upgrade` 头，配置漂移的表现是"连不上但没有明显报错"
+- Zero dependencies: no `@fastify/websocket`, no hand-written WS framing or ping/pong
+- The communication pattern is "client posts, server streams", so full duplex is unnecessary
+- `EventSource` reconnects by itself, more reliably than hand-written reconnect logic
+- It sidesteps a whole class of operational bugs: WebSocket needs the proxy to forward the `Upgrade` header correctly, and misconfiguration shows up as "can't connect, no obvious error"
 
-整个应用只维持**一条** SSE 连接（由 `stores/realtime.ts` 持有），聊天和游戏都通过它订阅事件。
-投屏是二进制流（H.264 帧 / PCM 音频），单独走 `@fastify/websocket` 中继，与 SSE 通道互不影响。
+The whole app keeps exactly **one** SSE connection (owned by `stores/realtime.ts`); chat and games subscribe to events through it. Casting is a binary stream (H.264 frames / PCM audio) and uses a separate `@fastify/websocket` relay, independent of the SSE channel.
 
 ---
 
-## 参与与许可
+## Contributing & license
 
-- 想改代码：见 [CONTRIBUTING.md](CONTRIBUTING.md)（里面有"几条不能破的约定"）。
-- 发现安全问题：**不要开公开 issue**，走 [SECURITY.md](SECURITY.md) 里的私密渠道。
-- 许可证：**MIT**（见 [LICENSE](LICENSE)）—— 可自由使用、修改、商用，保留版权声明即可。
-  自建内网 CA 的根私钥、`data/`、`.env` 均已在 `.gitignore` 里，请勿提交。
+- Want to change code: see [CONTRIBUTING.md](CONTRIBUTING.md) (it lists "the rules that must not be broken").
+- Found a security issue: **do not open a public issue** — use the private channel in [SECURITY.md](SECURITY.md).
+- License: **MIT** (see [LICENSE](LICENSE)) — free to use, modify and sell; keep the copyright notice.
+  The internal CA root key, `data/` and `.env` are already in `.gitignore`; please don't commit them.
